@@ -1,10 +1,10 @@
 package com.projectcitybuild.pcbridge.features.stats.hooks.listeners
 
-import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateDestroyedEvent
-import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
+import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateDestroyedEvent
+import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import java.time.Duration
@@ -14,7 +14,7 @@ import java.util.UUID
 class AfkChangeListener(
     private val statsCollector: StatsCollector,
     private val localizedTime: LocalizedTime,
-): Listener {
+) : Listener {
     @EventHandler(ignoreCancelled = true)
     fun onPlayerStateUpdated(event: PlayerStateUpdatedEvent) {
         val prevState = event.prevState
@@ -23,6 +23,7 @@ class AfkChangeListener(
         }
     }
 
+    @EventHandler(ignoreCancelled = true)
     fun onPlayerStateDestroyed(event: PlayerStateDestroyedEvent) {
         val playerData = event.playerData
         if (playerData?.afkStartedAt != null) {
@@ -30,9 +31,15 @@ class AfkChangeListener(
         }
     }
 
-    private fun collect(playerUuid: UUID, afkStartedAt: Instant?) {
+    private fun collect(
+        playerUuid: UUID,
+        afkStartedAt: Instant?,
+    ) {
         val now = localizedTime.nowInstant()
-        val duration = Duration.between(afkStartedAt, now)
+        val duration = Duration.between(
+            afkStartedAt,
+            now,
+        )
 
         statsCollector.afkEnded(
             playerUuid = playerUuid,

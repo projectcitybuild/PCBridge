@@ -25,6 +25,10 @@ data class CollectedStats(
     val blocksPlaced: Long = 0,
     val blocksDestroyed: Long = 0,
     val afkTime: Long = 0,
+    val blocksTravelled: Double = 0.0,
+    val deaths: Long = 0,
+    val mobKills: Long = 0,
+    val playerKills: Long = 0,
 )
 
 class StatsCollector(
@@ -47,8 +51,30 @@ class StatsCollector(
         copy(blocksDestroyed = blocksDestroyed + 1)
     }
 
-    fun afkEnded(playerUuid: UUID, duration: Duration) = update(playerUuid) {
+    fun afkEnded(
+        playerUuid: UUID,
+        duration: Duration,
+    ) = update(playerUuid) {
         copy(afkTime = afkTime + duration.seconds)
+    }
+
+    fun blocksTravelled(
+        playerUuid: UUID,
+        distance: Double,
+    ) = update(playerUuid) {
+        copy(blocksTravelled = blocksTravelled + distance)
+    }
+
+    fun died(playerUuid: UUID) = update(playerUuid) {
+        copy(deaths = deaths + 1)
+    }
+
+    fun mobKilled(playerUuid: UUID) = update(playerUuid) {
+        copy(mobKills = mobKills + 1)
+    }
+
+    fun playerKilled(playerUuid: UUID) = update(playerUuid) {
+        copy(playerKills = playerKills + 1)
     }
 
     private fun update(
@@ -108,7 +134,33 @@ class StatsCollector(
         flushMutex.withLock {
             val batch = synchronized(statsLock) {
                 if (stats.isEmpty()) return
-                stats.toMap().also { stats.clear() }
+                val batch = mutableMapOf<UUID, CollectedStats>()
+                val players = stats.keys.toList()
+                players.forEach { playerUuid ->
+                    val current = stats.getValue(playerUuid)
+                    val travelledWholeBlocks = current.blocksTravelled.toLong()
+                    val detached = current.copy(blocksTravelled = travelledWholeBlocks.toDouble())
+                    val remaining = current.copy(
+                        blocksPlaced = 0,
+                        blocksDestroyed = 0,
+                        afkTime = 0,
+                        blocksTravelled = current.blocksTravelled - travelledWholeBlocks,
+                        deaths = 0,
+                        mobKills = 0,
+                        playerKills = 0,
+                    )
+
+                    if (remaining.isEmpty()) {
+                        stats.remove(playerUuid)
+                    } else {
+                        stats[playerUuid] = remaining
+                    }
+                    if (!detached.isEmpty()) {
+                        batch[playerUuid] = detached
+                    }
+                }
+                if (batch.isEmpty()) return
+                batch
             }
             log.trace { "Sending stats ($batch)" }
 
@@ -134,10 +186,26 @@ private operator fun CollectedStats.plus(other: CollectedStats) = CollectedStats
     blocksPlaced = blocksPlaced + other.blocksPlaced,
     blocksDestroyed = blocksDestroyed + other.blocksDestroyed,
     afkTime = afkTime + other.afkTime,
+    blocksTravelled = blocksTravelled + other.blocksTravelled,
+    deaths = deaths + other.deaths,
+    mobKills = mobKills + other.mobKills,
+    playerKills = playerKills + other.playerKills,
 )
+
+private fun CollectedStats.isEmpty() = blocksPlaced == 0L &&
+    blocksDestroyed == 0L &&
+    afkTime == 0L &&
+    blocksTravelled == 0.0 &&
+    deaths == 0L &&
+    mobKills == 0L &&
+    playerKills == 0L
 
 private fun CollectedStats.toPlayerStats() = PlayerStats(
     blocksPlaced = blocksPlaced,
     blocksDestroyed = blocksDestroyed,
     afkTime = afkTime,
+    blocksTravelled = blocksTravelled.toLong(),
+    deaths = deaths,
+    mobKills = mobKills,
+    playerKills = playerKills,
 )

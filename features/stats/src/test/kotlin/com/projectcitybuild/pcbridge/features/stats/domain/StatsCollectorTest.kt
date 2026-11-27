@@ -34,6 +34,10 @@ class StatsCollectorTest {
                         blocksPlaced = 2,
                         blocksDestroyed = 1,
                         afkTime = 65,
+                        blocksTravelled = 3,
+                        deaths = 1,
+                        mobKills = 2,
+                        playerKills = 1,
                     ),
             )
 
@@ -41,10 +45,41 @@ class StatsCollectorTest {
         collector.blockPlaced(playerUuid)
         collector.blockDestroyed(playerUuid)
         collector.afkEnded(playerUuid, Duration.ofSeconds(65))
+        collector.blocksTravelled(playerUuid, 1.25)
+        collector.blocksTravelled(playerUuid, 2.25)
+        collector.died(playerUuid)
+        repeat(2) { collector.mobKilled(playerUuid) }
+        collector.playerKilled(playerUuid)
         collector.flush()
         collector.flush()
 
         verify(repository, times(1)).increment(expectedStats)
+    }
+
+    @Test
+    fun `retains fractional travel distance between flushes`() = runTest {
+        val repository = mock(StatsRepository::class.java)
+        val collector = collector(repository)
+        val playerUuid = UUID.randomUUID()
+
+        collector.blocksTravelled(playerUuid, 0.6)
+        collector.flush()
+        collector.blocksTravelled(playerUuid, 0.6)
+        collector.flush()
+
+        verify(repository).increment(
+            mapOf(
+                playerUuid.toString() to PlayerStats(
+                    afkTime = 0,
+                    blocksPlaced = 0,
+                    blocksDestroyed = 0,
+                    blocksTravelled = 1,
+                    deaths = 0,
+                    mobKills = 0,
+                    playerKills = 0,
+                ),
+            ),
+        )
     }
 
     @Test
@@ -69,6 +104,10 @@ class StatsCollectorTest {
                     blocksPlaced = 1,
                     blocksDestroyed = 0,
                     afkTime = 0,
+                    blocksTravelled = 0,
+                    deaths = 0,
+                    mobKills = 0,
+                    playerKills = 0,
                 ),
         )
         val failure = IllegalStateException("request failed")
@@ -119,6 +158,10 @@ class StatsCollectorTest {
                     blocksPlaced = 1,
                     blocksDestroyed = 0,
                     afkTime = 0,
+                    blocksTravelled = 0,
+                    deaths = 0,
+                    mobKills = 0,
+                    playerKills = 0,
                 ),
             ),
         )
@@ -128,6 +171,10 @@ class StatsCollectorTest {
                     blocksPlaced = 2,
                     blocksDestroyed = 0,
                     afkTime = 0,
+                    blocksTravelled = 0,
+                    deaths = 0,
+                    mobKills = 0,
+                    playerKills = 0,
                 ),
             ),
         )

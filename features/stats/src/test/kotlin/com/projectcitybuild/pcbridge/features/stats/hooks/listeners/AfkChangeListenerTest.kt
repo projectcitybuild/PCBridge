@@ -95,10 +95,9 @@ class AfkChangeListenerTest {
         verify(statsCollector, never()).afkEnded(any(), any())
     }
 
-    private fun playerSession(afkStartedAt: Instant? = null) =
-        PlayerSession(
-            synced = PlayerSyncedState.Unavailable,
-            connectedAt = LocalDateTime.MIN,
-            afkStartedAt = afkStartedAt,
-        )
+    private fun playerSession(afkStartedAt: Instant? = null) = PlayerSession(
+        synced = PlayerSyncedState.Unavailable,
+        connectedAt = LocalDateTime.MIN,
+        afkStartedAt = afkStartedAt,
+    )
 }
