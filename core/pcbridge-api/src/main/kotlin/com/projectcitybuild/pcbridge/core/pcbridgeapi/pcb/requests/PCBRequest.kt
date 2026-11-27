@@ -8,9 +8,11 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.HomeLimit
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.HttpOpElevation
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerBan
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerKillsRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayersStatsRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Warp
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.WorldTimesRequest
 import retrofit2.Retrofit
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -46,6 +48,16 @@ internal interface PCBRequest {
     @POST("v3/server/stats")
     suspend fun incrementStats(
         @Body players: PlayersStatsRequest,
+    )
+
+    @POST("v3/server/stats/kills")
+    suspend fun recordPlayerKills(
+        @Body kills: PlayerKillsRequest,
+    )
+
+    @POST("v3/server/stats/world-times")
+    suspend fun incrementWorldTimes(
+        @Body increments: WorldTimesRequest,
     )
 
     @POST("v3/server/pim/op/grant")

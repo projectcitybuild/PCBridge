@@ -3,9 +3,12 @@ package com.projectcitybuild.pcbridge.features.stats.domain
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerKill
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerStats
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.WorldTimeIncrement
 import com.projectcitybuild.pcbridge.features.stats.domain.repositories.StatsRepository
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
+import org.bukkit.GameMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
@@ -38,6 +42,8 @@ class StatsCollector(
 ) {
     private val statsLock = Any()
     private val stats = mutableMapOf<UUID, CollectedStats>()
+    private val playerKills = mutableListOf<PlayerKill>()
+    internal val worldTimeTracker = PlayerWorldTimeTracker()
     private val flushMutex = Mutex()
     private val scopeJob = SupervisorJob()
     private val scope = CoroutineScope(Dispatchers.IO + scopeJob)
@@ -76,6 +82,31 @@ class StatsCollector(
     fun playerKilled(playerUuid: UUID) = update(playerUuid) {
         copy(playerKills = playerKills + 1)
     }
+
+    fun recordPlayerKill(
+        attackerUuid: UUID,
+        victimUuid: UUID,
+        weapon: String?,
+        killedAt: Instant = Instant.now(),
+    ) {
+        synchronized(statsLock) {
+            playerKills += PlayerKill(
+                eventId = UUID.randomUUID().toString(),
+                attackerUuid = attackerUuid.toString(),
+                victimUuid = victimUuid.toString(),
+                weapon = weapon,
+                killedAt = killedAt,
+            )
+        }
+    }
+
+    fun updateWorldTime(
+        playerUuid: UUID,
+        worldUuid: UUID,
+        gameMode: GameMode,
+    ) = worldTimeTracker.update(playerUuid, worldUuid, gameMode)
+
+    fun stopWorldTime(playerUuid: UUID) = worldTimeTracker.stop(playerUuid)
 
     private fun update(
         playerUuid: UUID,
@@ -116,6 +147,7 @@ class StatsCollector(
         try {
             stopCollection()
         } finally {
+            worldTimeTracker.stopAll()
             scopeJob.cancel()
         }
     }
@@ -128,12 +160,11 @@ class StatsCollector(
 
     /**
      * Detached batches are restored on failure. A request may have reached the server
-     * before a transport failure, so retries can duplicate delivery without server deduplication.
+     * before a transport failure, so retries can duplicate delivery on non-idempotent endpoints.
      */
     suspend fun flush() {
         flushMutex.withLock {
             val batch = synchronized(statsLock) {
-                if (stats.isEmpty()) return
                 val batch = mutableMapOf<UUID, CollectedStats>()
                 val players = stats.keys.toList()
                 players.forEach { playerUuid ->
@@ -159,26 +190,69 @@ class StatsCollector(
                         batch[playerUuid] = detached
                     }
                 }
-                if (batch.isEmpty()) return
                 batch
             }
-            log.trace { "Sending stats ($batch)" }
+            if (batch.isNotEmpty()) {
+                log.trace { "Sending stats ($batch)" }
 
+                try {
+                    statsRepository.increment(batch.mapKeys { it.key.toString() }.mapValues { it.value.toPlayerStats() })
+                } catch (e: Throwable) {
+                    synchronized(statsLock) {
+                        batch.forEach { (playerUuid, detached) ->
+                            val current = stats[playerUuid] ?: CollectedStats()
+                            stats[playerUuid] = current + detached
+                        }
+                    }
+                    reportFlushFailure(e)
+                    throw e
+                }
+            }
+
+            val detachedKills = synchronized(statsLock) {
+                playerKills.toList().also { playerKills.clear() }
+            }
+            sendPlayerKills(detachedKills)
+
+            val detachedWorldTimes = worldTimeTracker.takeWholeSeconds()
+            sendWorldTimes(detachedWorldTimes)
+        }
+    }
+
+    private suspend fun sendPlayerKills(kills: List<PlayerKill>) {
+        kills.chunked(MAX_BATCH_SIZE).forEachIndexed { index, batch ->
             try {
-                statsRepository.increment(batch.mapKeys { it.key.toString() }.mapValues { it.value.toPlayerStats() })
+                statsRepository.recordPlayerKills(batch)
             } catch (e: Throwable) {
                 synchronized(statsLock) {
-                    batch.forEach { (playerUuid, detached) ->
-                        val current = stats[playerUuid] ?: CollectedStats()
-                        stats[playerUuid] = current + detached
-                    }
+                    playerKills.addAll(kills.drop(index * MAX_BATCH_SIZE))
                 }
-                if (e !is CancellationException) {
-                    errorTracker.reportSafely(e)
-                }
+                reportFlushFailure(e)
                 throw e
             }
         }
+    }
+
+    private suspend fun sendWorldTimes(increments: List<WorldTimeIncrement>) {
+        increments.chunked(MAX_BATCH_SIZE).forEachIndexed { index, batch ->
+            try {
+                statsRepository.incrementWorldTimes(batch)
+            } catch (e: Throwable) {
+                worldTimeTracker.restore(increments.drop(index * MAX_BATCH_SIZE))
+                reportFlushFailure(e)
+                throw e
+            }
+        }
+    }
+
+    private fun reportFlushFailure(failure: Throwable) {
+        if (failure !is CancellationException) {
+            errorTracker.reportSafely(failure)
+        }
+    }
+
+    private companion object {
+        const val MAX_BATCH_SIZE = 100
     }
 }
 

@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.features.stats.domain
 
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerKill
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerStats
 import com.projectcitybuild.pcbridge.features.stats.domain.repositories.StatsRepository
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
@@ -9,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
@@ -136,6 +138,30 @@ class StatsCollectorTest {
             runBlocking {
                 requestStarted.complete(Unit)
                 allowFailure.await()
+            }
+
+            @Test
+            fun `failed kill batch remains queued with the same event id for retry`() = runTest {
+                val repository = mock(StatsRepository::class.java)
+                val collector = collector(repository)
+                val attackerUuid = UUID.randomUUID()
+                val victimUuid = UUID.randomUUID()
+                val attempts = mutableListOf<List<PlayerKill>>()
+                val failure = IllegalStateException("request failed")
+
+                doAnswer { invocation ->
+                    attempts += invocation.getArgument<List<PlayerKill>>(0)
+                    if (attempts.size == 1) throw failure
+                    null
+                }.whenever(repository).recordPlayerKills(any())
+
+                collector.recordPlayerKill(attackerUuid, victimUuid, "minecraft:bow")
+                val thrown = runCatching { collector.flush() }.exceptionOrNull()
+                assertSame(failure, thrown)
+                collector.flush()
+
+                assertEquals(2, attempts.size)
+                assertEquals(attempts.first(), attempts.last())
             }
             throw failure
         }.whenever(repository).increment(any())
