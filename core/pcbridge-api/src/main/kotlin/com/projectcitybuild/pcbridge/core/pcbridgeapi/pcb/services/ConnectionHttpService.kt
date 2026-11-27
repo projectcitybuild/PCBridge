@@ -27,11 +27,23 @@ class ConnectionHttpService(
     suspend fun end(
         playerUUID: UUID,
         sessionSeconds: Long,
+        worldUUID: UUID,
+        x: Double,
+        y: Double,
+        z: Double,
+        pitch: Double,
+        yaw: Double,
     ) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().connectionEnd(
                 uuid = playerUUID.toString(),
                 sessionSeconds = sessionSeconds,
+                worldUUID = worldUUID.toString(),
+                x = x,
+                y = y,
+                z = z,
+                pitch = pitch,
+                yaw = yaw,
             )
         }
     }

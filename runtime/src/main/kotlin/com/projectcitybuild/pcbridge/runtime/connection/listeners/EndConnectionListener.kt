@@ -22,21 +22,21 @@ class EndConnectionListener(
         priority = EventPriority.HIGHEST,
         ignoreCancelled = true,
     )
-    suspend fun onPlayerQuit(event: PlayerQuitEvent) =
-        event.runListenerSafely(
-            errorTracker,
-            "An error occurred while ending a connection",
-        ) {
-            event.traced(connectionTracer, this::class.java) {
-                val uuid = event.player.uniqueId
-                val state =
-                    session.state.players[uuid]
-                        ?: throw Exception("Missing player state for $uuid")
+    suspend fun onPlayerQuit(event: PlayerQuitEvent) = event.runListenerSafely(
+        errorTracker,
+        "An error occurred while ending a connection",
+    ) {
+        event.traced(connectionTracer, this::class.java) {
+            val uuid = event.player.uniqueId
+            val state =
+                session.state.players[uuid]
+                    ?: throw Exception("Missing player state for $uuid")
 
-                connectionRepository.end(
-                    uuid = uuid,
-                    sessionSeconds = state.sessionSeconds(time),
-                )
-            }
+            connectionRepository.end(
+                uuid = uuid,
+                sessionSeconds = state.sessionSeconds(time),
+                location = event.player.location,
+            )
         }
+    }
 }

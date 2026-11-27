@@ -2,10 +2,10 @@ package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Build
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.NamedResource
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Home
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.HomeLimit
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.HttpOpElevation
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.NamedResource
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerBan
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerKillsRequest
@@ -40,6 +40,12 @@ internal interface PCBRequest {
     suspend fun connectionEnd(
         @Field("uuid") uuid: String,
         @Field("session_seconds") sessionSeconds: Long,
+        @Field("world_uuid") worldUUID: String,
+        @Field("x") x: Double,
+        @Field("y") y: Double,
+        @Field("z") z: Double,
+        @Field("pitch") pitch: Double,
+        @Field("yaw") yaw: Double,
     )
 
     @GET("v3/server/config")
