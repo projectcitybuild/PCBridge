@@ -164,6 +164,7 @@ plugwright {
                         "sentry_dsn": "",
                         "trace_sample_rate": 1.0
                       },
+                      "teleportation_enabled": false,
                       "discord": {
                         "content_alert_webhook": ""
                       }

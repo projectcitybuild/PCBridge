@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":core:local-config"))
     implementation(project(":core:permissions"))
     implementation(project(":core:utils"))
     implementation(project(":core:validation"))

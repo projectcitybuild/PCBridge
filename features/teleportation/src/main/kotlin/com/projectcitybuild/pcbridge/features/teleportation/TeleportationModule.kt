@@ -1,5 +1,6 @@
 package com.projectcitybuild.pcbridge.features.teleportation
 
+import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.FindRandomLocation
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportRequestService
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportService
@@ -25,11 +26,20 @@ import org.koin.dsl.module
 val teleportationModule =
     module {
         paperFeature("teleportation") {
-            commands(
-                get<TeleportCommand>(),
-                *get<TeleportLegacyCommands>().commands().toTypedArray(),
-            )
-            listeners(get<TeleportRequestListener>())
+            val teleportationEnabled = get<LocalConfig>().get().teleportationEnabled
+            if (teleportationEnabled) {
+                commands(
+                    get<TeleportCommand>(),
+                    *get<TeleportLegacyCommands>().commands().toTypedArray(),
+                )
+                listeners(get<TeleportRequestListener>())
+            } else {
+                commands(
+                    *get<TeleportLegacyCommands>()
+                        .commands(includeTeleportationCommands = false)
+                        .toTypedArray(),
+                )
+            }
         }
 
         factoryOf(::TeleportLegacyCommands)

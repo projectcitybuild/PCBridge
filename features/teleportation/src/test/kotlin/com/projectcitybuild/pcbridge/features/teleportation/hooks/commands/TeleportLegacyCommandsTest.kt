@@ -108,6 +108,17 @@ class TeleportLegacyCommandsTest {
     }
 
     @Test
+    fun `only rtp remains registered when teleportation commands are disabled`() {
+        val registered = TeleportLegacyCommands(
+            plugin = plugin,
+            server = server,
+            teleportService = application,
+        ).commands(includeTeleportationCommands = false)
+
+        assertEquals(listOf("rtp"), registered.map { it.literal().name })
+    }
+
+    @Test
     fun `legacy roots use their respective permissions`() {
         whenever(operator.hasPermission(any<String>())).thenReturn(false)
         whenever(operator.hasPermission(TeleportationPermissions.REQUEST.node)).thenReturn(true)

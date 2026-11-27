@@ -21,18 +21,20 @@ class TeleportLegacyCommands(
     private val server: Server,
     private val teleportService: TeleportService,
 ) {
-    fun commands() = buildList {
-        add(tphere())
-        add(tpa())
-        add(tpahere())
-        addAll(tpaccept())
-        addAll(tpdeny())
-        addAll(tpcancel())
-        add(tpo())
-        add(tpohere())
-        add(tpall())
-        add(tppos())
-        add(back())
+    fun commands(includeTeleportationCommands: Boolean = true) = buildList {
+        if (includeTeleportationCommands) {
+            add(tphere())
+            add(tpa())
+            add(tpahere())
+            addAll(tpaccept())
+            addAll(tpdeny())
+            addAll(tpcancel())
+            add(tpo())
+            add(tpohere())
+            add(tpall())
+            add(tppos())
+            add(back())
+        }
         add(rtp())
     }
 

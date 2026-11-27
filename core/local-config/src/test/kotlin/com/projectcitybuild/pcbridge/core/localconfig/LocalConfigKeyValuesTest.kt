@@ -22,6 +22,7 @@ class LocalConfigKeyValuesTest {
         assertEquals("", config.observability.sentryDsn)
         assertEquals(1.0, config.observability.traceSampleRate)
         assertEquals("", config.discord.contentAlertWebhook)
+        assertFalse(config.teleportationEnabled)
     }
 
     @Test

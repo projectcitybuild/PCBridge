@@ -15,6 +15,7 @@ data class LocalConfigKeyValues(
     val webServer: WebServer,
     val observability: Observability,
     val discord: Discord,
+    val teleportationEnabled: Boolean = false,
 ) {
     @Serializable
     data class Api(
