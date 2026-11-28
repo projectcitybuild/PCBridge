@@ -38,10 +38,10 @@ class HttpServer(
 
     fun start() {
         require(config.authToken.isNotBlank()) {
-            "Webhook authentication token must be configured"
+            "web_server.token in config.json still uses the default placeholder. Replace it with a unique secret before starting the web server"
         }
         require(config.authToken != "REPLACE_WITH_A_RANDOM_SECRET") {
-            "The default webhook token must not be used"
+            "Set web_server.token in config.json to a non-empty secret before starting the web server"
         }
 
         log.info("Starting web server at ${config.host}:${config.port}")

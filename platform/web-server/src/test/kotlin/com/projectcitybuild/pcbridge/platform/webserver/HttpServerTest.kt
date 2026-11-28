@@ -8,16 +8,14 @@ import org.junit.jupiter.api.Test
 class HttpServerTest {
     @Test
     fun `start explains how to replace the default webhook token`() {
-        val server =
-            HttpServer(
-                config =
-                    HttpServerConfig(
-                        host = "127.0.0.1",
-                        port = 8080,
-                        authToken = "REPLACE_WITH_A_RANDOM_SECRET",
-                    ),
-                webhookDelegate = WebhookDelegate {},
-            )
+        val server = HttpServer(
+            config = HttpServerConfig(
+                host = "127.0.0.1",
+                port = 8080,
+                authToken = "REPLACE_WITH_A_RANDOM_SECRET",
+            ),
+            webhookDelegate = {},
+        )
 
         val failure = assertThrows(IllegalArgumentException::class.java) { server.start() }
 
@@ -29,16 +27,14 @@ class HttpServerTest {
 
     @Test
     fun `start explains how to configure a missing webhook token`() {
-        val server =
-            HttpServer(
-                config =
-                    HttpServerConfig(
-                        host = "127.0.0.1",
-                        port = 8080,
-                        authToken = "",
-                    ),
-                webhookDelegate = WebhookDelegate {},
-            )
+        val server = HttpServer(
+            config = HttpServerConfig(
+                host = "127.0.0.1",
+                port = 8080,
+                authToken = "",
+            ),
+            webhookDelegate = {},
+        )
 
         val failure = assertThrows(IllegalArgumentException::class.java) { server.start() }
 
