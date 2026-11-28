@@ -10,8 +10,7 @@ class MaintenanceMotdDecorator(
     private val store: Store,
 ) : ServerListingDecorator {
     override suspend fun decorate(prev: ServerListing): ServerListing {
-        val state = store.state(maintenanceStateKey)
-        if (!state.enabled) {
+        if (!store.state(maintenanceStateKey).enabled) {
             return prev
         }
         return prev.copy(

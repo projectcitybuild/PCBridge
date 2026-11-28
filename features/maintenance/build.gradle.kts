@@ -8,5 +8,6 @@ dependencies {
     implementation(project(":platform:paper"))
     implementation(project(":runtime"))
 
+    testImplementation(project(":core:file-storage"))
     testImplementation(project(":core:support:tests"))
 }
