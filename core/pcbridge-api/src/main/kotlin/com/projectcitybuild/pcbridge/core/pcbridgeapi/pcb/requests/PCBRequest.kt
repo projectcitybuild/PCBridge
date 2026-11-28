@@ -5,6 +5,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Build
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Home
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.HomeLimit
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.HttpOpElevation
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.MinecraftVoteRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.NamedResource
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerBan
@@ -64,6 +65,11 @@ internal interface PCBRequest {
     @POST("v3/server/stats/world-times")
     suspend fun incrementWorldTimes(
         @Body increments: WorldTimesRequest,
+    )
+
+    @POST("v3/server/votes")
+    suspend fun recordVote(
+        @Body vote: MinecraftVoteRequest,
     )
 
     @POST("v3/server/pim/op/grant")

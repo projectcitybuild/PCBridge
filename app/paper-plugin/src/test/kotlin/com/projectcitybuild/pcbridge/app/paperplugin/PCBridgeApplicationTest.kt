@@ -4,6 +4,7 @@ import com.projectcitybuild.pcbridge.core.discord.DiscordSend
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
 import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
+import com.projectcitybuild.pcbridge.features.votes.VoteServer
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
@@ -62,7 +63,8 @@ class PCBridgeApplicationTest {
             f.application.stop()
 
             assertEquals(ApplicationState.STOPPED, f.application.state)
-            val order: InOrder = inOrder(f.httpServer, f.statsCollector, f.integrationRegistrar, f.featureRegistrar, f.store)
+            val order: InOrder = inOrder(f.voteServer, f.httpServer, f.statsCollector, f.integrationRegistrar, f.featureRegistrar, f.store)
+            order.verify(f.voteServer).stop()
             order.verify(f.httpServer).stop()
             order.verify(f.statsCollector).shutdown()
             order.verify(f.integrationRegistrar).disable()
@@ -110,6 +112,7 @@ class PCBridgeApplicationTest {
                 f.integrationRegistrar,
                 f.statsCollector,
                 f.httpServer,
+                f.voteServer,
             )
             order.verify(f.remoteConfig).initialize()
             order.verify(f.store).hydrate()
@@ -117,6 +120,7 @@ class PCBridgeApplicationTest {
             order.verify(f.integrationRegistrar).enable(emptyList())
             order.verify(f.statsCollector).start()
             order.verify(f.httpServer).start()
+            order.verify(f.voteServer).start()
             order.verify(f.httpServer).acceptIngress()
         }
 
@@ -244,6 +248,7 @@ class PCBridgeApplicationTest {
         val statsCollector = mock<StatsCollector>()
         val discordSend = mock<DiscordSend>()
         val httpServer = mock<HttpServer>()
+        val voteServer = mock<VoteServer>()
         val timer = mock<SpigotTimer>()
         val application = PCBridgeApplication(
             errorTracker = errorTracker,
@@ -257,6 +262,7 @@ class PCBridgeApplicationTest {
             statsCollector = statsCollector,
             discordSend = discordSend,
             httpServer = httpServer,
+            voteServer = voteServer,
             timer = timer,
         )
         return Fixtures(
@@ -269,6 +275,7 @@ class PCBridgeApplicationTest {
             integrationRegistrar,
             statsCollector,
             httpServer,
+            voteServer,
             timer,
         )
     }
@@ -283,6 +290,7 @@ class PCBridgeApplicationTest {
         val integrationRegistrar: PaperIntegrationRegistrar,
         val statsCollector: StatsCollector,
         val httpServer: HttpServer,
+        val voteServer: VoteServer,
         val timer: SpigotTimer,
     )
 }

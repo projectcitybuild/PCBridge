@@ -50,6 +50,31 @@ class StructuredLoggingInterceptorTest {
     }
 
     @Test
+    fun `intercept redacts vote request bodies`() {
+        val logged = mutableListOf<Map<String, Any?>>()
+        val interceptor = StructuredLoggingInterceptor(logged::add)
+        val request = Request.Builder()
+            .url("https://api.example.test/v3/server/votes")
+            .post("""{"username":"ExamplePlayer","address":"203.0.113.10"}""".toRequestBody())
+            .build()
+        val response = Response.Builder()
+            .request(request)
+            .protocol(Protocol.HTTP_1_1)
+            .code(201)
+            .message("Created")
+            .body("{}".toResponseBody())
+            .build()
+
+        val chain = mock<Interceptor.Chain>()
+        whenever(chain.request()).thenReturn(request)
+        whenever(chain.proceed(request)).thenReturn(response)
+
+        interceptor.intercept(chain)
+
+        assertEquals("[redacted]", logged.single()["request"])
+    }
+
+    @Test
     fun `intercept should log and rethrow request failures`() {
         val logged = mutableListOf<Map<String, Any?>>()
         val interceptor = StructuredLoggingInterceptor(logged::add)

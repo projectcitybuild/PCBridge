@@ -1,16 +1,17 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb
 
+import com.projectcitybuild.pcbridge.core.http.logging.StructuredLoggingInterceptor
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.BuildHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ConfigHttpService
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.HomeHttpService
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.RegisterHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ConnectionHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.HomeHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.OpElevateHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.RegisterHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.StatsHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.VoteHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.WarpHttpService
-import com.projectcitybuild.pcbridge.core.http.logging.StructuredLoggingInterceptor
 import io.opentelemetry.api.OpenTelemetry
 
 class PCBHttp(
@@ -51,6 +52,9 @@ class PCBHttp(
 
     val stats
         get() = StatsHttpService(client, responseParser)
+
+    val votes
+        get() = VoteHttpService(client, responseParser)
 
     val warps
         get() = WarpHttpService(client, responseParser)

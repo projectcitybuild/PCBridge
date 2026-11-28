@@ -49,6 +49,7 @@ class StringsEn {
     private fun requiredField(label: String) = Component.text(label).append(Component.text("*", errorColor))
 
     val pagination = Pagination()
+    val votes = Votes()
     val errors = Errors()
     val lists = Lists()
     val builds = Builds()
@@ -86,6 +87,18 @@ class StringsEn {
         val pageLabel = "Page"
 
         val errorPageNotFound = mm("<${Hex.ERROR}>Page not found</${Hex.ERROR}>")
+    }
+
+    inner class Votes {
+        fun announcement(
+            playerName: String,
+            serviceName: String,
+        ) = mm(
+            "<${Hex.SECONDARY}><${Hex.DYNAMIC}><player></${Hex.DYNAMIC}> voted for the server on " +
+                "<${Hex.DYNAMIC}><service></${Hex.DYNAMIC}>!</${Hex.SECONDARY}>",
+            Placeholder.unparsed("player", playerName),
+            Placeholder.unparsed("service", serviceName),
+        )
     }
 
     inner class Errors {
@@ -1234,9 +1247,6 @@ class StringsEn {
                 "<${Hex.DYNAMIC}><count></${Hex.DYNAMIC}> player(s). See server logs.</${Hex.WARNING}>",
             Placeholder.unparsed("count", count.toString()),
         )
-
-        val borderRespawnRelocationFailed =
-            mm("<${Hex.ERROR}>Could not safely relocate your respawn inside the world border. Please contact staff.</${Hex.ERROR}>")
 
         val fillRequiresBorder = mm("<${Hex.ERROR}>Set a world border before filling chunks.</${Hex.ERROR}>")
 

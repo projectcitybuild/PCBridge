@@ -55,6 +55,7 @@ include(
     "features:stats",
     "features:sync",
     "features:teleportation",
+    "features:votes",
     "features:warnings",
     "features:warps",
     "features:worlds",

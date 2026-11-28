@@ -5,15 +5,19 @@ import okhttp3.Response
 import okio.Buffer
 
 class StructuredLoggingInterceptor(
-    private val log: (Map<String, Any?>) -> Unit
+    private val log: (Map<String, Any?>) -> Unit,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
 
-        val requestBody = request.body?.let { body ->
-            val buffer = Buffer()
-            body.writeTo(buffer)
-            buffer.readUtf8()
+        val requestBody = if (request.url.encodedPath.endsWith("/v3/server/votes")) {
+            "[redacted]"
+        } else {
+            request.body?.let { body ->
+                val buffer = Buffer()
+                body.writeTo(buffer)
+                buffer.readUtf8()
+            }
         }
 
         val start = System.currentTimeMillis()
@@ -26,8 +30,8 @@ class StructuredLoggingInterceptor(
                     "type" to "http_error",
                     "method" to request.method,
                     "url" to request.url.toString(),
-                    "error" to e.message
-                )
+                    "error" to e.message,
+                ),
             )
             throw e
         }
@@ -44,7 +48,7 @@ class StructuredLoggingInterceptor(
                 "duration_ms" to duration,
                 "request" to requestBody,
                 "response" to responseBodyString.string(),
-            )
+            ),
         )
         return response
     }

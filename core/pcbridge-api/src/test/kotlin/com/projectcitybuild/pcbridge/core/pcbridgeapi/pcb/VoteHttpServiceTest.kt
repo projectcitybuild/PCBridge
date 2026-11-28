@@ -1,0 +1,57 @@
+package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb
+
+import com.google.gson.JsonParser
+import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.MinecraftVoteRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.VoteHttpService
+import io.opentelemetry.api.OpenTelemetry
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+
+class VoteHttpServiceTest {
+    @Test
+    fun `submits vote fields to authenticated endpoint without server id`() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(201).setBody("""{"id":42}"""))
+            server.start()
+
+            val retrofit = PCBClientFactory(
+                authToken = "test-token",
+                baseUrl = server.url("/").toString(),
+                logger = null,
+                openTelemetry = OpenTelemetry.noop(),
+            ).build()
+            val service = VoteHttpService(retrofit, ResponseParser())
+
+            service.record(
+                MinecraftVoteRequest(
+                    eventId = "8a59bca2-3904-4a12-a146-0f73499e786d",
+                    playerUuid = "652a2bc4-e8cd-405d-b7b6-98156ee2dc09",
+                    username = "ExamplePlayer",
+                    serviceName = "ExampleVoteSite",
+                    address = "203.0.113.10",
+                    timestamp = 1735689600123,
+                ),
+            )
+
+            val request = server.takeRequest()
+            assertEquals("/v3/server/votes", request.path)
+            assertEquals("POST", request.method)
+            assertEquals("Bearer test-token", request.getHeader("Authorization"))
+            val payload = JsonParser.parseString(request.body.readUtf8()).asJsonObject
+            assertEquals("8a59bca2-3904-4a12-a146-0f73499e786d", payload.get("event_id").asString)
+            assertEquals("652a2bc4-e8cd-405d-b7b6-98156ee2dc09", payload.get("player_uuid").asString)
+            assertEquals("ExamplePlayer", payload.get("username").asString)
+            assertEquals("ExampleVoteSite", payload.get("service_name").asString)
+            assertEquals("203.0.113.10", payload.get("address").asString)
+            assertEquals(1735689600123L, payload.get("timestamp").asLong)
+            assertNull(payload.get("server_id"))
+            assertFalse(payload.has("additional_data"))
+        }
+    }
+}

@@ -4,6 +4,7 @@ import com.projectcitybuild.pcbridge.core.discord.DiscordSend
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
 import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
+import com.projectcitybuild.pcbridge.features.votes.VoteServer
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
@@ -43,6 +44,7 @@ class PCBridgeApplication(
     private val statsCollector: StatsCollector,
     private val discordSend: DiscordSend,
     private val httpServer: HttpServer,
+    private val voteServer: VoteServer,
     private val timer: SpigotTimer,
 ) {
     private val lifecycleMutex = Mutex()
@@ -60,6 +62,7 @@ class PCBridgeApplication(
     private var featureRegistrationAttempted = false
     private var integrationsEnabled = false
     private var httpServerStarted = false
+    private var voteServerStarted = false
     private var sentryInitialized = false
 
     suspend fun start() = lifecycleMutex.withLock {
@@ -115,6 +118,8 @@ class PCBridgeApplication(
 
         httpServer.start()
         httpServerStarted = true
+        voteServer.start()
+        voteServerStarted = true
         state = ApplicationState.RUNNING
         httpServer.acceptIngress()
     }
@@ -139,6 +144,7 @@ class PCBridgeApplication(
         val failures = mutableListOf<Throwable>()
         try {
             withTimeout(lifecycleTimeout) {
+                stopVoteServer(failures)
                 stopHttpServer(failures)
                 stopBackgroundServices(failures)
                 disableIntegrations(failures)
@@ -159,6 +165,15 @@ class PCBridgeApplication(
         attemptCleanupStep(failures) {
             httpServer.stop()
             httpServerStarted = false
+        }
+    }
+
+    private suspend fun stopVoteServer(failures: MutableList<Throwable>) {
+        if (!voteServerStarted) return
+
+        attemptCleanupStep(failures) {
+            voteServer.stop()
+            voteServerStarted = false
         }
     }
 

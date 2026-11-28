@@ -54,6 +54,17 @@ class StringsEnTest {
     }
 
     @Test
+    fun `vote announcement safely highlights player and service names`() {
+        val playerName = "<red>ExamplePlayer</red>"
+        val serviceName = "ExampleVoteSite"
+        val message = strings.votes.announcement(playerName, serviceName)
+
+        assertEquals("$playerName voted for the server on $serviceName!", plainText.serialize(message))
+        assertEquals(TextColor.color(0x64D8FF), textNode(message, playerName).style().color())
+        assertEquals(TextColor.color(0x64D8FF), textNode(message, serviceName).style().color())
+    }
+
+    @Test
     fun `gameplay messages accept hyphenated parameter names`() {
         val gameMode = strings.gameplay.playerGameModeChanged("Andy", "survival")
         val experienceAdded = strings.gameplay.playerExperienceAdded("Andy", 1000, 3000)

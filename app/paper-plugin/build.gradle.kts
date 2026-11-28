@@ -75,6 +75,7 @@ dependencies {
     implementation(project(":features:stats"))
     implementation(project(":features:sync"))
     implementation(project(":features:teleportation"))
+    implementation(project(":features:votes"))
     implementation(project(":features:warnings"))
     implementation(project(":features:warps"))
     implementation(project(":features:worlds"))
@@ -163,6 +164,12 @@ plugwright {
                       "observability": {
                         "sentry_dsn": "",
                         "trace_sample_rate": 1.0
+                      },
+                      "votifier": {
+                        "enabled": false,
+                        "host": "0.0.0.0",
+                        "port": 8192,
+                        "token": "REPLACE_WITH_A_RANDOM_SECRET"
                       },
                       "teleportation_enabled": false,
                       "discord": {

@@ -44,6 +44,7 @@ import com.projectcitybuild.pcbridge.features.stats.statsModule
 import com.projectcitybuild.pcbridge.features.sync.syncModule
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.RandomTeleportConstraintProvider
 import com.projectcitybuild.pcbridge.features.teleportation.teleportationModule
+import com.projectcitybuild.pcbridge.features.votes.votesModule
 import com.projectcitybuild.pcbridge.features.warnings.warningsModule
 import com.projectcitybuild.pcbridge.features.warps.warpsModule
 import com.projectcitybuild.pcbridge.features.watchdog.watchDogModule
@@ -116,6 +117,7 @@ private class ApplicationCompositionRoot(
         statsCollector = get(),
         discordSend = get(),
         httpServer = get(),
+        voteServer = get(),
         timer = get(),
     )
 }
@@ -159,6 +161,7 @@ private val featureModules =
         statsModule,
         syncModule,
         teleportationModule,
+        votesModule,
         warningsModule,
         warpsModule,
         worldsModule,
@@ -303,6 +306,7 @@ private fun Module.core(openTelemetryProvider: OpenTelemetryProvider) {
         PlayerLookup(
             server = get(),
             playerDbMinecraftService = get<PlayerDbHttp>().minecraft,
+            minecraftDispatcher = { get<JavaPlugin>().minecraftDispatcher },
         )
     }
 

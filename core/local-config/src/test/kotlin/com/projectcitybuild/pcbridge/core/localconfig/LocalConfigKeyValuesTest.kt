@@ -1,5 +1,7 @@
 package com.projectcitybuild.pcbridge.core.localconfig
 
+import com.google.gson.FieldNamingPolicy
+import com.google.gson.GsonBuilder
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -23,6 +25,42 @@ class LocalConfigKeyValuesTest {
         assertEquals(1.0, config.observability.traceSampleRate)
         assertEquals("", config.discord.contentAlertWebhook)
         assertFalse(config.teleportationEnabled)
+        assertFalse(config.votifier.enabled)
+        assertEquals("0.0.0.0", config.votifier.host)
+        assertEquals(8192, config.votifier.port)
+        assertEquals("REPLACE_WITH_A_RANDOM_SECRET", config.votifier.token)
+    }
+
+    @Test
+    fun `existing config files without votifier settings keep the listener disabled`() {
+        val gson =
+            GsonBuilder()
+                .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+                .create()
+        val oldConfig =
+            gson.toJsonTree(LocalConfigKeyValues.default())
+                .asJsonObject
+                .apply { remove("votifier") }
+
+        val config = gson.fromJson(oldConfig, LocalConfigKeyValues::class.java)
+
+        assertFalse(config.votifier.enabled)
+        assertEquals(8192, config.votifier.port)
+    }
+
+    @Test
+    fun `generated config includes votifier defaults`() {
+        val gson =
+            GsonBuilder()
+                .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+                .create()
+
+        val votifier = gson.toJsonTree(LocalConfigKeyValues.default()).asJsonObject.getAsJsonObject("votifier")
+
+        assertFalse(votifier.get("enabled").asBoolean)
+        assertEquals("0.0.0.0", votifier.get("host").asString)
+        assertEquals(8192, votifier.get("port").asInt)
+        assertEquals("REPLACE_WITH_A_RANDOM_SECRET", votifier.get("token").asString)
     }
 
     @Test

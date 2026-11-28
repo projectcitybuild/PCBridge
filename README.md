@@ -17,9 +17,34 @@ Paper plugin to bridge [Project City Build](https://projectcitybuild.com) and it
 ### How to Install
 
 1. Place the JAR file inside the `plugins` folder of the Spigot server
-2. Run the server at least once to generate the `config.yml` file
+2. Run the server at least once to generate the `config.json` file
 3. Update the generated config file with the required values (eg. API token)
 4. Restart the Spigot server
+
+
+### Vote Receiver
+
+The Votifier-compatible listener is disabled by default. To enable it, add or update
+the `votifier` section in `plugins/PCBridge/config.json`:
+
+```json
+{
+  "votifier": {
+    "enabled": true,
+    "host": "0.0.0.0",
+    "port": 8192,
+    "token": "REPLACE_WITH_A_RANDOM_SECRET"
+  }
+}
+```
+
+Set `token` to a strong secret and use the same value in the voting site's Votifier
+v2 settings. Open the configured port in the server firewall.
+
+On startup, the plugin creates `plugins/PCBridge/votifier/public.key` and
+`private.key`. Give voting sites the Base64 contents of `public.key` for Votifier
+v1. Keep `private.key` private. Votifier v2 uses the configured shared token and a
+per-connection challenge; it does not use the RSA public key.
 
 ## Development
 

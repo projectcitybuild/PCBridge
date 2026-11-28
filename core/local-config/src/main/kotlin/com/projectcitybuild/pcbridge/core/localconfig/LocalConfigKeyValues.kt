@@ -16,6 +16,7 @@ data class LocalConfigKeyValues(
     val observability: Observability,
     val discord: Discord,
     val teleportationEnabled: Boolean = false,
+    val votifier: Votifier = Votifier.default(),
 ) {
     @Serializable
     data class Api(
@@ -60,6 +61,16 @@ data class LocalConfigKeyValues(
     data class Discord(
         val contentAlertWebhook: String,
     )
+
+    @Serializable
+    data class Votifier(
+        val enabled: Boolean = false,
+        val host: String? = "0.0.0.0",
+        val port: Int = 8192,
+        val token: String? = "REPLACE_WITH_A_RANDOM_SECRET",
+    ) {
+        companion object
+    }
 }
 
 fun LocalConfigKeyValues.Companion.default() = LocalConfigKeyValues(
@@ -71,7 +82,8 @@ fun LocalConfigKeyValues.Companion.default() = LocalConfigKeyValues(
     ),
     webServer = LocalConfigKeyValues.WebServer(
         token = "REPLACE_WITH_A_RANDOM_SECRET",
-        host = "127.0.0.1", // Use 0.0.0.0 to publicly expose
+        // Use 0.0.0.0 to publicly expose.
+        host = "127.0.0.1",
         port = 8080,
     ),
     observability = LocalConfigKeyValues.Observability(
@@ -81,4 +93,7 @@ fun LocalConfigKeyValues.Companion.default() = LocalConfigKeyValues(
     discord = LocalConfigKeyValues.Discord(
         contentAlertWebhook = "",
     ),
+    votifier = LocalConfigKeyValues.Votifier.default(),
 )
+
+fun LocalConfigKeyValues.Votifier.Companion.default() = LocalConfigKeyValues.Votifier()
