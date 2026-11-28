@@ -5,15 +5,33 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.MinecraftVoteRe
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import retrofit2.HttpException
 import retrofit2.Retrofit
+
+enum class VoteRecordResult {
+    CREATED,
+    ALREADY_RECORDED,
+}
 
 class VoteHttpService(
     private val retrofit: Retrofit,
     private val responseParser: ResponseParser,
 ) {
-    suspend fun record(vote: MinecraftVoteRequest) = withContext(Dispatchers.IO) {
-        responseParser.parse {
+    suspend fun record(vote: MinecraftVoteRequest): VoteRecordResult = withContext(Dispatchers.IO) {
+        val response = responseParser.parse {
             retrofit.pcb().recordVote(vote)
         }
+        if (!response.isSuccessful) throw HttpException(response)
+
+        response.body()?.close()
+        if (response.code() == CREATED_RESPONSE_CODE) {
+            VoteRecordResult.CREATED
+        } else {
+            VoteRecordResult.ALREADY_RECORDED
+        }
+    }
+
+    private companion object {
+        const val CREATED_RESPONSE_CODE = 201
     }
 }

@@ -15,6 +15,13 @@ val votesModule = module {
             server = get(),
             minecraftDispatcher = { get<JavaPlugin>().minecraftDispatcher },
             logger = get<JavaPlugin>().logger,
+            pendingVotes = PendingVoteStore(
+                get<JavaPlugin>()
+                    .dataFolder
+                    .toPath()
+                    .resolve("votifier")
+                    .resolve("pending-votes.json"),
+            ),
         )
     }
 
@@ -35,6 +42,8 @@ val votesModule = module {
             keyStore = get(),
             voteHandler = get<VoteProcessor>()::process,
             logger = plugin.logger,
+            onStart = get<VoteProcessor>()::start,
+            onStop = get<VoteProcessor>()::stop,
         )
     }
 }

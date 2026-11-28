@@ -14,6 +14,8 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayersStatsReq
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Warp
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.WorldTimesRequest
+import okhttp3.ResponseBody
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -70,7 +72,7 @@ internal interface PCBRequest {
     @POST("v3/server/votes")
     suspend fun recordVote(
         @Body vote: MinecraftVoteRequest,
-    )
+    ): Response<ResponseBody>
 
     @POST("v3/server/pim/op/grant")
     @FormUrlEncoded

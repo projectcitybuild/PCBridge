@@ -37,10 +37,10 @@ class HttpServer(
         get() = LoggerFactory.getLogger("com.projectcitybuild.pcbridge.webserver")
 
     fun start() {
-        require(config.authToken.isNotBlank()) {
+        require(config.authToken != "REPLACE_WITH_A_RANDOM_SECRET") {
             "web_server.token in config.json still uses the default placeholder. Replace it with a unique secret before starting the web server"
         }
-        require(config.authToken != "REPLACE_WITH_A_RANDOM_SECRET") {
+        require(config.authToken.isNotBlank()) {
             "Set web_server.token in config.json to a non-empty secret before starting the web server"
         }
 

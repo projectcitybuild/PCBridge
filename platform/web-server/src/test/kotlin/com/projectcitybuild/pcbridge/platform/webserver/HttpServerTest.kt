@@ -20,7 +20,8 @@ class HttpServerTest {
         val failure = assertThrows(IllegalArgumentException::class.java) { server.start() }
 
         assertEquals(
-            "web_server.token in config.json still uses the default placeholder. Replace it with a unique secret before starting the web server",
+            "web_server.token in config.json still uses the default placeholder. " +
+                "Replace it with a unique secret before starting the web server",
             failure.message,
         )
     }

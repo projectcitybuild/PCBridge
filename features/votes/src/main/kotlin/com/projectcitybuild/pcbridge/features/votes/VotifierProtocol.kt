@@ -30,6 +30,7 @@ internal object VotifierProtocol {
 
     fun newChallenge(): String = java.math.BigInteger(130, random).toString(32)
 
+    // NuVotifier sends this greeting for both protocols; the incoming packet selects v1 or v2.
     fun greeting(challenge: String): ByteArray = "VOTIFIER 2 $challenge\n".toByteArray(StandardCharsets.UTF_8)
 
     fun readVote(
@@ -48,7 +49,6 @@ internal object VotifierProtocol {
 
             val payload = ByteArray(payloadLength)
             input.readFully(payload)
-            require(input.available() == 0) { "Unexpected data after Votifier v2 frame" }
 
             return parseV2(
                 payloadJson = payload.toString(StandardCharsets.UTF_8),
@@ -63,8 +63,6 @@ internal object VotifierProtocol {
             (magic ushr 8).toByte(),
             magic.toByte(),
         ) + ByteArray(V1_PAYLOAD_SIZE - 2).also(input::readFully)
-
-        require(input.available() == 0) { "Unexpected data after Votifier v1 payload" }
 
         return parseV1(encryptedPayload, privateKey)
     }

@@ -25,6 +25,8 @@ class VoteServer(
     private val keyStore: VotifierKeyStore,
     private val voteHandler: suspend (Vote) -> Unit,
     private val logger: Logger,
+    private val onStart: () -> Unit = {},
+    private val onStop: suspend () -> Unit = {},
 ) {
     private val lock = Any()
     private val connections = ConcurrentHashMap.newKeySet<Socket>()
@@ -34,6 +36,7 @@ class VoteServer(
 
     private var acceptThread: Thread? = null
     private var workers: ThreadPoolExecutor? = null
+    private var handlerStarted = false
 
     val isRunning: Boolean
         get() = serverSocket?.isClosed == false
@@ -42,10 +45,14 @@ class VoteServer(
         get() = serverSocket?.localPort
 
     fun start() {
-        if (!config.enabled) return
-
         synchronized(lock) {
-            check(serverSocket == null) { "Votifier server is already started" }
+            check(serverSocket == null && !handlerStarted) { "Votifier server is already started" }
+            if (!config.enabled) {
+                onStart()
+                handlerStarted = true
+                logger.info("Votifier listener is disabled; pending votes will still be retried")
+                return
+            }
 
             val host = config.host?.takeIf(String::isNotBlank)
             requireNotNull(host) { "Votifier host is not configured" }
@@ -72,6 +79,8 @@ class VoteServer(
                 val thread = Thread({ acceptConnections(server, keyPair) }, "PCBridge-Votifier-Accept").apply {
                     isDaemon = true
                 }
+                onStart()
+                handlerStarted = true
                 serverSocket = server
                 workers = workerPool
                 acceptThread = thread
@@ -85,6 +94,15 @@ class VoteServer(
                     server.close()
                 } catch (closeFailure: IOException) {
                     failure.addSuppressed(closeFailure)
+                }
+                if (handlerStarted) {
+                    try {
+                        runBlocking { onStop() }
+                    } catch (stopFailure: Throwable) {
+                        failure.addSuppressed(stopFailure)
+                    } finally {
+                        handlerStarted = false
+                    }
                 }
                 throw failure
             }
@@ -100,7 +118,8 @@ class VoteServer(
     suspend fun stop() {
         val (server, accept, executor) =
             synchronized(lock) {
-                val currentServer = serverSocket ?: return
+                if (serverSocket == null && !handlerStarted) return
+                val currentServer = serverSocket
                 serverSocket = null
                 val currentAcceptThread = acceptThread
                 acceptThread = null
@@ -110,21 +129,42 @@ class VoteServer(
             }
 
         withContext(Dispatchers.IO) {
+            var shutdownFailure: Throwable? = null
             try {
-                server.close()
-            } catch (_: IOException) {
-                // The socket may already be closed by the accept loop.
-            }
-            connections.toList().forEach(::closeQuietly)
-            executor?.shutdownNow()
+                if (server != null) {
+                    try {
+                        server.close()
+                    } catch (_: IOException) {
+                        // The socket may already be closed by the accept loop.
+                    }
+                }
+                connections.toList().forEach(::closeQuietly)
+                executor?.shutdown()
 
-            accept?.join(SHUTDOWN_TIMEOUT_MILLIS)
-            if (executor != null && !executor.awaitTermination(SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
-                throw IllegalStateException("Votifier worker threads did not stop in time")
+                accept?.join(SHUTDOWN_TIMEOUT_MILLIS)
+                if (executor != null && !executor.awaitTermination(SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
+                    executor.shutdownNow()
+                    if (!executor.awaitTermination(SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
+                        shutdownFailure = IllegalStateException("Votifier worker threads did not stop in time")
+                    }
+                }
+                if (accept?.isAlive == true) {
+                    val failure = IllegalStateException("Votifier accept thread did not stop in time")
+                    shutdownFailure?.addSuppressed(failure) ?: run { shutdownFailure = failure }
+                }
+            } catch (failure: Throwable) {
+                shutdownFailure?.addSuppressed(failure) ?: run { shutdownFailure = failure }
             }
-            if (accept?.isAlive == true) {
-                throw IllegalStateException("Votifier accept thread did not stop in time")
+            if (handlerStarted) {
+                try {
+                    onStop()
+                } catch (failure: Throwable) {
+                    shutdownFailure?.addSuppressed(failure) ?: run { shutdownFailure = failure }
+                } finally {
+                    handlerStarted = false
+                }
             }
+            shutdownFailure?.let { throw it }
         }
     }
 
@@ -184,6 +224,7 @@ class VoteServer(
     ) {
         val challenge = VotifierProtocol.newChallenge()
         var isV2 = false
+        var voteParsed = false
         var output: java.io.OutputStream? = null
         try {
             val connectionOutput = client.getOutputStream()
@@ -198,6 +239,7 @@ class VoteServer(
                 token = config.token,
                 onProtocolDetected = { isV2 = it },
             )
+            voteParsed = true
             runBlocking {
                 voteHandler(vote)
             }
@@ -208,14 +250,14 @@ class VoteServer(
         } catch (failure: Exception) {
             if (isV2) {
                 try {
-                    output?.write(V2_ERROR_RESPONSE)
+                    output?.write(if (voteParsed) V2_NOT_ACCEPTED_RESPONSE else V2_ERROR_RESPONSE)
                     output?.flush()
                 } catch (_: IOException) {
                     // The client may have closed the connection after an invalid packet.
                 }
             }
             if (failure !is SocketException && failure !is SocketTimeoutException) {
-                logger.log(Level.WARNING, "Rejected an invalid Votifier connection", failure)
+                logger.warning("Rejected a Votifier connection (${failure.javaClass.simpleName})")
             }
         }
     }
@@ -239,6 +281,9 @@ class VoteServer(
         val V2_SUCCESS_RESPONSE = "{\"status\":\"ok\"}\r\n".toByteArray(StandardCharsets.UTF_8)
         val V2_ERROR_RESPONSE =
             "{\"status\":\"error\",\"cause\":\"InvalidVote\",\"error\":\"Invalid vote\"}\r\n"
+                .toByteArray(StandardCharsets.UTF_8)
+        val V2_NOT_ACCEPTED_RESPONSE =
+            "{\"status\":\"error\",\"cause\":\"VoteNotAccepted\",\"error\":\"Vote not accepted\"}\r\n"
                 .toByteArray(StandardCharsets.UTF_8)
     }
 }

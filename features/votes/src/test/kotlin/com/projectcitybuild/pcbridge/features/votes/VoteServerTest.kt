@@ -52,7 +52,7 @@ class VoteServerTest {
         try {
             connect(server).use { socket ->
                 val greeting = socket.reader().readLine()
-                assertTrue(greeting.startsWith("VOTIFIER 2 "))
+                assertTrue(greeting.matches(Regex("VOTIFIER 2 \\S+")))
                 socket.outputStream.write(encryptV1(keyPair, "VOTE\nExampleVoteSite\nExamplePlayer\n203.0.113.10\n1735689600"))
                 socket.outputStream.flush()
 
@@ -67,7 +67,36 @@ class VoteServerTest {
     }
 
     @Test
-    fun `official v2 framed vote authenticates and receives success response`() = runBlocking {
+    fun `v1 invalid RSA packet is rejected without affecting later clients`() = runBlocking {
+        val (server, receivedVotes) = createStartedServer(temporaryDirectory.resolve("invalid-v1-rsa"))
+        try {
+            connect(server).use { socket ->
+                assertTrue(socket.reader().readLine().startsWith("VOTIFIER 2 "))
+                socket.outputStream.write(ByteArray(VotifierProtocol.V1_PAYLOAD_SIZE))
+                socket.outputStream.flush()
+                assertEquals(-1, socket.getInputStream().read())
+            }
+            assertNull(receivedVotes.poll(100, TimeUnit.MILLISECONDS))
+
+            connect(server).use { socket ->
+                assertTrue(socket.reader().readLine().startsWith("VOTIFIER 2 "))
+                socket.outputStream.write(
+                    encryptV1(
+                        VotifierKeyStore(temporaryDirectory.resolve("invalid-v1-rsa/votifier")).loadOrGenerate(),
+                        "NOTVOTE\nExampleVoteSite\nExamplePlayer\n203.0.113.10\n1735689600",
+                    ),
+                )
+                socket.outputStream.flush()
+                assertEquals(-1, socket.getInputStream().read())
+            }
+            assertNull(receivedVotes.poll(100, TimeUnit.MILLISECONDS))
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun `NuVotifier compatible v2 framed vote authenticates and receives success response`() = runBlocking {
         val token = "shared-vote-token"
         val (server, receivedVotes) = createStartedServer(temporaryDirectory.resolve("v2"), token)
         try {
@@ -114,6 +143,67 @@ class VoteServerTest {
                 assertEquals("ok", JsonParser.parseString(socket.reader().readLine()).asJsonObject.get("status").asString)
             }
             assertEquals("ExamplePlayer", receivedVotes.poll(2, TimeUnit.SECONDS)?.username)
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun `invalid v2 challenge and malformed frame are rejected`() = runBlocking {
+        val token = "shared-vote-token"
+        val (server, receivedVotes) = createStartedServer(temporaryDirectory.resolve("invalid-v2-challenge"), token)
+        try {
+            connect(server).use { socket ->
+                val challenge = socket.reader().readLine().split(' ').last()
+                socket.outputStream.write(encodeV2(challenge, token, payloadChallenge = "incorrect"))
+                socket.outputStream.flush()
+                assertEquals(
+                    "error",
+                    JsonParser.parseString(socket.reader().readLine()).asJsonObject.get("status").asString,
+                )
+            }
+            connect(server).use { socket ->
+                socket.reader().readLine()
+                socket.outputStream.write(
+                    ByteBuffer.allocate(4)
+                        .putShort(VotifierProtocol.V2_MAGIC.toShort())
+                        .putShort(0)
+                        .array(),
+                )
+                socket.outputStream.flush()
+                assertEquals(
+                    "error",
+                    JsonParser.parseString(socket.reader().readLine()).asJsonObject.get("status").asString,
+                )
+            }
+            assertNull(receivedVotes.poll(100, TimeUnit.MILLISECONDS))
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun `v2 handler failure does not receive a success acknowledgement`() = runBlocking {
+        val port = availablePort()
+        val server = createServer(
+            enabled = true,
+            dataDirectory = temporaryDirectory.resolve("handler-failure"),
+            token = "shared-vote-token",
+            port = port,
+            voteHandler = { throw IllegalStateException("API unavailable") },
+        )
+        server.start()
+        try {
+            connect(server).use { socket ->
+                val challenge = socket.reader().readLine().split(' ').last()
+                socket.outputStream.write(encodeV2(challenge, "shared-vote-token"))
+                socket.outputStream.flush()
+
+                assertEquals(
+                    "error",
+                    JsonParser.parseString(socket.reader().readLine()).asJsonObject.get("status").asString,
+                )
+            }
         } finally {
             server.stop()
         }
@@ -177,6 +267,7 @@ class VoteServerTest {
         token: String? = "shared-vote-token",
         port: Int = availablePort(),
         receivedVotes: LinkedBlockingQueue<Vote> = LinkedBlockingQueue(),
+        voteHandler: suspend (Vote) -> Unit = { receivedVotes.offer(it) },
     ) = VoteServer(
         config =
             LocalConfigKeyValues.Votifier(
@@ -186,7 +277,7 @@ class VoteServerTest {
                 token = token,
             ),
         keyStore = VotifierKeyStore(dataDirectory.resolve("votifier")),
-        voteHandler = { receivedVotes.offer(it) },
+        voteHandler = voteHandler,
         logger = Logger.getLogger("VoteServerTest").apply { useParentHandlers = false },
     )
 
@@ -211,6 +302,7 @@ class VoteServerTest {
     private fun encodeV2(
         challenge: String,
         token: String,
+        payloadChallenge: String = challenge,
     ): ByteArray {
         val payload =
             JsonObject().apply {
@@ -218,7 +310,7 @@ class VoteServerTest {
                 addProperty("username", "ExamplePlayer")
                 addProperty("address", "203.0.113.10")
                 addProperty("timestamp", "1735689600")
-                addProperty("challenge", challenge)
+                addProperty("challenge", payloadChallenge)
             }.toString()
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(token.toByteArray(StandardCharsets.UTF_8), "HmacSHA256"))
