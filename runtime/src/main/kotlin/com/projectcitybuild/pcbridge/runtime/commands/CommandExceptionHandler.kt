@@ -14,22 +14,33 @@ class CommandExceptionHandler private constructor() {
             sender: CommandSender,
             e: Throwable,
         ) = when (e) {
-            is LocalizedComponentException -> sender.sendMessage(l10n.errors.commandErrorWithPrefix(e.component))
-            is IllegalStateException -> sender.sendMessage(l10n.errors.commandErrorWithPrefix(e.message ?: "null"))
-            is ResponseParserError ->
+            is LocalizedComponentException -> {
+                sender.sendMessage(l10n.errors.commandErrorWithPrefix(e.component))
+            }
+            is IllegalStateException -> {
+                sender.sendMessage(l10n.errors.commandErrorWithPrefix(e.message ?: "null"))
+            }
+            is ResponseParserError -> {
                 when (e) {
-                    is ResponseParserError.Validation ->
+                    is ResponseParserError.Validation -> {
                         sender.sendMessage(e.message?.let(l10n.errors::commandErrorWithPrefix) ?: l10n.errors.commandErrorValidationFailed)
-                    is ResponseParserError.NotFound ->
+                    }
+                    is ResponseParserError.NotFound -> {
                         sender.sendMessage(e.message?.let(l10n.errors::commandErrorWithPrefix) ?: l10n.errors.commandErrorNotFound)
-                    is ResponseParserError.Forbidden -> sender.sendMessage(l10n.errors.commandErrorNotPermitted)
-                    is ResponseParserError.Conflict ->
+                    }
+                    is ResponseParserError.Forbidden -> {
+                        sender.sendMessage(l10n.errors.commandErrorNotPermitted)
+                    }
+                    is ResponseParserError.Conflict -> {
                         sender.sendMessage(e.message?.let(l10n.errors::commandErrorWithPrefix) ?: l10n.errors.commandErrorConflict)
+                    }
                 }
-            is CooldownException ->
+            }
+            is CooldownException -> {
                 sender.sendMessage(
-                    l10n.errors.commandErrorCooldown(e.remainingTime.inWholeMilliseconds),
+                    l10n.errors.commandErrorCooldown(e.remainingTime.inWholeSeconds),
                 )
+            }
             else -> {
                 sender.sendMessage(l10n.errors.commandUnexpectedError)
                 logSync.error(e) { "Failed to execute command" }
