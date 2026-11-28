@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.core.filestorage
 
 import com.google.gson.FieldNamingPolicy
 import com.google.gson.GsonBuilder
+import com.google.gson.InstanceCreator
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,9 +14,15 @@ import java.nio.file.StandardCopyOption
 
 class JsonFileStorage<T>(
     private val typeToken: TypeToken<T>,
+    instanceCreator: InstanceCreator<T>? = null,
 ) : FileStorage<T> {
     private val gson =
         GsonBuilder()
+            .apply {
+                if (instanceCreator != null) {
+                    registerTypeAdapter(typeToken.type, instanceCreator)
+                }
+            }
             .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
             .disableHtmlEscaping()
             .create()

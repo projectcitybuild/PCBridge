@@ -2,14 +2,22 @@ package com.projectcitybuild.pcbridge.core.localconfig
 
 import com.google.gson.FieldNamingPolicy
 import com.google.gson.GsonBuilder
+import com.google.gson.InstanceCreator
+import com.google.gson.reflect.TypeToken
+import com.projectcitybuild.pcbridge.core.filestorage.JsonFileStorage
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Path
 
 class LocalConfigKeyValuesTest {
+    @TempDir
+    lateinit var tempDirectory: Path
+
     @Test
     fun `default config provides usable local development settings`() {
         val config = LocalConfigKeyValues.default()
@@ -33,16 +41,23 @@ class LocalConfigKeyValuesTest {
 
     @Test
     fun `existing config files without votifier settings keep the listener disabled`() {
-        val gson =
-            GsonBuilder()
-                .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
-                .create()
-        val oldConfig =
-            gson.toJsonTree(LocalConfigKeyValues.default())
-                .asJsonObject
-                .apply { remove("votifier") }
+        val gson = GsonBuilder()
+            .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+            .create()
 
-        val config = gson.fromJson(oldConfig, LocalConfigKeyValues::class.java)
+        val oldConfig = gson
+            .toJsonTree(LocalConfigKeyValues.default())
+            .asJsonObject
+            .apply { remove("votifier") }
+        val configFile = tempDirectory.resolve("config.json").toFile()
+        configFile.writeText(gson.toJson(oldConfig))
+
+        val storage =
+            JsonFileStorage(
+                typeToken = object : TypeToken<LocalConfigKeyValues>() {},
+                instanceCreator = InstanceCreator { LocalConfigKeyValues.default() },
+            )
+        val config = storage.readSync(configFile)!!
 
         assertFalse(config.votifier.enabled)
         assertEquals(8192, config.votifier.port)
@@ -50,10 +65,9 @@ class LocalConfigKeyValuesTest {
 
     @Test
     fun `generated config includes votifier defaults`() {
-        val gson =
-            GsonBuilder()
-                .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
-                .create()
+        val gson = GsonBuilder()
+            .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+            .create()
 
         val votifier = gson.toJsonTree(LocalConfigKeyValues.default()).asJsonObject.getAsJsonObject("votifier")
 

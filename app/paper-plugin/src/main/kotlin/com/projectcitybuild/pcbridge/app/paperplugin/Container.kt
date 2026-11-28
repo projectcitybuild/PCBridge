@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.app.paperplugin
 
 import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
+import com.google.gson.InstanceCreator
 import com.google.gson.JsonElement
 import com.google.gson.reflect.TypeToken
 import com.projectcitybuild.pcbridge.app.paperplugin.assembly.WorldBorderRandomTeleportConstraintProvider
@@ -206,6 +207,7 @@ private fun Module.core(openTelemetryProvider: OpenTelemetryProvider) {
         val fileStorage =
             JsonFileStorage(
                 typeToken = object : TypeToken<LocalConfigKeyValues>() {},
+                instanceCreator = InstanceCreator { LocalConfigKeyValues.default() },
             )
         val file =
             get<JavaPlugin>()

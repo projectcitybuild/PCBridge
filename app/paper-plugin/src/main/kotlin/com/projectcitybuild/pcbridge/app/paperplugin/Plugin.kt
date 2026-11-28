@@ -17,10 +17,10 @@ class Plugin(
     private val lifecycleTracer = TracerFactory.make("app.plugin.lifecycle")
 
     override suspend fun onEnableAsync() {
-        lifecycleTracer.trace("plugin.enable") {
-            printLogo()
+        printLogo()
 
-            try {
+        try {
+            lifecycleTracer.trace("plugin.enable") {
                 val moduleList = pluginModules(this, openTelemetryProvider)
                 val startedContainer = startKoin { modules(moduleList) }
                 container = startedContainer
@@ -29,15 +29,15 @@ class Plugin(
                 val startedApplication = createPCBridgeApplication(startedContainer.koin)
                 application = startedApplication
                 startedApplication.start()
-            } catch (failure: Throwable) {
-                logger.log(Level.SEVERE, "Failed to start", failure)
-                try {
-                    server.pluginManager.disablePlugin(this)
-                } catch (disableFailure: Throwable) {
-                    failure.addSuppressed(disableFailure)
-                }
-                throw failure
             }
+        } catch (failure: Throwable) {
+            logger.log(Level.SEVERE, "Failed to start", failure)
+            try {
+                server.pluginManager.disablePlugin(this)
+            } catch (disableFailure: Throwable) {
+                failure.addSuppressed(disableFailure)
+            }
+            throw failure
         }
     }
 
