@@ -24,14 +24,15 @@ class VoteHttpService(
         if (!response.isSuccessful) throw HttpException(response)
 
         response.body()?.close()
-        if (response.code() == CREATED_RESPONSE_CODE) {
-            VoteRecordResult.CREATED
-        } else {
-            VoteRecordResult.ALREADY_RECORDED
+        when (response.code()) {
+            CREATED_RESPONSE_CODE -> VoteRecordResult.CREATED
+            DUPLICATE_RESPONSE_CODE -> VoteRecordResult.ALREADY_RECORDED
+            else -> throw HttpException(response)
         }
     }
 
     private companion object {
+        const val DUPLICATE_RESPONSE_CODE = 200
         const val CREATED_RESPONSE_CODE = 201
     }
 }

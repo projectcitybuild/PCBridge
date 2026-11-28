@@ -81,6 +81,28 @@ class VoteHttpServiceTest {
     }
 
     @Test
+    fun `surfaces unexpected successful API response with its HTTP status`() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(202).setBody("""{"id":42}"""))
+            server.start()
+            val retrofit = PCBClientFactory(
+                authToken = "test-token",
+                baseUrl = server.url("/").toString(),
+                logger = null,
+                openTelemetry = OpenTelemetry.noop(),
+            ).build()
+
+            val failure = assertThrows(HttpException::class.java) {
+                runBlocking {
+                    VoteHttpService(retrofit, ResponseParser()).record(voteRequest())
+                }
+            }
+
+            assertEquals(202, failure.code())
+        }
+    }
+
+    @Test
     fun `surfaces rejected API response with its HTTP status`() = runBlocking {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setResponseCode(422).setBody("""{"message":"invalid"}"""))
