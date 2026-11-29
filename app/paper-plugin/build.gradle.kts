@@ -103,6 +103,7 @@ tasks {
         //
         // Useful for faster testing, since we can output the JAR directly to the "plugins"
         // folder if you wish to manually boot up a server yourself
+        archiveBaseName.set("pcbridge")
         destinationDirectory.set(
             File(env.fetchOrNull("BUILD_OUTPUT_DIR") ?: "build/release"),
         )
