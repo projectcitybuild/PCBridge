@@ -11,6 +11,7 @@ import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegrationRegistrar
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.state.store.Store
 import kotlinx.coroutines.CancellationException
@@ -75,6 +76,37 @@ class PCBridgeApplicationTest {
             verify(f.httpServer).acceptIngress()
             verify(f.store).persist()
         }
+
+    @Test
+    fun `runs all shutdown actions before unregistering listeners when one action fails`() = runTest {
+        val shutdownOrder = mutableListOf<String>()
+        val firstAction = mock<ShutdownAction>()
+        val secondAction = mock<ShutdownAction>()
+        val f = fixtures(shutdownActions = { listOf(firstAction, secondAction) })
+        val failure = IllegalStateException("connection cleanup failed")
+        doAnswer {
+            throw failure
+        }.whenever(firstAction).onShutdown()
+        doAnswer {
+            shutdownOrder.add("other action")
+            null
+        }.whenever(secondAction).onShutdown()
+        doAnswer {
+            shutdownOrder.add("listeners")
+            null
+        }.whenever(f.featureRegistrar).unregister()
+        f.application.start()
+
+        val thrown = try {
+            f.application.stop()
+            null
+        } catch (cleanupFailure: Throwable) {
+            cleanupFailure
+        }
+
+        assertEquals(failure.message, thrown?.message)
+        assertEquals(listOf("other action", "listeners"), shutdownOrder)
+    }
 
     @Test
     fun `registrations and integrations resolve only after config and store hydration`() =
@@ -238,6 +270,7 @@ class PCBridgeApplicationTest {
     private fun fixtures(
         featureRegistrations: () -> List<PaperFeatureRegistration> = { emptyList() },
         integrations: () -> List<PaperIntegration> = { emptyList() },
+        shutdownActions: () -> List<ShutdownAction> = { emptyList() },
     ): Fixtures {
         val errorTracker = mock<ErrorTracker>()
         val sentryProvider = mock<SentryProvider>()
@@ -255,6 +288,7 @@ class PCBridgeApplicationTest {
             sentryProvider = sentryProvider,
             remoteConfig = remoteConfig,
             store = store,
+            shutdownActions = shutdownActions,
             featureRegistrar = featureRegistrar,
             featureRegistrations = featureRegistrations,
             integrationRegistrar = integrationRegistrar,

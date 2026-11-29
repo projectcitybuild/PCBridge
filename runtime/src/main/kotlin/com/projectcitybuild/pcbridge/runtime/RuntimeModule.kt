@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.runtime
 
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.chat.listeners.AsyncChatListener
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionLifecycleService
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.AuthorizeConnectionListener
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.EndConnectionListener
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.PlayerStateListener
@@ -10,6 +11,7 @@ import com.projectcitybuild.pcbridge.runtime.exceptions.listeners.CoroutineExcep
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegrationRegistrar
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.permissions.Permissions
 import com.projectcitybuild.pcbridge.runtime.serverlist.decorators.ServerListingDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.serverlist.listeners.ServerListPingListener
@@ -24,6 +26,7 @@ import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.PlayerPingPlac
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.PlayerWorldPlaceholder
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val runtimeModule =
@@ -38,6 +41,7 @@ val runtimeModule =
         singleOf(::PaperIntegrationRegistrar)
 
         factoryOf(::PlayerStateListener)
+        singleOf(::ConnectionLifecycleService) bind ShutdownAction::class
         factoryOf(::CoroutineExceptionListener)
         factoryOf(::AuthorizeConnectionListener)
         factoryOf(::EndConnectionListener)

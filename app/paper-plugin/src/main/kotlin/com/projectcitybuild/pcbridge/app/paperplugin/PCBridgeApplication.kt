@@ -11,6 +11,7 @@ import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegrationRegistrar
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.state.store.Store
 import kotlinx.coroutines.CancellationException
@@ -37,6 +38,7 @@ class PCBridgeApplication(
     private val sentryProvider: SentryProvider,
     private val remoteConfig: RemoteConfig,
     private val store: Store,
+    private val shutdownActions: () -> List<ShutdownAction>,
     private val featureRegistrar: PaperFeatureRegistrar,
     private val featureRegistrations: () -> List<PaperFeatureRegistration>,
     private val integrationRegistrar: PaperIntegrationRegistrar,
@@ -144,6 +146,7 @@ class PCBridgeApplication(
         val failures = mutableListOf<Throwable>()
         try {
             withTimeout(lifecycleTimeout) {
+                runShutdownActions(failures)
                 stopVoteServer(failures)
                 stopHttpServer(failures)
                 stopBackgroundServices(failures)
@@ -165,6 +168,19 @@ class PCBridgeApplication(
         attemptCleanupStep(failures) {
             httpServer.stop()
             httpServerStarted = false
+        }
+    }
+
+    private suspend fun runShutdownActions(failures: MutableList<Throwable>) {
+        val actions = try {
+            shutdownActions()
+        } catch (failure: Throwable) {
+            failures.add(failure)
+            return
+        }
+
+        actions.forEach { action ->
+            attemptCleanupStep(failures) { action.onShutdown() }
         }
     }
 

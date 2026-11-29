@@ -63,9 +63,11 @@ import com.projectcitybuild.pcbridge.platform.paper.namespace.SpigotNamespace
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
 import com.projectcitybuild.pcbridge.platform.webserver.data.HttpServerConfig
+import com.projectcitybuild.pcbridge.runtime.connection.listeners.EndConnectionListener
 import com.projectcitybuild.pcbridge.runtime.cooldowns.Cooldown
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.playerlookup.PlayerLookup
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.runtimeModule
@@ -111,6 +113,7 @@ private class ApplicationCompositionRoot(
         sentryProvider = get(),
         remoteConfig = get(),
         store = get(),
+        shutdownActions = { koin.getAll<ShutdownAction>() },
         featureRegistrar = get(),
         featureRegistrations = { koin.getAll<PaperFeatureRegistration>() },
         integrationRegistrar = get(),
