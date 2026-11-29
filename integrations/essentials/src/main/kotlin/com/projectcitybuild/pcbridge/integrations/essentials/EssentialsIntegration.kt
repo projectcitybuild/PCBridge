@@ -6,6 +6,7 @@ import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.observability.tracing.TracerFactory
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.MinecraftPlayerNicknameChangeHttpService
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.listeners.traced
@@ -14,13 +15,13 @@ import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEven
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import com.projectcitybuild.pcbridge.runtime.tablist.TabRenderer
 import com.projectcitybuild.pcbridge.runtime.teleportation.events.PlayerPreTeleportEvent
-import io.papermc.paper.command.brigadier.argument.ArgumentTypes.players
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import net.ess3.api.events.AfkStatusChangeEvent
 import net.ess3.api.events.NickChangeEvent
 import org.bukkit.Server
 import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
 import org.bukkit.event.HandlerList
 import org.bukkit.event.Listener
 import org.bukkit.plugin.java.JavaPlugin
@@ -32,6 +33,7 @@ class EssentialsIntegration(
     private val eventBroadcaster: SpigotEventBroadcaster,
     private val tabRenderer: TabRenderer,
     private val localizedTime: LocalizedTime,
+    private val nicknameChangeHttpService: MinecraftPlayerNicknameChangeHttpService,
 ) : PaperIntegration,
     Listener {
     override val priority = 200
@@ -75,58 +77,57 @@ class EssentialsIntegration(
      * in Essentials
      */
     @EventHandler
-    fun onPlayerPreTeleport(event: PlayerPreTeleportEvent) =
-        event.tracedSync(tracer, this::class.java) {
-            if (essentials == null) {
-                logSync.warn { "Essentials integration disabled but it's still listening to events" }
-                return@tracedSync
-            }
-            essentials!!
-                .getUser(event.player)
-                .setLastLocation()
-
-            logSync.debug { "Registered last location for ${event.player.name} with Essentials" }
+    fun onPlayerPreTeleport(event: PlayerPreTeleportEvent) = event.tracedSync(tracer, this::class.java) {
+        if (essentials == null) {
+            logSync.warn { "Essentials integration disabled but it's still listening to events" }
+            return@tracedSync
         }
+        essentials!!
+            .getUser(event.player)
+            .setLastLocation()
+
+        logSync.debug { "Registered last location for ${event.player.name} with Essentials" }
+    }
 
     @EventHandler
-    fun onPlayerAFKStatusChange(event: AfkStatusChangeEvent) =
-        event.tracedSync(tracer, this::class.java) {
-            if (essentials == null) {
-                logSync.warn { "Essentials integration disabled but it's still listening to events" }
-                return@tracedSync
-            }
-            logSync.info { "Player AFK status changed (${event.value}, ${event.cause})" }
+    fun onPlayerAFKStatusChange(event: AfkStatusChangeEvent) = event.tracedSync(tracer, this::class.java) {
+        if (essentials == null) {
+            logSync.warn { "Essentials integration disabled but it's still listening to events" }
+            return@tracedSync
+        }
+        logSync.info { "Player AFK status changed (${event.value}, ${event.cause})" }
 
-            val playerUuid = event.affected.uuid
-            runBlocking {
-                val playerSession = session.state.players[playerUuid]
-                val updated =
-                    playerSession?.copy(
-                        afkStartedAt = if (event.value) localizedTime.nowInstant() else null,
-                    )
-                if (updated != null) {
-                    session.mutate { state ->
-                        state.copy(players = state.players + mapOf(playerUuid to updated))
-                    }
-                    eventBroadcaster.broadcast(
-                        PlayerStateUpdatedEvent(
-                            prevState = playerSession,
-                            state = updated,
-                            playerUUID = playerUuid,
-                        ),
-                    )
+        val playerUuid = event.affected.uuid
+        runBlocking {
+            val playerSession = session.state.players[playerUuid]
+            val updated =
+                playerSession?.copy(
+                    afkStartedAt = if (event.value) localizedTime.nowInstant() else null,
+                )
+            if (updated != null) {
+                session.mutate { state ->
+                    state.copy(players = state.players + mapOf(playerUuid to updated))
                 }
+                eventBroadcaster.broadcast(
+                    PlayerStateUpdatedEvent(
+                        prevState = playerSession,
+                        state = updated,
+                        playerUUID = playerUuid,
+                    ),
+                )
             }
         }
+    }
 
-    @EventHandler
-    suspend fun onPlayerNicknameChange(event: NickChangeEvent) =
-        event.traced(tracer, this::class.java) {
-            val playerUuid = event.affected.uuid
-            log.info { "Player nickname changed (${event.value}, $playerUuid)" }
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    suspend fun onPlayerNicknameChange(event: NickChangeEvent) = event.traced(tracer, this::class.java) {
+        val playerUuid = event.controller.uuid
+        log.info { "Player nickname changed (${event.value}, $playerUuid)" }
 
-            server.getPlayer(playerUuid)?.let { player ->
-                tabRenderer.updatePlayerName(player)
-            }
+        server.getPlayer(playerUuid)?.let { player ->
+            tabRenderer.updatePlayerName(player)
         }
+
+        nicknameChangeHttpService.record(playerUuid, event.value)
+    }
 }

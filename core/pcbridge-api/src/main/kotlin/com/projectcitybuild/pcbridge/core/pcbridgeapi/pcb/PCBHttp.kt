@@ -6,6 +6,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.BuildHttpServ
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ConfigHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ConnectionHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.HomeHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.MinecraftPlayerNicknameChangeHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.OpElevateHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.RegisterHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.StatsHttpService
@@ -40,6 +41,9 @@ class PCBHttp(
 
     val homes
         get() = HomeHttpService(client, responseParser)
+
+    val nicknameChanges
+        get() = MinecraftPlayerNicknameChangeHttpService(client, responseParser)
 
     val connection
         get() = ConnectionHttpService(client, responseParser)
