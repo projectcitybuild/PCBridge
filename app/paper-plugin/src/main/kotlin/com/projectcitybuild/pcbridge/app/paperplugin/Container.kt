@@ -211,6 +211,7 @@ private fun Module.core(openTelemetryProvider: OpenTelemetryProvider) {
             JsonFileStorage(
                 typeToken = object : TypeToken<LocalConfigKeyValues>() {},
                 instanceCreator = InstanceCreator { LocalConfigKeyValues.default() },
+                prettyPrint = true,
             )
         val file =
             get<JavaPlugin>()

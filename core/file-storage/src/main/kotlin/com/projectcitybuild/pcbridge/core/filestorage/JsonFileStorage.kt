@@ -15,6 +15,7 @@ import java.nio.file.StandardCopyOption
 class JsonFileStorage<T>(
     private val typeToken: TypeToken<T>,
     instanceCreator: InstanceCreator<T>? = null,
+    prettyPrint: Boolean = false,
 ) : FileStorage<T> {
     private val gson =
         GsonBuilder()
@@ -25,6 +26,11 @@ class JsonFileStorage<T>(
             }
             .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
             .disableHtmlEscaping()
+            .apply {
+                if (prettyPrint) {
+                    setPrettyPrinting()
+                }
+            }
             .create()
 
     override suspend fun read(file: File): T? =

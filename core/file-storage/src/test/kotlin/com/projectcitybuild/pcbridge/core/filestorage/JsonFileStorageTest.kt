@@ -33,6 +33,19 @@ class JsonFileStorageTest {
     }
 
     @Test
+    fun `write sync should pretty print when configured`() {
+        val storage = JsonFileStorage(
+            typeToken = TypeToken.get(StoredRecord::class.java),
+            prettyPrint = true,
+        )
+        val file = tempDirectory.resolve("config.json").toFile()
+
+        storage.writeSync(file, StoredRecord(itemName = "warp", totalCount = 3))
+
+        assertTrue(file.readText().contains("\n  \"item_name\": \"warp\""))
+    }
+
+    @Test
     fun `read sync should return null when file does not exist`() {
         val file = tempDirectory.resolve("missing.json").toFile()
 
