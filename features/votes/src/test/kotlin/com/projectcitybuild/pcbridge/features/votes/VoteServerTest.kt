@@ -21,8 +21,12 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.security.KeyPair
 import java.util.Base64
+import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.logging.Handler
+import java.util.logging.Level
+import java.util.logging.LogRecord
 import java.util.logging.Logger
 import javax.crypto.Cipher
 import javax.crypto.Mac
@@ -124,7 +128,27 @@ class VoteServerTest {
     @Test
     fun `invalid v2 signature is rejected without affecting later connections`() = runBlocking {
         val token = "shared-vote-token"
-        val (server, receivedVotes) = createStartedServer(temporaryDirectory.resolve("invalid-v2"), token)
+        val logRecords = LinkedBlockingQueue<LogRecord>()
+        val logHandler = object : Handler() {
+            override fun publish(record: LogRecord) {
+                logRecords.offer(record)
+            }
+
+            override fun flush() = Unit
+
+            override fun close() = Unit
+        }
+        val logger = Logger.getLogger("VoteServerTest.${UUID.randomUUID()}").apply {
+            useParentHandlers = false
+            level = Level.ALL
+            addHandler(logHandler)
+        }
+        val (server, receivedVotes) = createStartedServer(
+            temporaryDirectory.resolve("invalid-v2"),
+            token,
+            logger = logger,
+        )
+        logRecords.clear()
         try {
             connect(server).use { socket ->
                 val challenge = socket.reader().readLine().split(' ').last()
@@ -134,6 +158,10 @@ class VoteServerTest {
                 val response = JsonParser.parseString(socket.reader().readLine()).asJsonObject
                 assertEquals("error", response.get("status").asString)
             }
+            val rejectionLog = logRecords.poll(2, TimeUnit.SECONDS) ?: error("Expected a Votifier rejection log")
+            assertTrue(rejectionLog.message.contains("Votifier v2 connection from 127.0.0.1"))
+            assertTrue(rejectionLog.message.contains("Invalid Votifier v2 signature"))
+            assertFalse(rejectionLog.message.contains("incorrect-token"))
             assertNull(receivedVotes.poll(100, TimeUnit.MILLISECONDS))
 
             connect(server).use { socket ->
@@ -145,6 +173,7 @@ class VoteServerTest {
             assertEquals("ExamplePlayer", receivedVotes.poll(2, TimeUnit.SECONDS)?.username)
         } finally {
             server.stop()
+            logger.removeHandler(logHandler)
         }
     }
 
@@ -246,6 +275,7 @@ class VoteServerTest {
     private fun createStartedServer(
         dataDirectory: Path,
         token: String = "shared-vote-token",
+        logger: Logger = Logger.getLogger("VoteServerTest").apply { useParentHandlers = false },
     ): Pair<VoteServer, LinkedBlockingQueue<Vote>> {
         val port = availablePort()
         val receivedVotes = LinkedBlockingQueue<Vote>()
@@ -255,6 +285,7 @@ class VoteServerTest {
             token = token,
             port = port,
             receivedVotes = receivedVotes,
+            logger = logger,
         )
         server.start()
         assertEquals(port, server.boundPort)
@@ -268,6 +299,7 @@ class VoteServerTest {
         port: Int = availablePort(),
         receivedVotes: LinkedBlockingQueue<Vote> = LinkedBlockingQueue(),
         voteHandler: suspend (Vote) -> Unit = { receivedVotes.offer(it) },
+        logger: Logger = Logger.getLogger("VoteServerTest").apply { useParentHandlers = false },
     ) = VoteServer(
         config =
             LocalConfigKeyValues.Votifier(
@@ -278,7 +310,7 @@ class VoteServerTest {
             ),
         keyStore = VotifierKeyStore(dataDirectory.resolve("votifier")),
         voteHandler = voteHandler,
-        logger = Logger.getLogger("VoteServerTest").apply { useParentHandlers = false },
+        logger = logger,
     )
 
     private fun connect(server: VoteServer): Socket = Socket().apply {

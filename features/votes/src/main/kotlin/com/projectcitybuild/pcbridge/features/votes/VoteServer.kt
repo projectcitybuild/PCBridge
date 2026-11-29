@@ -224,6 +224,7 @@ class VoteServer(
     ) {
         val challenge = VotifierProtocol.newChallenge()
         var isV2 = false
+        var protocolDetected = false
         var voteParsed = false
         var output: java.io.OutputStream? = null
         try {
@@ -237,7 +238,10 @@ class VoteServer(
                 privateKey = keyPair.private,
                 challenge = challenge,
                 token = config.token,
-                onProtocolDetected = { isV2 = it },
+                onProtocolDetected = {
+                    isV2 = it
+                    protocolDetected = true
+                },
             )
             voteParsed = true
             runBlocking {
@@ -257,7 +261,16 @@ class VoteServer(
                 }
             }
             if (failure !is SocketException && failure !is SocketTimeoutException) {
-                logger.warning("Rejected a Votifier connection (${failure.javaClass.simpleName})")
+                val protocol = if (protocolDetected) {
+                    if (isV2) "v2" else "v1"
+                } else {
+                    "unknown protocol"
+                }
+                val detail = failure.message?.takeIf(String::isNotBlank)?.let { ": $it" }.orEmpty()
+                logger.warning(
+                    "Rejected a Votifier $protocol connection from ${client.inetAddress.hostAddress} " +
+                        "(${failure.javaClass.simpleName}$detail)",
+                )
             }
         }
     }
