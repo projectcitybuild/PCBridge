@@ -134,7 +134,7 @@ class DiscordBridgeService(
                 .suppressMentions()
                 .take(MAX_EMBED_DESCRIPTION_LENGTH)
         val color = if (joined) l10n.discord.playerJoinColor else l10n.discord.playerLeaveColor
-        val avatar = AVATAR_URL.format(uuid)
+        val avatar = AVATAR_URL.format(uuid.toString().replace("-", ""))
         val embed =
             EmbedBuilder()
                 .setDescription(description)
@@ -259,6 +259,6 @@ class DiscordBridgeService(
         const val MAX_AUTHOR_LENGTH = 256
         const val MAX_EMBED_DESCRIPTION_LENGTH = 3_900
         const val MAX_COLOR = 0xFFFFFF
-        const val AVATAR_URL = "https://crafatar.com/avatars/%s"
+        const val AVATAR_URL = "https://minotar.net/helm/%s/64.png"
     }
 }
