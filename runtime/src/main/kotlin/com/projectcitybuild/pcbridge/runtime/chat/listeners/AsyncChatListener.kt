@@ -3,14 +3,17 @@ package com.projectcitybuild.pcbridge.runtime.chat.listeners
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatMessage
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatSender
+import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeService
 import io.papermc.paper.chat.ChatRenderer
 import io.papermc.paper.event.player.AsyncChatEvent
 import kotlinx.coroutines.runBlocking
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Only one event listener per plugin can be the designated
@@ -22,35 +25,49 @@ import org.bukkit.event.Listener
  */
 class AsyncChatListener(
     private val decorators: ChatDecoratorChain,
-) : Listener, ChatRenderer.ViewerUnaware {
-    @EventHandler(priority = EventPriority.HIGHEST)
+    private val discordBridge: DiscordBridgeService,
+) : Listener {
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onChat(event: AsyncChatEvent) {
+        val forwarded = AtomicBoolean(false)
+
         event.renderer(
-            ChatRenderer.viewerUnaware(this),
+            ChatRenderer.viewerUnaware { source, sourceDisplayName, message ->
+                this@AsyncChatListener.render(
+                    source,
+                    sourceDisplayName,
+                    message,
+                    forwardToDiscord = forwarded.compareAndSet(false, true),
+                )
+            },
         )
     }
 
-    override fun render(
+    private fun render(
         source: Player,
         sourceDisplayName: Component,
         message: Component,
-    ): Component =
-        runBlocking {
-            val chatSender =
-                decorators.pipe(
-                    ChatSender(source, sourceDisplayName),
-                )
-            val chatMessage =
-                decorators.pipe(
-                    ChatMessage(source, message),
-                )
-            Component.text().run {
-                append(
-                    chatSender.sourceDisplayName,
-                    Component.text(": "),
-                    chatMessage.message,
-                )
-                build()
-            }
+        forwardToDiscord: Boolean,
+    ): Component = runBlocking {
+        val chatSender = decorators.pipe(
+            ChatSender(source, sourceDisplayName),
+        )
+        val chatMessage = decorators.pipe(
+            ChatMessage(source, message),
+        )
+        if (forwardToDiscord) {
+            discordBridge.forwardChat(
+                displayName = PlainTextComponentSerializer.plainText().serialize(chatSender.sourceDisplayName),
+                message = PlainTextComponentSerializer.plainText().serialize(chatMessage.message),
+            )
         }
+        Component.text().run {
+            append(
+                chatSender.sourceDisplayName,
+                Component.text(": "),
+                chatMessage.message,
+            )
+            build()
+        }
+    }
 }

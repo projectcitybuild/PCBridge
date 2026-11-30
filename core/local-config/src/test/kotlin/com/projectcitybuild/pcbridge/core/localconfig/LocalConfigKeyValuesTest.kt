@@ -32,6 +32,10 @@ class LocalConfigKeyValuesTest {
         assertEquals("", config.observability.sentryDsn)
         assertEquals(1.0, config.observability.traceSampleRate)
         assertEquals("", config.discord.contentAlertWebhook)
+        assertEquals("", config.discord.botToken)
+        assertEquals("", config.discord.channels.chat)
+        assertEquals(listOf("info", "warn", "error"), config.discord.console.levels)
+        assertEquals(1.5, config.discord.console.refreshRateSeconds)
         assertFalse(config.teleportationEnabled)
         assertFalse(config.votifier.enabled)
         assertEquals("0.0.0.0", config.votifier.host)
@@ -64,6 +68,64 @@ class LocalConfigKeyValuesTest {
     }
 
     @Test
+    fun `existing discord config files use native bridge defaults`() {
+        val gson = GsonBuilder()
+            .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+            .create()
+
+        val oldConfig = gson
+            .toJsonTree(LocalConfigKeyValues.default())
+            .asJsonObject
+            .apply {
+                getAsJsonObject("discord").remove("bot_token")
+                getAsJsonObject("discord").remove("channels")
+                getAsJsonObject("discord").add(
+                    "channels",
+                    gson.toJsonTree(mapOf("global" to "123", "console" to "456")),
+                )
+                getAsJsonObject("discord").add(
+                    "chat",
+                    gson.toJsonTree(
+                        mapOf(
+                            "enabled" to false,
+                            "minecraft_to_discord" to false,
+                            "message_format" to "legacy",
+                        ),
+                    ),
+                )
+                getAsJsonObject("discord").add(
+                    "player_events",
+                    gson.toJsonTree(
+                        mapOf(
+                            "enabled" to false,
+                            "join" to mapOf("enabled" to false, "avatar" to false, "message" to "legacy"),
+                        ),
+                    ),
+                )
+                getAsJsonObject("discord").getAsJsonObject("console").apply {
+                    addProperty("enabled", false)
+                    addProperty("use_code_blocks", false)
+                    add("filters", gson.toJsonTree(mapOf("secret" to "hidden")))
+                }
+            }
+        val configFile = tempDirectory.resolve("old-discord-config.json").toFile()
+        configFile.writeText(gson.toJson(oldConfig))
+
+        val storage =
+            JsonFileStorage(
+                typeToken = object : TypeToken<LocalConfigKeyValues>() {},
+                instanceCreator = InstanceCreator { LocalConfigKeyValues.default() },
+            )
+        val config = storage.readSync(configFile)!!
+
+        assertEquals("", config.discord.botToken)
+        assertEquals("", config.discord.channels.chat)
+        assertEquals("456", config.discord.channels.console)
+        assertEquals(1.5, config.discord.console.refreshRateSeconds)
+        assertEquals(listOf("info", "warn", "error"), config.discord.console.levels)
+    }
+
+    @Test
     fun `generated config includes votifier defaults`() {
         val gson = GsonBuilder()
             .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
@@ -75,6 +137,21 @@ class LocalConfigKeyValuesTest {
         assertEquals("0.0.0.0", votifier.get("host").asString)
         assertEquals(8192, votifier.get("port").asInt)
         assertEquals("REPLACE_WITH_A_RANDOM_SECRET", votifier.get("token").asString)
+    }
+
+    @Test
+    fun `generated discord config only includes configurable destinations and console settings`() {
+        val gson = GsonBuilder()
+            .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
+            .create()
+        val discord = gson.toJsonTree(LocalConfigKeyValues.default()).asJsonObject.getAsJsonObject("discord")
+
+        assertEquals(setOf("content_alert_webhook", "bot_token", "channels", "console"), discord.keySet())
+        assertEquals(setOf("chat", "console"), discord.getAsJsonObject("channels").keySet())
+        assertEquals(
+            setOf("refresh_rate_seconds", "levels"),
+            discord.getAsJsonObject("console").keySet(),
+        )
     }
 
     @Test

@@ -7,6 +7,9 @@ import com.projectcitybuild.pcbridge.runtime.connection.listeners.AuthorizeConne
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.EndConnectionListener
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.PlayerStateListener
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMiddlewareChain
+import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeLifecycle
+import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeService
+import com.projectcitybuild.pcbridge.runtime.discord.DiscordPlayerEventListener
 import com.projectcitybuild.pcbridge.runtime.exceptions.listeners.CoroutineExceptionListener
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
@@ -39,6 +42,8 @@ val runtimeModule =
         singleOf(::TabRenderer)
         singleOf(::PaperFeatureRegistrar)
         singleOf(::PaperIntegrationRegistrar)
+        singleOf(::DiscordBridgeService)
+        singleOf(::DiscordBridgeLifecycle) bind ShutdownAction::class
 
         factoryOf(::PlayerStateListener)
         singleOf(::ConnectionLifecycleService) bind ShutdownAction::class
@@ -46,6 +51,7 @@ val runtimeModule =
         factoryOf(::AuthorizeConnectionListener)
         factoryOf(::EndConnectionListener)
         factoryOf(::AsyncChatListener)
+        factoryOf(::DiscordPlayerEventListener)
         factoryOf(::ServerListPingListener)
         factoryOf(::TabListeners)
         factoryOf(::MaxPlayerCountPlaceholder)

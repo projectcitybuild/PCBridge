@@ -1,0 +1,264 @@
+package com.projectcitybuild.pcbridge.runtime.discord
+
+import com.projectcitybuild.pcbridge.core.l10n.l10n
+import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
+import com.projectcitybuild.pcbridge.core.observability.logging.logSync
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import net.dv8tion.jda.api.EmbedBuilder
+import net.dv8tion.jda.api.JDA
+import net.dv8tion.jda.api.JDABuilder
+import net.dv8tion.jda.api.Permission
+import net.dv8tion.jda.api.entities.channel.concrete.TextChannel
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.core.Logger
+import java.awt.Color
+import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
+
+class DiscordBridgeService(
+    private val localConfig: LocalConfig,
+) {
+    @Volatile
+    private var stopped = false
+
+    @Volatile
+    var playerEventsEnabled: Boolean = false
+        private set
+
+    private var jda: JDA? = null
+    private var chatWriter: RollingDiscordWriter? = null
+    private var consoleWriter: RollingDiscordWriter? = null
+    private var consoleAppender: DiscordConsoleAppender? = null
+
+    suspend fun start() {
+        val config = localConfig.get().discord
+        logSync.info {
+            "Starting native Discord bridge " +
+                "(chat channel configured=${config.channels.chat.isNotBlank()}, " +
+                "console channel configured=${config.channels.console.isNotBlank()})"
+        }
+        if (config.botToken.isBlank()) {
+            logSync.warn { "Discord bot token is not configured; native Discord forwarding is disabled" }
+            return
+        }
+
+        var startupStage = "creating the JDA client"
+        try {
+            val client = JDABuilder.createLight(config.botToken).build()
+            jda = client
+            startupStage = "waiting for JDA readiness"
+            withTimeout(CONNECTION_TIMEOUT.seconds) {
+                withContext(Dispatchers.IO) { client.awaitReady() }
+            }
+            logSync.info { "PCBridge Discord bot is connected and ready" }
+
+            startupStage = "resolving Discord channels"
+            val chatChannel = resolveChannel(client, config.channels.chat, "chat")
+            val consoleChannel = resolveChannel(client, config.channels.console, "console")
+            if (chatChannel != null) {
+                chatWriter = RollingDiscordWriter(chatChannel, CHAT_FLUSH_INTERVAL_MILLIS)
+                    .also(RollingDiscordWriter::start)
+                logSync.info { "Discord chat forwarding is active" }
+                playerEventsEnabled = chatChannel.guild.selfMember.hasPermission(chatChannel, Permission.MESSAGE_EMBED_LINKS)
+                if (!playerEventsEnabled) {
+                    logSync.warn { "Discord bot is missing Embed Links permission in the chat channel; player events are disabled" }
+                } else {
+                    logSync.info { "Discord player event forwarding is active" }
+                }
+            }
+
+            if (consoleChannel != null) {
+                startupStage = "starting Discord console forwarding"
+                val refreshRateMillis = consoleRefreshRateMillis(config.console.refreshRateSeconds)
+                val writer = RollingDiscordWriter(consoleChannel, refreshRateMillis, codeBlocks = true)
+                writer.start()
+                consoleWriter = writer
+                attachConsoleAppender(writer, config.console.levels)
+            }
+        } catch (failure: CancellationException) {
+            if (failure is TimeoutCancellationException) {
+                stopImmediately()
+                logSync.warn {
+                    "Discord bot did not become ready within ${CONNECTION_TIMEOUT}s; Discord forwarding is disabled"
+                }
+                return
+            }
+            stopImmediately()
+            throw failure
+        } catch (failure: Exception) {
+            stopImmediately()
+            logSync.error {
+                "Could not start the PCBridge Discord bot during $startupStage " +
+                    "(${failure.javaClass.simpleName}); Discord forwarding is disabled"
+            }
+        }
+    }
+
+    fun forwardChat(
+        displayName: String,
+        message: String,
+    ) {
+        val content = PlainTextComponentSerializer
+            .plainText()
+            .serialize(l10n.discord.chatMessage(displayName, message))
+            .suppressMentions()
+        chatWriter?.append(content)
+    }
+
+    fun forwardJoin(
+        username: String,
+        uuid: UUID,
+    ) = forwardPlayerEvent(username, uuid, joined = true)
+
+    fun forwardQuit(
+        username: String,
+        uuid: UUID,
+    ) = forwardPlayerEvent(username, uuid, joined = false)
+
+    private fun forwardPlayerEvent(
+        username: String,
+        uuid: UUID,
+        joined: Boolean,
+    ) {
+        val eventMessage = if (joined) l10n.discord.playerJoined(username) else l10n.discord.playerLeft(username)
+        val description =
+            PlainTextComponentSerializer
+                .plainText()
+                .serialize(eventMessage)
+                .suppressMentions()
+                .take(MAX_EMBED_DESCRIPTION_LENGTH)
+        val color = if (joined) l10n.discord.playerJoinColor else l10n.discord.playerLeaveColor
+        val avatar = AVATAR_URL.format(uuid)
+        val embed =
+            EmbedBuilder()
+                .setDescription(description)
+                .setColor(Color(color.coerceIn(0, MAX_COLOR)))
+                .setAuthor(username.take(MAX_AUTHOR_LENGTH), null, avatar)
+                .build()
+        chatWriter?.append(embed)
+    }
+
+    suspend fun shutdown() {
+        if (stopped) return
+        stopped = true
+        consoleAppender?.detachFromRootLogger()
+        consoleAppender = null
+
+        try {
+            withContext(NonCancellable) {
+                listOfNotNull(chatWriter, consoleWriter).forEach { writer ->
+                    try {
+                        withTimeout(WRITER_SHUTDOWN_TIMEOUT_SECONDS.seconds) {
+                            writer.shutdown()
+                        }
+                    } catch (failure: Throwable) {
+                        writer.stopImmediately()
+                        logSync.error {
+                            "Failed to flush a PCBridge Discord message writer (${failure.javaClass.simpleName})"
+                        }
+                    }
+                }
+            }
+        } finally {
+            chatWriter = null
+            consoleWriter = null
+            jda?.shutdown()
+            jda = null
+            playerEventsEnabled = false
+        }
+    }
+
+    fun stopImmediately() {
+        if (stopped) return
+        stopped = true
+        consoleAppender?.detachFromRootLogger()
+        consoleAppender = null
+        chatWriter?.stopImmediately()
+        consoleWriter?.stopImmediately()
+        chatWriter = null
+        consoleWriter = null
+        jda?.shutdownNow()
+        jda = null
+        playerEventsEnabled = false
+    }
+
+    private fun resolveChannel(
+        client: JDA,
+        channelId: String,
+        purpose: String,
+    ): TextChannel? {
+        if (channelId.isBlank()) {
+            logSync.warn { "Discord $purpose channel ID is not configured; that destination is disabled" }
+            return null
+        }
+        if (channelId.toLongOrNull()?.let { it > 0L } != true) {
+            logSync.warn { "Discord $purpose channel ID is invalid; that destination is disabled" }
+            return null
+        }
+        val channel =
+            try {
+                client.getTextChannelById(channelId)
+            } catch (failure: Exception) {
+                logSync.warn { "Discord $purpose channel could not be resolved (${failure.javaClass.simpleName})" }
+                null
+            }
+        if (channel == null) {
+            logSync.warn { "Discord $purpose channel '$channelId' was not found or is not a text channel" }
+            return null
+        }
+        if (!channel.canTalk()) {
+            logSync.warn { "Discord bot cannot send messages in the $purpose channel '$channelId'" }
+            return null
+        }
+        return channel
+    }
+
+    private fun attachConsoleAppender(
+        writer: RollingDiscordWriter,
+        levels: List<String>,
+    ) {
+        val supportedLevels = setOf("trace", "debug", "info", "warn", "error", "fatal")
+        val normalizedLevels = levels.map(String::lowercase).toSet()
+        val invalidLevels = normalizedLevels - supportedLevels
+        if (invalidLevels.isNotEmpty()) {
+            logSync.warn { "Ignoring unsupported Discord console levels: ${invalidLevels.sorted().joinToString()}" }
+        }
+        val appender = DiscordConsoleAppender(writer, normalizedLevels.intersect(supportedLevels))
+        appender.start()
+        val root = LogManager.getRootLogger() as? Logger
+        if (root == null) {
+            appender.stop()
+            logSync.warn { "Log4j root logger is unavailable; Discord console forwarding is disabled" }
+            return
+        }
+        root.addAppender(appender)
+        consoleAppender = appender
+        logSync.info { "Discord console forwarding is active" }
+    }
+
+    private fun consoleRefreshRateMillis(seconds: Double): Long {
+        if (!seconds.isFinite() || seconds <= 0.0) {
+            logSync.warn { "Invalid Discord console refresh rate; using 1.5 seconds" }
+            return CHAT_FLUSH_INTERVAL_MILLIS
+        }
+        return (seconds * 1_000).toLong().coerceAtLeast(1L)
+    }
+
+    private fun String.suppressMentions() = replace("@", "@\u200B")
+
+    private companion object {
+        const val CONNECTION_TIMEOUT = 30L
+        const val WRITER_SHUTDOWN_TIMEOUT_SECONDS = 5L
+        const val CHAT_FLUSH_INTERVAL_MILLIS = 1_500L
+        const val MAX_AUTHOR_LENGTH = 256
+        const val MAX_EMBED_DESCRIPTION_LENGTH = 3_900
+        const val MAX_COLOR = 0xFFFFFF
+        const val AVATAR_URL = "https://crafatar.com/avatars/%s"
+    }
+}

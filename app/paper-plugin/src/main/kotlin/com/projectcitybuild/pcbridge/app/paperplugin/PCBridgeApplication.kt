@@ -7,6 +7,7 @@ import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
 import com.projectcitybuild.pcbridge.features.votes.VoteServer
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
+import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeLifecycle
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
@@ -43,6 +44,7 @@ class PCBridgeApplication(
     private val featureRegistrations: () -> List<PaperFeatureRegistration>,
     private val integrationRegistrar: PaperIntegrationRegistrar,
     private val integrations: () -> List<PaperIntegration>,
+    private val discordBridgeLifecycle: DiscordBridgeLifecycle,
     private val statsCollector: StatsCollector,
     private val discordSend: DiscordSend,
     private val httpServer: HttpServer,
@@ -115,6 +117,8 @@ class PCBridgeApplication(
 
         integrationRegistrar.enable(integrations())
         integrationsEnabled = true
+
+        discordBridgeLifecycle.start()
 
         statsCollector.start()
 

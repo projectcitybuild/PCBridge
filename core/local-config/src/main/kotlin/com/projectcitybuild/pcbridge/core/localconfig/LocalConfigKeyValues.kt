@@ -59,8 +59,23 @@ data class LocalConfigKeyValues(
 
     @Serializable
     data class Discord(
-        val contentAlertWebhook: String,
-    )
+        val contentAlertWebhook: String = "",
+        val botToken: String = "",
+        val channels: Channels = Channels(),
+        val console: Console = Console(),
+    ) {
+        @Serializable
+        data class Channels(
+            val chat: String = "",
+            val console: String = "",
+        )
+
+        @Serializable
+        data class Console(
+            val refreshRateSeconds: Double = 1.5,
+            val levels: List<String> = listOf("info", "warn", "error"),
+        )
+    }
 
     @Serializable
     data class Votifier(

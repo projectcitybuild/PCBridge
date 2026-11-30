@@ -557,6 +557,29 @@ class StringsEn {
     }
 
     inner class Discord {
+        val playerJoinColor = 0x00FF00
+
+        val playerLeaveColor = 0xFF0000
+
+        fun chatMessage(
+            displayName: String,
+            message: String,
+        ) = mm(
+            "<${Hex.DYNAMIC}><displayname></${Hex.DYNAMIC}>: <${Hex.DYNAMIC}><message></${Hex.DYNAMIC}>",
+            Placeholder.unparsed("displayname", displayName),
+            Placeholder.unparsed("message", message),
+        )
+
+        fun playerJoined(username: String) = mm(
+            "<${Hex.DYNAMIC}><username></${Hex.DYNAMIC}> joined the server",
+            Placeholder.unparsed("username", username),
+        )
+
+        fun playerLeft(username: String) = mm(
+            "<${Hex.DYNAMIC}><username></${Hex.DYNAMIC}> left the server",
+            Placeholder.unparsed("username", username),
+        )
+
         val discordSignEditedTitle = "Sign Edited"
 
         val discordBookEditedTitle = "Book Edited"

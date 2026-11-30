@@ -65,6 +65,23 @@ class StringsEnTest {
     }
 
     @Test
+    fun `discord messages are localized and keep player input literal`() {
+        val username = "<red>ExamplePlayer</red>"
+        val chatMessage = strings.discord.chatMessage(username, "Hello everyone")
+        val joinMessage = strings.discord.playerJoined(username)
+        val leaveMessage = strings.discord.playerLeft(username)
+
+        assertEquals("$username: Hello everyone", plainText.serialize(chatMessage))
+        assertEquals("$username joined the server", plainText.serialize(joinMessage))
+        assertEquals("$username left the server", plainText.serialize(leaveMessage))
+        assertEquals(TextColor.color(0x64D8FF), textNode(chatMessage, username).style().color())
+        assertEquals(TextColor.color(0x64D8FF), textNode(joinMessage, username).style().color())
+        assertEquals(TextColor.color(0x64D8FF), textNode(leaveMessage, username).style().color())
+        assertEquals(0x00FF00, strings.discord.playerJoinColor)
+        assertEquals(0xFF0000, strings.discord.playerLeaveColor)
+    }
+
+    @Test
     fun `gameplay messages accept hyphenated parameter names`() {
         val gameMode = strings.gameplay.playerGameModeChanged("Andy", "survival")
         val experienceAdded = strings.gameplay.playerExperienceAdded("Andy", 1000, 3000)

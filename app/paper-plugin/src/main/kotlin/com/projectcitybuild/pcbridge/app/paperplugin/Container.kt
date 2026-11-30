@@ -63,8 +63,8 @@ import com.projectcitybuild.pcbridge.platform.paper.namespace.SpigotNamespace
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
 import com.projectcitybuild.pcbridge.platform.webserver.data.HttpServerConfig
-import com.projectcitybuild.pcbridge.runtime.connection.listeners.EndConnectionListener
 import com.projectcitybuild.pcbridge.runtime.cooldowns.Cooldown
+import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeLifecycle
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
@@ -118,6 +118,7 @@ private class ApplicationCompositionRoot(
         featureRegistrations = { koin.getAll<PaperFeatureRegistration>() },
         integrationRegistrar = get(),
         integrations = { koin.getAll<PaperIntegration>() },
+        discordBridgeLifecycle = get<DiscordBridgeLifecycle>(),
         statsCollector = get(),
         discordSend = get(),
         httpServer = get(),
@@ -207,25 +208,23 @@ private fun Module.platform(plugin: JavaPlugin) {
 
 private fun Module.core(openTelemetryProvider: OpenTelemetryProvider) {
     single {
-        val fileStorage =
-            JsonFileStorage(
-                typeToken = object : TypeToken<LocalConfigKeyValues>() {},
-                instanceCreator = InstanceCreator { LocalConfigKeyValues.default() },
-                prettyPrint = true,
-            )
-        val file =
-            get<JavaPlugin>()
-                .dataFolder
-                .resolve("config.json")
+        val fileStorage = JsonFileStorage(
+            typeToken = object : TypeToken<LocalConfigKeyValues>() {},
+            instanceCreator = { LocalConfigKeyValues.default() },
+            prettyPrint = true,
+        )
+        val file = get<JavaPlugin>()
+            .dataFolder
+            .resolve("config.json")
+
         if (!file.exists()) {
             fileStorage.writeSync(file, LocalConfigKeyValues.default())
         }
         LocalConfig(
             file = file,
-            fileStorage =
-                object : LocalConfigBacking<LocalConfigKeyValues> {
-                    override fun readSync(file: File): LocalConfigKeyValues? = fileStorage.readSync(file)
-                },
+            fileStorage = object : LocalConfigBacking<LocalConfigKeyValues> {
+                override fun readSync(file: File): LocalConfigKeyValues? = fileStorage.readSync(file)
+            },
         )
     }
 
@@ -257,14 +256,12 @@ private fun Module.core(openTelemetryProvider: OpenTelemetryProvider) {
         val config = get<RemoteConfig>().latest.config
 
         DateTimeFormatter(
-            locale =
-                Locale.forLanguageTag(
-                    config.localization.locale,
-                ),
-            timezone =
-                ZoneId.of(
-                    config.localization.timeZone,
-                ),
+            locale = Locale.forLanguageTag(
+                config.localization.locale,
+            ),
+            timezone = ZoneId.of(
+                config.localization.timeZone,
+            ),
         )
     }
 
@@ -287,14 +284,12 @@ private fun Module.core(openTelemetryProvider: OpenTelemetryProvider) {
         RemoteConfig(
             configHttpService = get<PCBHttp>().config,
             eventBroadcaster = get(),
-            file =
-                get<JavaPlugin>()
-                    .dataFolder
-                    .resolve("cache/remote_config.json"),
-            fileStorage =
-                JsonFileStorage(
-                    typeToken = object : TypeToken<RemoteConfigVersion>() {},
-                ),
+            file = get<JavaPlugin>()
+                .dataFolder
+                .resolve("cache/remote_config.json"),
+            fileStorage = JsonFileStorage(
+                typeToken = object : TypeToken<RemoteConfigVersion>() {},
+            ),
             errorTracker = get(),
         )
     }
@@ -340,10 +335,9 @@ private fun Module.webServer() {
                     host = localConfig.webServer.host,
                     port = localConfig.webServer.port,
                 ),
-            webhookDelegate =
-                WebServerDelegate(
-                    eventBroadcaster = get(),
-                ),
+            webhookDelegate = WebServerDelegate(
+                eventBroadcaster = get(),
+            ),
         )
     }
 }

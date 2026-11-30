@@ -22,6 +22,34 @@ Paper plugin to bridge [Project City Build](https://projectcitybuild.com) and it
 4. Restart the Spigot server
 
 
+### Native Discord relay
+
+PCBridge can use a Discord bot to forward Minecraft chat, player join and leave
+events, and server logs. Set the bot token and channel IDs in
+`plugins/PCBridge/config.json`.
+
+```json
+{
+  "discord": {
+    "bot_token": "YOUR_BOT_TOKEN",
+    "channels": {
+      "chat": "000000000000000000",
+      "console": "000000000000000000"
+    },
+    "console": {
+      "refresh_rate_seconds": 1.5,
+      "levels": ["info", "warn", "error"]
+    }
+  }
+}
+```
+
+Give the bot `View Channels`, `Send Messages`, and `Embed Links` permissions
+in the configured channels. Do not grant `Administrator` or `Manage
+Messages`.
+
+Discord mentions in forwarded player chat are suppressed.
+
 ### Vote Receiver
 
 The Votifier-compatible listener is disabled by default. To enable it, add or update

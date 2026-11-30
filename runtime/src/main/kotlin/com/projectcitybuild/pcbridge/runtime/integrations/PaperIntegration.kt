@@ -1,5 +1,7 @@
 package com.projectcitybuild.pcbridge.runtime.integrations
 
+import com.projectcitybuild.pcbridge.core.observability.logging.logSync
+
 interface PaperIntegration {
     val priority: Int
 
@@ -16,8 +18,14 @@ class PaperIntegrationRegistrar {
     private val active = mutableListOf<PaperIntegration>()
 
     suspend fun enable(integrations: List<PaperIntegration>) {
+        val orderedIntegrations = integrations.sortedBy { it.priority }
+        logSync.info {
+            "Enabling ${orderedIntegrations.size} Paper integrations: " +
+                orderedIntegrations.joinToString { it.javaClass.simpleName }
+        }
         try {
-            integrations.sortedBy { it.priority }.forEach { integration ->
+            orderedIntegrations.forEach { integration ->
+                logSync.info { "Enabling Paper integration ${integration.javaClass.simpleName}" }
                 integration.enable()
                 active.add(integration)
             }

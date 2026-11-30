@@ -7,6 +7,7 @@ import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
 import com.projectcitybuild.pcbridge.features.votes.VoteServer
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
+import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeLifecycle
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
@@ -50,6 +51,7 @@ class PCBridgeApplicationTest {
             assertEquals(ApplicationState.FAILED, f.application.state)
             verify(f.errorTracker).reportSafely(failure)
             verify(f.statsCollector).shutdown()
+            verify(f.discordBridgeLifecycle).onShutdown()
             verify(f.integrationRegistrar).disable()
             verify(f.featureRegistrar).unregister()
             verify(f.store).persist()
@@ -142,6 +144,7 @@ class PCBridgeApplicationTest {
                 f.store,
                 f.featureRegistrar,
                 f.integrationRegistrar,
+                f.discordBridgeLifecycle,
                 f.statsCollector,
                 f.httpServer,
                 f.voteServer,
@@ -150,6 +153,7 @@ class PCBridgeApplicationTest {
             order.verify(f.store).hydrate()
             order.verify(f.featureRegistrar).register(emptyList())
             order.verify(f.integrationRegistrar).enable(emptyList())
+            order.verify(f.discordBridgeLifecycle).start()
             order.verify(f.statsCollector).start()
             order.verify(f.httpServer).start()
             order.verify(f.voteServer).start()
@@ -270,7 +274,7 @@ class PCBridgeApplicationTest {
     private fun fixtures(
         featureRegistrations: () -> List<PaperFeatureRegistration> = { emptyList() },
         integrations: () -> List<PaperIntegration> = { emptyList() },
-        shutdownActions: () -> List<ShutdownAction> = { emptyList() },
+        shutdownActions: (() -> List<ShutdownAction>)? = null,
     ): Fixtures {
         val errorTracker = mock<ErrorTracker>()
         val sentryProvider = mock<SentryProvider>()
@@ -278,6 +282,7 @@ class PCBridgeApplicationTest {
         val store = mock<Store>()
         val featureRegistrar = mock<PaperFeatureRegistrar>()
         val integrationRegistrar = mock<PaperIntegrationRegistrar>()
+        val discordBridgeLifecycle = mock<DiscordBridgeLifecycle>()
         val statsCollector = mock<StatsCollector>()
         val discordSend = mock<DiscordSend>()
         val httpServer = mock<HttpServer>()
@@ -288,11 +293,12 @@ class PCBridgeApplicationTest {
             sentryProvider = sentryProvider,
             remoteConfig = remoteConfig,
             store = store,
-            shutdownActions = shutdownActions,
+            shutdownActions = shutdownActions ?: { listOf(discordBridgeLifecycle) },
             featureRegistrar = featureRegistrar,
             featureRegistrations = featureRegistrations,
             integrationRegistrar = integrationRegistrar,
             integrations = integrations,
+            discordBridgeLifecycle = discordBridgeLifecycle,
             statsCollector = statsCollector,
             discordSend = discordSend,
             httpServer = httpServer,
@@ -307,6 +313,7 @@ class PCBridgeApplicationTest {
             store,
             featureRegistrar,
             integrationRegistrar,
+            discordBridgeLifecycle,
             statsCollector,
             httpServer,
             voteServer,
@@ -322,6 +329,7 @@ class PCBridgeApplicationTest {
         val store: Store,
         val featureRegistrar: PaperFeatureRegistrar,
         val integrationRegistrar: PaperIntegrationRegistrar,
+        val discordBridgeLifecycle: DiscordBridgeLifecycle,
         val statsCollector: StatsCollector,
         val httpServer: HttpServer,
         val voteServer: VoteServer,
