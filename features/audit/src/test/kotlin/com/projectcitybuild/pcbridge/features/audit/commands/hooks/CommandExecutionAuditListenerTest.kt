@@ -7,6 +7,8 @@ import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
 import com.projectcitybuild.pcbridge.runtime.state.data.Session
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
+import org.bukkit.Location
+import org.bukkit.World
 import org.bukkit.command.ConsoleCommandSender
 import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerCommandPreprocessEvent
@@ -30,11 +32,15 @@ class CommandExecutionAuditListenerTest {
         val uuid = UUID.randomUUID()
         val now = Instant.now()
         val player = mock(Player::class.java)
+        val world = mock(World::class.java)
+        val worldUUID = UUID.randomUUID()
         val event = mock(PlayerCommandPreprocessEvent::class.java)
         val session = mock(SessionStore::class.java)
         val service = mock(CommandExecutionAuditService::class.java)
         whenever(player.uniqueId).thenReturn(uuid)
         whenever(player.isOp).thenReturn(true)
+        whenever(world.uid).thenReturn(worldUUID)
+        whenever(player.location).thenReturn(Location(world, 12.5, 64.0, -8.25, 180.0f, 30.0f))
         whenever(event.player).thenReturn(player)
         whenever(event.message).thenReturn("/minecraft:time set day")
         whenever(session.state).thenReturn(
@@ -62,9 +68,15 @@ class CommandExecutionAuditListenerTest {
         verify(service).record(captured.capture())
         assertEquals(uuid.toString(), captured.firstValue.playerUUID)
         assertEquals(82L, captured.firstValue.elevationId)
+        assertEquals(worldUUID.toString(), captured.firstValue.worldUUID)
         assertEquals("player", captured.firstValue.actorType)
         assertEquals("time", captured.firstValue.commandRoot)
         assertEquals("minecraft:time set day", captured.firstValue.commandInput)
+        assertEquals(12.5, captured.firstValue.x)
+        assertEquals(64.0, captured.firstValue.y)
+        assertEquals(-8.25, captured.firstValue.z)
+        assertEquals(30.0f, captured.firstValue.pitch)
+        assertEquals(180.0f, captured.firstValue.yaw)
         assertTrue(captured.firstValue.wasOp)
         assertEquals("unknown", captured.firstValue.outcome)
         assertTrue(runCatching { UUID.fromString(captured.firstValue.id) }.isSuccess)
@@ -87,6 +99,12 @@ class CommandExecutionAuditListenerTest {
         verify(service).record(captured.capture())
         assertNull(captured.firstValue.playerUUID)
         assertNull(captured.firstValue.elevationId)
+        assertNull(captured.firstValue.worldUUID)
+        assertNull(captured.firstValue.x)
+        assertNull(captured.firstValue.y)
+        assertNull(captured.firstValue.z)
+        assertNull(captured.firstValue.pitch)
+        assertNull(captured.firstValue.yaw)
         assertEquals("console", captured.firstValue.actorType)
         assertFalse(captured.firstValue.wasOp)
         assertEquals("say", captured.firstValue.commandRoot)

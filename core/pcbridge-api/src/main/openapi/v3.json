@@ -765,6 +765,13 @@
                                                     ],
                                                     "minimum": 1
                                                 },
+                                                "world_uuid": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "format": "uuid"
+                                                },
                                                 "actor_type": {
                                                     "$ref": "#\/components\/schemas\/CommandActorType"
                                                 },
@@ -778,6 +785,36 @@
                                                         "null"
                                                     ],
                                                     "maxLength": 16383
+                                                },
+                                                "x": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "y": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "z": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "pitch": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "yaw": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "was_op": {
                                                     "type": "boolean"

@@ -7,6 +7,7 @@ import org.bukkit.command.BlockCommandSender
 import org.bukkit.command.CommandSender
 import org.bukkit.command.ConsoleCommandSender
 import org.bukkit.command.RemoteConsoleCommandSender
+import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -38,6 +39,11 @@ class CommandExecutionAuditListener(
         val now = Instant.now()
         val command = sanitizeCommandInput(input) ?: return
         val player = sender as? Player
+        val location = when (sender) {
+            is Entity -> sender.location
+            is BlockCommandSender -> sender.block.location
+            else -> null
+        }
         val elevationId = player?.let {
             session.state.players[it.uniqueId]
                 ?.syncedValue
@@ -50,9 +56,15 @@ class CommandExecutionAuditListener(
                 id = UUID.randomUUID().toString(),
                 playerUUID = player?.uniqueId?.toString(),
                 elevationId = elevationId,
+                worldUUID = location?.world?.uid?.toString(),
                 actorType = sender.actorType(),
                 commandRoot = command.root,
                 commandInput = command.input,
+                x = location?.x,
+                y = location?.y,
+                z = location?.z,
+                pitch = location?.pitch,
+                yaw = location?.yaw,
                 wasOp = sender.isOp,
                 outcome = "unknown",
                 createdAt = now.toString(),
