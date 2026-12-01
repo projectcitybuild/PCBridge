@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services
 
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.MinecraftPlayerNicknameChangeRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerNicknameChangeStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,7 +18,7 @@ class MinecraftPlayerNicknameChangeHttpService(
     ) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().recordNicknameChange(
-                MinecraftPlayerNicknameChangeRequest(
+                MinecraftPlayerNicknameChangeStoreRequest(
                     uuid = playerUUID.toString(),
                     newNickname = newNickname,
                 ),

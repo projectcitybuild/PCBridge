@@ -11,6 +11,7 @@ plugins {
     kotlin("jvm") version "2.2.0"
     kotlin("plugin.serialization") version "2.2.0"
 
+    id("org.openapi.generator") version "7.13.0" apply false
     id("org.jlleitschuh.gradle.ktlint") version "12.1.1"
     id("co.uzzu.dotenv.gradle") version "4.0.0"
     jacoco

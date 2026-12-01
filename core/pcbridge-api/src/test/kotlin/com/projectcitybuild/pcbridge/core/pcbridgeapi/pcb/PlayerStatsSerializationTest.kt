@@ -7,6 +7,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerStats
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayersStatsRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.WorldTimeIncrement
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.WorldTimesRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.toOpenApiRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import io.opentelemetry.api.OpenTelemetry
 import kotlinx.coroutines.runBlocking
@@ -36,26 +37,26 @@ class PlayerStatsSerializationTest {
                 PlayerKillsRequest(
                     kills = listOf(
                         PlayerKill(
-                            eventId = "event-id",
+                            eventId = "8a59bca2-3904-4a12-a146-0f73499e786d",
                             attackerUuid = "attacker-uuid",
                             victimUuid = "victim-uuid",
                             weapon = null,
                             killedAt = killedAt,
                         ),
                     ),
-                ),
+                ).toOpenApiRequest(),
             )
             retrofit.pcb().incrementWorldTimes(
                 WorldTimesRequest(
                     increments = listOf(
                         WorldTimeIncrement(
-                            playerUuid = "player-uuid",
-                            worldUuid = "world-uuid",
+                            playerUuid = "f6b6e5f0-b1a3-4f4a-a227-6c27419a9bf0",
+                            worldUuid = "8a59bca2-3904-4a12-a146-0f73499e786d",
                             gameMode = "survival",
                             durationSeconds = 12,
                         ),
                     ),
-                ),
+                ).toOpenApiRequest(),
             )
 
             val kill = JsonParser.parseString(server.takeRequest().body.readUtf8())
@@ -63,7 +64,7 @@ class PlayerStatsSerializationTest {
                 .getAsJsonArray("kills")
                 .single()
                 .asJsonObject
-            assertEquals("event-id", kill.get("event_id").asString)
+            assertEquals("8a59bca2-3904-4a12-a146-0f73499e786d", kill.get("event_id").asString)
             assertEquals("attacker-uuid", kill.get("attacker_uuid").asString)
             assertEquals("victim-uuid", kill.get("victim_uuid").asString)
             assertEquals(killedAt.toString(), kill.get("killed_at").asString)
@@ -74,8 +75,8 @@ class PlayerStatsSerializationTest {
                 .getAsJsonArray("increments")
                 .single()
                 .asJsonObject
-            assertEquals("player-uuid", increment.get("player_uuid").asString)
-            assertEquals("world-uuid", increment.get("world_uuid").asString)
+            assertEquals("f6b6e5f0-b1a3-4f4a-a227-6c27419a9bf0", increment.get("player_uuid").asString)
+            assertEquals("8a59bca2-3904-4a12-a146-0f73499e786d", increment.get("world_uuid").asString)
             assertEquals("survival", increment.get("game_mode").asString)
             assertEquals(12L, increment.get("duration_seconds").asLong)
         }
@@ -107,7 +108,7 @@ class PlayerStatsSerializationTest {
                             playerKills = 7,
                         ),
                     ),
-                ),
+                ).toOpenApiRequest(),
             )
 
             val playerStats = JsonParser.parseString(server.takeRequest().body.readUtf8())

@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services
 
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.MinecraftVoteRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.toOpenApiRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,7 +20,7 @@ class VoteHttpService(
 ) {
     suspend fun record(vote: MinecraftVoteRequest): VoteRecordResult = withContext(Dispatchers.IO) {
         val response = responseParser.parse {
-            retrofit.pcb().recordVote(vote)
+            retrofit.pcb().recordVote(vote.toOpenApiRequest())
         }
         if (!response.isSuccessful) throw HttpException(response)
 

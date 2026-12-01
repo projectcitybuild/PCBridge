@@ -71,40 +71,32 @@ v2 settings. Open the configured port in the server firewall.
 
 On startup, the plugin creates `plugins/PCBridge/votifier/public.key` and
 `private.key`. Give voting sites the Base64 contents of `public.key` for Votifier
-v1. Keep `private.key` private. Votifier v2 uses the configured shared token and a
-per-connection challenge; it does not use the RSA public key. PCBridge uses the
-NuVotifier wire handshake for both versions: it sends `VOTIFIER 2 <challenge>`,
-then identifies v1 RSA packets and v2 framed packets from their incoming bytes.
-See the [NuVotifier protocol greeting](https://github.com/NuVotifier/NuVotifier/blob/master/common/src/main/java/com/vexsoftware/votifier/net/protocol/VotifierGreetingHandler.java)
-and [protocol differentiator](https://github.com/NuVotifier/NuVotifier/blob/master/common/src/main/java/com/vexsoftware/votifier/net/protocol/VotifierProtocolDifferentiator.java).
-
-Votes are stored in `plugins/PCBridge/votifier/pending-votes.json` before API
-delivery. The adjacent `pending-votes-instance-id` file scopes stable event IDs
-to this PCBridge installation. Keep both files with the plugin data during backups
-and upgrades. Network errors, timeouts, and server errors are retried with
-exponential backoff, up to one hour between attempts. Client errors and unresolved
-player lookups are retained as permanently failed entries and logged for operators.
-The v2 `ok`
-response is sent only after the API accepts or confirms the event ID; API failures
-receive an error response. Votifier v1 is fire-and-forget and has no acknowledgement.
-Vote announcements occur only after a newly created API record, and a duplicate
-event ID is not announced again.
-
-The Laravel `POST /v3/server/votes` endpoint uses a unique database constraint on
-`event_id`. A new record returns HTTP 201; a repeated event ID returns HTTP 200
-with the original vote, so PCBridge can retry uncertain deliveries without making
-duplicate records or announcements. This behavior is implemented and tested in
-[the API controller](https://github.com/projectcitybuild/web/blob/main/app/Http/Controllers/Api/v3/Server/MinecraftVoteController.php),
-[its migration](https://github.com/projectcitybuild/web/blob/main/database/migrations/2026_11_25_040911_create_minecraft_votes_table.php),
-and [its endpoint tests](https://github.com/projectcitybuild/web/blob/main/tests/Integration/Api/v3/Server/MinecraftVoteTest.php).
+v1. Votifier v2 uses the configured shared token and a per-connection challenge; 
+it does not use the RSA public key. 
 
 ## Development
 
-### Build
+### Build JAR
 
 To generate the shaded JAR file
 ```
 ./gradlew shadowJar
+```
+
+### Generate API models
+
+The PCB API models are generated from its OpenAPI document during compilation.
+The default source is production. For local development (while running the pcb-web
+repository locally), set the API base URL:
+
+```
+PCB_API_BASE_URL=http://api.localhost
+```
+
+Or run the generation command with an option:
+
+```
+./gradlew -PpcbApiBaseUrl=http://api.localhost :core:pcbridge-api:compileKotlin
 ```
 
 ### Testing

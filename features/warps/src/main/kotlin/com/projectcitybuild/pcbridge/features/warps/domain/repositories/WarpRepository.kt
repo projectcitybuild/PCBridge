@@ -1,17 +1,17 @@
 package com.projectcitybuild.pcbridge.features.warps.domain.repositories
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.NamedResource
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Warp
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildNameIndex200ResponseInner
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.WarpHttpService
 import org.bukkit.Location
 
 class WarpRepository(
     private val warpHttpService: WarpHttpService,
 ) {
-    private var cachedNames: MutableList<NamedResource>? = null
+    private var cachedNames: MutableList<MinecraftBuildNameIndex200ResponseInner>? = null
 
-    suspend fun names(): List<NamedResource> {
+    suspend fun names(): List<MinecraftBuildNameIndex200ResponseInner> {
         if (cachedNames != null) {
             return cachedNames!!
         }
@@ -56,7 +56,7 @@ class WarpRepository(
             )
         cachedNames =
             names().toMutableList().also {
-                val namedResource = NamedResource.fromWarp(warp)
+                val namedResource = namedResourceFromWarp(warp)
                 if (!it.contains(namedResource)) {
                     it.add(namedResource)
                 }
@@ -104,7 +104,7 @@ class WarpRepository(
         cachedNames =
             names().map {
                 if (it.id == updatedWarp.id) {
-                    NamedResource.fromWarp(updatedWarp)
+                    namedResourceFromWarp(updatedWarp)
                 } else {
                     it
                 }
@@ -125,9 +125,10 @@ class WarpRepository(
                 .toMutableList()
     }
 
-    fun setNames(names: List<NamedResource>) {
+    fun setNames(names: List<MinecraftBuildNameIndex200ResponseInner>) {
         cachedNames = names.toMutableList()
     }
 }
 
-private fun NamedResource.Companion.fromWarp(warp: Warp): NamedResource = NamedResource(id = warp.id, name = warp.name)
+private fun namedResourceFromWarp(warp: Warp) =
+    MinecraftBuildNameIndex200ResponseInner(id = warp.id, name = warp.name)

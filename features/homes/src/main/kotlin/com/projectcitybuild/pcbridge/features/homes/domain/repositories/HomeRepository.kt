@@ -1,9 +1,9 @@
 package com.projectcitybuild.pcbridge.features.homes.domain.repositories
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Home
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.HomeLimit
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.NamedResource
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.HomesMinecraftPlayerHomeLimit200Response
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildNameIndex200ResponseInner
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.HomeHttpService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,9 +15,9 @@ class HomeRepository(
     private val homeHttpService: HomeHttpService,
 ) {
     // TODO: store this elsewhere so we can evict data on player quit
-    private val namesPerPlayer = mutableMapOf<UUID, List<NamedResource>>()
+    private val namesPerPlayer = mutableMapOf<UUID, List<MinecraftBuildNameIndex200ResponseInner>>()
 
-    suspend fun names(playerUUID: UUID): List<NamedResource> {
+    suspend fun names(playerUUID: UUID): List<MinecraftBuildNameIndex200ResponseInner> {
         val cached = namesPerPlayer[playerUUID]
         if (cached != null) {
             return cached
@@ -71,7 +71,7 @@ class HomeRepository(
             names(player.uniqueId)
                 .toMutableList()
                 .also {
-                    val namedResource = NamedResource.fromHome(home)
+                    val namedResource = namedResourceFromHome(home)
                     // In case names() fetched from remote and already has the fresh data
                     if (!it.contains(namedResource)) {
                         it.add(namedResource)
@@ -125,7 +125,7 @@ class HomeRepository(
         namesPerPlayer[player.uniqueId] =
             names(player.uniqueId).map {
                 if (it.id == updatedHome.id) {
-                    NamedResource.fromHome(updatedHome)
+                    namedResourceFromHome(updatedHome)
                 } else {
                     it
                 }
@@ -150,9 +150,10 @@ class HomeRepository(
                 .filter { it.id != match.id }
     }
 
-    suspend fun limit(player: Player): HomeLimit {
+    suspend fun limit(player: Player): HomesMinecraftPlayerHomeLimit200Response {
         return homeHttpService.limit(player.uniqueId)
     }
 }
 
-private fun NamedResource.Companion.fromHome(home: Home): NamedResource = NamedResource(id = home.id, name = home.name)
+private fun namedResourceFromHome(home: Home) =
+    MinecraftBuildNameIndex200ResponseInner(id = home.id, name = home.name)

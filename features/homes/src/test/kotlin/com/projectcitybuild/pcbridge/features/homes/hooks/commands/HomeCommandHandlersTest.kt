@@ -3,8 +3,8 @@ package com.projectcitybuild.pcbridge.features.homes.hooks.commands
 import com.mojang.brigadier.CommandDispatcher
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Home
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.HomeLimit
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.HomesMinecraftPlayerHomeLimit200Response
 import com.projectcitybuild.pcbridge.features.homes.domain.repositories.HomeRepository
 import com.projectcitybuild.pcbridge.features.homes.hooks.commands.homes.HomeCreateCommand
 import com.projectcitybuild.pcbridge.features.homes.hooks.commands.homes.HomeDeleteCommand
@@ -77,7 +77,9 @@ class HomeCommandHandlersTest {
     fun `HomeLimitCommand reports a player with no home allowance`() =
         runTest {
             val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.limit(player)).thenReturn(HomeLimit(max = 0, current = 0, sources = emptyMap()))
+            whenever(repository.limit(player)).thenReturn(
+                HomesMinecraftPlayerHomeLimit200Response(max = 0, current = 0, sources = emptyMap()),
+            )
 
             runCommand(this, homesCommand(executor), "homes limit")
 
@@ -88,7 +90,9 @@ class HomeCommandHandlersTest {
     fun `HomeLimitCommand displays allowance counts and role sources`() =
         runTest {
             val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.limit(player)).thenReturn(HomeLimit(max = 5, current = 2, sources = mapOf("VIP" to 2)))
+            whenever(repository.limit(player)).thenReturn(
+                HomesMinecraftPlayerHomeLimit200Response(max = 5, current = 2, sources = mapOf("VIP" to 2)),
+            )
 
             runCommand(this, homesCommand(executor), "homes limit")
 

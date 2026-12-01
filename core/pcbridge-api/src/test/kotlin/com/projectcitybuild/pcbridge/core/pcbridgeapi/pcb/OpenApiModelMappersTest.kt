@@ -1,0 +1,57 @@
+package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb
+
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftHomeData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBanData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.toDomain
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Test
+
+class OpenApiModelMappersTest {
+    @Test
+    fun `maps generated home fields into the domain model`() {
+        val home = MinecraftHomeData(
+            id = 42,
+            playerId = 7,
+            name = "base",
+            world = "world",
+            x = "10.5".toBigDecimal(),
+            y = "64".toBigDecimal(),
+            z = "-3.25".toBigDecimal(),
+            pitch = "1.5",
+            yaw = "2.5",
+            createdAt = "2026-11-27T12:30:45.000000Z",
+            updatedAt = "2026-11-28T12:30:45.000000Z",
+        ).toDomain()
+
+        assertEquals(42, home.id)
+        assertEquals(10.5, home.x)
+        assertEquals(64.0, home.y)
+        assertEquals(-3.25, home.z)
+        assertEquals(1.5f, home.pitch)
+        assertEquals(2.5f, home.yaw)
+        assertEquals("2026-11-27T12:30:45", home.createdAt.toString())
+        assertEquals("2026-11-28T12:30:45", home.updatedAt.toString())
+    }
+
+    @Test
+    fun `maps generated player ban enum and timestamps into the domain model`() {
+        val ban = MinecraftPlayerBanData(
+            id = 12,
+            bannedPlayerId = 7,
+            bannedAliasAtTime = "ExamplePlayer",
+            bannerPlayerId = null,
+            reason = "test",
+            additionalInfo = null,
+            expiresAt = null,
+            createdAt = "2026-11-27T12:30:45.000000Z",
+            updatedAt = "2026-11-28T12:30:45.000000Z",
+            unbannedAt = "2026-11-28T12:30:45.000000Z",
+            unbannerPlayerId = null,
+            unbanType = "manual",
+        ).toDomain()
+
+        assertEquals("manual", ban.unbanType)
+        assertFalse(ban.isActive)
+    }
+}

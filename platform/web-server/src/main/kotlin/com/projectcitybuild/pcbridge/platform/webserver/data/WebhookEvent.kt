@@ -1,9 +1,9 @@
 package com.projectcitybuild.pcbridge.platform.webserver.data
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.IPBan
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.NamedResource
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerBan
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildNameIndex200ResponseInner
 import java.util.UUID
 
 sealed class WebhookEvent {
@@ -20,7 +20,7 @@ sealed class WebhookEvent {
     ): WebhookEvent()
 
     data class SyncWarps(
-        val warpNames: List<NamedResource>,
+        val warpNames: List<MinecraftBuildNameIndex200ResponseInner>,
     ): WebhookEvent()
 
     data class SyncRemoteConfig(

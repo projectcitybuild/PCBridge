@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services
 
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.toDomain
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,7 +29,7 @@ class UuidBanHttpService(
                 reason = reason,
                 additionalInfo = additionalInfo,
             )
-        }
+        }.toDomain()
     }
 
     suspend fun get(
@@ -40,6 +41,6 @@ class UuidBanHttpService(
                 playerUUID = bannedUUID.toString(),
                 onlyActiveBans = onlyActiveBans,
             )
-        }
+        }.map { it.toDomain() }
     }
 }

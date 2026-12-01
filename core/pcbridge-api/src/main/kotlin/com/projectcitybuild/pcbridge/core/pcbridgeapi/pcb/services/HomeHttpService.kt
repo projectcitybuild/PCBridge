@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services
 
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.toDomain
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -11,16 +12,23 @@ class HomeHttpService(
     private val retrofit: Retrofit,
     private val responseParser: ResponseParser,
 ) {
-    suspend fun all(playerUUID: UUID, page: Int, size: Int) = withContext(Dispatchers.IO) {
+    suspend fun all(
+        playerUUID: UUID,
+        page: Int,
+        size: Int,
+    ) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().getHomes(playerUUID.toString(), page, size)
-        }
+        }.toDomain()
     }
 
-    suspend fun get(playerUUID: UUID, id: Int) = withContext(Dispatchers.IO) {
+    suspend fun get(
+        playerUUID: UUID,
+        id: Int,
+    ) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().getHome(playerUUID.toString(), id)
-        }
+        }?.toDomain()
     }
 
     suspend fun create(
@@ -44,7 +52,7 @@ class HomeHttpService(
                 pitch = pitch,
                 yaw = yaw,
             )
-        }
+        }.toDomain()
     }
 
     suspend fun update(
@@ -70,7 +78,7 @@ class HomeHttpService(
                 pitch = pitch,
                 yaw = yaw,
             )
-        }
+        }.toDomain()
     }
 
     suspend fun delete(

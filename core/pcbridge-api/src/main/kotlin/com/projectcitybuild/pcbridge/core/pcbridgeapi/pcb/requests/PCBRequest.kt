@@ -1,20 +1,22 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Build
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Home
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.HomeLimit
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.HttpOpElevation
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.MinecraftPlayerNicknameChangeRequest
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.MinecraftVoteRequest
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.NamedResource
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerBan
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerKillsRequest
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayersStatsRequest
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Warp
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.WorldTimesRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.HomesMinecraftPlayerHomeLimit200Response
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildIndex200Response
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildNameIndex200ResponseInner
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConfigApiData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftHomeData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBanData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerHomeIndex200Response
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerKillStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerNicknameChangeStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerWorldTimeStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftStatsStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpIndex200Response
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerOpElevation
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -37,7 +39,7 @@ internal interface PCBRequest {
     suspend fun connectionAuth(
         @Field("uuid") uuid: String,
         @Field("ip") ip: String?,
-    ): Authorization
+    ): MinecraftConnectionAuthData
 
     @POST("v3/server/connection/end")
     @FormUrlEncoded
@@ -53,31 +55,31 @@ internal interface PCBRequest {
     )
 
     @GET("v3/server/config")
-    suspend fun getConfig(): RemoteConfigVersion
+    suspend fun getConfig(): MinecraftConfigApiData
 
     @POST("v3/server/stats")
     suspend fun incrementStats(
-        @Body players: PlayersStatsRequest,
+        @Body players: MinecraftStatsStoreRequest,
     )
 
     @POST("v3/server/stats/kills")
     suspend fun recordPlayerKills(
-        @Body kills: PlayerKillsRequest,
+        @Body kills: MinecraftPlayerKillStoreRequest,
     )
 
     @POST("v3/server/stats/world-times")
     suspend fun incrementWorldTimes(
-        @Body increments: WorldTimesRequest,
+        @Body increments: MinecraftPlayerWorldTimeStoreRequest,
     )
 
     @POST("v3/server/players/nickname-changes")
     suspend fun recordNicknameChange(
-        @Body change: MinecraftPlayerNicknameChangeRequest,
+        @Body change: MinecraftPlayerNicknameChangeStoreRequest,
     )
 
     @POST("v3/server/votes")
     suspend fun recordVote(
-        @Body vote: MinecraftVoteRequest,
+        @Body vote: MinecraftVoteStoreRequest,
     ): Response<ResponseBody>
 
     @POST("v3/server/pim/op/grant")
@@ -85,13 +87,13 @@ internal interface PCBRequest {
     suspend fun opGrant(
         @Field(value = "uuid") uuid: String,
         @Field(value = "reason") reason: String,
-    ): HttpOpElevation
+    ): PlayerOpElevation
 
     @POST("v3/server/pim/op/revoke")
     @FormUrlEncoded
     suspend fun opRevoke(
         @Field(value = "uuid") uuid: String,
-    ): HttpOpElevation
+    ): PlayerOpElevation
 
     @POST("v3/server/audit/command/op")
     @FormUrlEncoded
@@ -129,15 +131,15 @@ internal interface PCBRequest {
     suspend fun getWarps(
         @Query(value = "page") page: Int,
         @Query(value = "page_size") size: Int,
-    ): PaginatedList<Warp>
+    ): MinecraftWarpIndex200Response
 
     @GET("v3/warps/all")
-    suspend fun getAllWarps(): List<Warp>
+    suspend fun getAllWarps(): List<MinecraftWarpData>
 
     @GET("v3/warps/{id}")
     suspend fun getWarp(
         @Path(value = "id") id: Int,
-    ): Warp?
+    ): MinecraftWarpData?
 
     @POST("v3/warps")
     @FormUrlEncoded
@@ -149,7 +151,7 @@ internal interface PCBRequest {
         @Field(value = "z") z: Double,
         @Field(value = "pitch") pitch: Float,
         @Field(value = "yaw") yaw: Float,
-    ): Warp
+    ): MinecraftWarpData
 
     @PUT("v3/warps/{id}")
     @FormUrlEncoded
@@ -162,7 +164,7 @@ internal interface PCBRequest {
         @Field(value = "z") z: Double,
         @Field(value = "pitch") pitch: Float,
         @Field(value = "yaw") yaw: Float,
-    ): Warp
+    ): MinecraftWarpData
 
     @DELETE("v3/warps/{id}")
     suspend fun deleteWarp(
@@ -170,21 +172,21 @@ internal interface PCBRequest {
     )
 
     @GET("v3/warps/names")
-    suspend fun getWarpNames(): List<NamedResource>
+    suspend fun getWarpNames(): List<MinecraftBuildNameIndex200ResponseInner>
 
     @GET("v3/builds/names")
-    suspend fun getBuildNames(): List<NamedResource>
+    suspend fun getBuildNames(): List<MinecraftBuildNameIndex200ResponseInner>
 
     @GET("v3/builds")
     suspend fun getBuilds(
         @Query(value = "page") page: Int,
         @Query(value = "page_size") size: Int,
-    ): PaginatedList<Build>
+    ): MinecraftBuildIndex200Response
 
     @GET("v3/builds/{id}")
     suspend fun getBuild(
         @Path(value = "id") id: Int,
-    ): Build?
+    ): MinecraftBuildData?
 
     @POST("v3/builds")
     @FormUrlEncoded
@@ -198,7 +200,7 @@ internal interface PCBRequest {
         @Field(value = "z") z: Double,
         @Field(value = "pitch") pitch: Float,
         @Field(value = "yaw") yaw: Float,
-    ): Build
+    ): MinecraftBuildData
 
     @PUT("v3/builds/{id}")
     @FormUrlEncoded
@@ -212,7 +214,7 @@ internal interface PCBRequest {
         @Field(value = "z") z: Double,
         @Field(value = "pitch") pitch: Float,
         @Field(value = "yaw") yaw: Float,
-    ): Build
+    ): MinecraftBuildData
 
     @PATCH("v3/builds/{id}/set")
     @FormUrlEncoded
@@ -222,7 +224,7 @@ internal interface PCBRequest {
         @Field(value = "name") name: String?,
         @Field(value = "description") description: String?,
         @Field(value = "lore") lore: String?,
-    ): Build
+    ): MinecraftBuildData
 
     @DELETE("v3/builds/{id}")
     suspend fun deleteBuild(
@@ -235,20 +237,20 @@ internal interface PCBRequest {
     suspend fun buildVote(
         @Path(value = "id") id: Int,
         @Field(value = "player_uuid") playerUUID: String,
-    ): Build
+    ): MinecraftBuildData
 
     @DELETE("v3/builds/{id}/vote")
     suspend fun buildUnvote(
         @Path(value = "id") id: Int,
         @Query(value = "player_uuid") playerUUID: String,
-    ): Build
+    ): MinecraftBuildData
 
     @GET("v3/players/{player_uuid}/homes")
     suspend fun getHomes(
         @Path(value = "player_uuid") playerUUID: String,
         @Query(value = "page") page: Int,
         @Query(value = "page_size") size: Int,
-    ): PaginatedList<Home>
+    ): MinecraftPlayerHomeIndex200Response
 
     @POST("v3/players/{player_uuid}/homes")
     @FormUrlEncoded
@@ -261,7 +263,7 @@ internal interface PCBRequest {
         @Field(value = "z") z: Double,
         @Field(value = "pitch") pitch: Float,
         @Field(value = "yaw") yaw: Float,
-    ): Home
+    ): MinecraftHomeData
 
     @PUT("v3/players/{player_uuid}/homes/{id}")
     @FormUrlEncoded
@@ -275,7 +277,7 @@ internal interface PCBRequest {
         @Field(value = "z") z: Double,
         @Field(value = "pitch") pitch: Float,
         @Field(value = "yaw") yaw: Float,
-    ): Home
+    ): MinecraftHomeData
 
     @DELETE("v3/players/{player_uuid}/homes/{id}")
     suspend fun deleteHome(
@@ -287,23 +289,23 @@ internal interface PCBRequest {
     suspend fun getHome(
         @Path(value = "player_uuid") playerUUID: String,
         @Path(value = "id") id: Int,
-    ): Home?
+    ): MinecraftHomeData?
 
     @GET("v3/players/{player_uuid}/homes/names")
     suspend fun getHomeNames(
         @Path(value = "player_uuid") playerUUID: String,
-    ): List<NamedResource>
+    ): List<MinecraftBuildNameIndex200ResponseInner>
 
     @GET("v3/players/{player_uuid}/homes/limit")
     suspend fun getHomeLimit(
         @Path(value = "player_uuid") playerUUID: String,
-    ): HomeLimit
+    ): HomesMinecraftPlayerHomeLimit200Response
 
     @GET("v3/players/{player_uuid}/bans")
     suspend fun getPlayerBans(
         @Path(value = "player_uuid") playerUUID: String,
         @Query(value = "only_active") onlyActiveBans: Boolean? = null,
-    ): List<PlayerBan>
+    ): List<MinecraftPlayerBanData>
 
     @POST("v3/bans/uuid")
     @FormUrlEncoded
@@ -314,5 +316,5 @@ internal interface PCBRequest {
         @Field(value = "banner_alias") bannerAlias: String?,
         @Field(value = "reason") reason: String,
         @Field(value = "additional_info") additionalInfo: String?,
-    ): PlayerBan
+    ): MinecraftPlayerBanData
 }

@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services
 
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.toDomain
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -11,16 +12,19 @@ class BuildHttpService(
     private val retrofit: Retrofit,
     private val responseParser: ResponseParser,
 ) {
-    suspend fun all(page: Int, size: Int) = withContext(Dispatchers.IO) {
+    suspend fun all(
+        page: Int,
+        size: Int,
+    ) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().getBuilds(page, size)
-        }
+        }.toDomain()
     }
 
     suspend fun get(id: Int) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().getBuild(id)
-        }
+        }?.toDomain()
     }
 
     suspend fun names() = withContext(Dispatchers.IO) {
@@ -52,7 +56,7 @@ class BuildHttpService(
                 pitch = pitch,
                 yaw = yaw,
             )
-        }
+        }.toDomain()
     }
 
     suspend fun update(
@@ -78,7 +82,7 @@ class BuildHttpService(
                 pitch = pitch,
                 yaw = yaw,
             )
-        }
+        }.toDomain()
     }
 
     suspend fun delete(
@@ -102,7 +106,7 @@ class BuildHttpService(
                 id = id,
                 playerUUID = playerUUID.toString(),
             )
-        }
+        }.toDomain()
     }
 
     suspend fun unvote(
@@ -114,7 +118,7 @@ class BuildHttpService(
                 id = id,
                 playerUUID = playerUUID.toString(),
             )
-        }
+        }.toDomain()
     }
 
     suspend fun set(
@@ -132,6 +136,6 @@ class BuildHttpService(
                 description = description,
                 lore = lore,
             )
-        }
+        }.toDomain()
     }
 }

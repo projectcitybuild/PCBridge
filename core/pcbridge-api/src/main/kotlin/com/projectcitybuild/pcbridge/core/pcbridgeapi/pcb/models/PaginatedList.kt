@@ -7,16 +7,12 @@ import kotlinx.serialization.Serializable
 data class PaginatedList<T>(
     @SerializedName("data")
     val data: List<T>,
-
     @SerializedName("current_page")
     val currentPage: Int,
-
     @SerializedName("per_page")
     val perPage: Int,
-
     @SerializedName("to")
-    val to: Int,
-
+    val to: Int?,
     @SerializedName("total")
     val total: Int,
 )
