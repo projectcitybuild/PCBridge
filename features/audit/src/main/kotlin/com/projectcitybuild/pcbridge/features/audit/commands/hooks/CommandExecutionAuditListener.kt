@@ -38,6 +38,10 @@ class CommandExecutionAuditListener(
     ) {
         val now = Instant.now()
         val command = sanitizeCommandInput(input) ?: return
+
+        // Too spammy
+        if (sender is BlockCommandSender && command.root == "particle") return
+
         val player = sender as? Player
         val location = when (sender) {
             is Entity -> sender.location

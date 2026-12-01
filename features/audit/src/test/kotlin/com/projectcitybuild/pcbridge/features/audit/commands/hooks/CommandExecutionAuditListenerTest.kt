@@ -9,6 +9,7 @@ import com.projectcitybuild.pcbridge.runtime.state.data.Session
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import org.bukkit.Location
 import org.bukkit.World
+import org.bukkit.command.BlockCommandSender
 import org.bukkit.command.ConsoleCommandSender
 import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerCommandPreprocessEvent
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.whenever
 import java.time.Instant
@@ -108,6 +110,20 @@ class CommandExecutionAuditListenerTest {
         assertEquals("console", captured.firstValue.actorType)
         assertFalse(captured.firstValue.wasOp)
         assertEquals("say", captured.firstValue.commandRoot)
+    }
+
+    @Test
+    fun `particles command from a command block is not audited`() {
+        val sender = mock(BlockCommandSender::class.java)
+        val event = mock(ServerCommandEvent::class.java)
+        val session = mock(SessionStore::class.java)
+        val service = mock(CommandExecutionAuditService::class.java)
+        whenever(event.sender).thenReturn(sender)
+        whenever(event.command).thenReturn("particle minecraft:splash ~ ~ ~")
+
+        CommandExecutionAuditListener(session, service).onServerCommand(event)
+
+        verifyNoInteractions(service)
     }
 
     @Test
