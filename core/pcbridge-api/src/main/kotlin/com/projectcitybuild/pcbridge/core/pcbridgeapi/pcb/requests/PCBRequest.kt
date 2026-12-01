@@ -1,5 +1,6 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests
 
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionBatchRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.HomesMinecraftPlayerHomeLimit200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildIndex200Response
@@ -11,12 +12,12 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerHomeIndex200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerKillStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerNicknameChangeStoreRequest
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerWorldTimeStoreRequest
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftStatsStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpIndex200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerOpElevation
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftStatsRequest
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -59,7 +60,7 @@ internal interface PCBRequest {
 
     @POST("v3/server/stats")
     suspend fun incrementStats(
-        @Body players: MinecraftStatsStoreRequest,
+        @Body players: StoreMinecraftStatsRequest,
     )
 
     @POST("v3/server/stats/kills")
@@ -69,7 +70,7 @@ internal interface PCBRequest {
 
     @POST("v3/server/stats/world-times")
     suspend fun incrementWorldTimes(
-        @Body increments: MinecraftPlayerWorldTimeStoreRequest,
+        @Body increments: StoreMinecraftPlayerWorldTimesRequest,
     )
 
     @POST("v3/server/players/nickname-changes")
@@ -102,6 +103,11 @@ internal interface PCBRequest {
         @Field(value = "actor") actor: String,
         @Field(value = "ip") ip: String,
         @Field(value = "meta") meta: String?,
+    )
+
+    @POST("v3/server/audit/command-executions")
+    suspend fun recordCommandExecutions(
+        @Body events: CommandExecutionBatchRequest,
     )
 
     /**

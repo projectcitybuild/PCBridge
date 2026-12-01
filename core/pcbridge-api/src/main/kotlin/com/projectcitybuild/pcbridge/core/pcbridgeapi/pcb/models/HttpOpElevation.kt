@@ -7,16 +7,14 @@ import java.time.Instant
 
 @Serializable
 data class HttpOpElevation(
+    val id: Long,
     @SerializedName("player_id")
     val playerId: Long,
-
     @SerializedName("reason")
     val reason: String,
-
     @SerializedName("started_at")
     @Serializable(with = InstantSerializer::class)
     val startedAt: Instant,
-
     @SerializedName("ended_at")
     @Serializable(with = InstantSerializer::class)
     val endedAt: Instant,

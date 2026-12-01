@@ -3,6 +3,7 @@ package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb
 import com.projectcitybuild.pcbridge.core.http.logging.StructuredLoggingInterceptor
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.BuildHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.CommandExecutionAuditHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ConfigHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ConnectionHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.HomeHttpService
@@ -50,6 +51,9 @@ class PCBHttp(
 
     val opElevate
         get() = OpElevateHttpService(client, responseParser)
+
+    val commandExecutionAudit
+        get() = CommandExecutionAuditHttpService(client, responseParser)
 
     val register
         get() = RegisterHttpService(client, responseParser)

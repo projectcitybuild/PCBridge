@@ -2,17 +2,17 @@ package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerKillStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerKillStoreRequestKillsInner
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerWorldTimeStoreRequest
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerWorldTimeStoreRequestIncrementsInner
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftStatsStoreRequest
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftStatsStoreRequestPlayersValue
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerStatsData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequestIncrementsInner
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftStatsRequest
 import java.util.UUID
 
-fun PlayersStatsRequest.toOpenApiRequest() = MinecraftStatsStoreRequest(
+fun PlayersStatsRequest.toOpenApiRequest() = StoreMinecraftStatsRequest(
     players =
         players.mapValues { (_, stats) ->
-            MinecraftStatsStoreRequestPlayersValue(
+            MinecraftPlayerStatsData(
                 afkTime = stats.afkTime,
                 blocksPlaced = stats.blocksPlaced,
                 blocksDestroyed = stats.blocksDestroyed,
@@ -37,18 +37,18 @@ fun PlayerKillsRequest.toOpenApiRequest() = MinecraftPlayerKillStoreRequest(
         }.toSet(),
 )
 
-fun WorldTimesRequest.toOpenApiRequest() = MinecraftPlayerWorldTimeStoreRequest(
+fun WorldTimesRequest.toOpenApiRequest() = StoreMinecraftPlayerWorldTimesRequest(
     increments =
         increments.map {
-            MinecraftPlayerWorldTimeStoreRequestIncrementsInner(
+            StoreMinecraftPlayerWorldTimesRequestIncrementsInner(
                 playerUuid = UUID.fromString(it.playerUuid),
                 worldUuid = UUID.fromString(it.worldUuid),
                 gameMode =
                     when (it.gameMode.lowercase()) {
-                        "survival" -> MinecraftPlayerWorldTimeStoreRequestIncrementsInner.GameMode.survival
-                        "creative" -> MinecraftPlayerWorldTimeStoreRequestIncrementsInner.GameMode.creative
-                        "adventure" -> MinecraftPlayerWorldTimeStoreRequestIncrementsInner.GameMode.adventure
-                        "spectator" -> MinecraftPlayerWorldTimeStoreRequestIncrementsInner.GameMode.spectator
+                        "survival" -> StoreMinecraftPlayerWorldTimesRequestIncrementsInner.GameMode.survival
+                        "creative" -> StoreMinecraftPlayerWorldTimesRequestIncrementsInner.GameMode.creative
+                        "adventure" -> StoreMinecraftPlayerWorldTimesRequestIncrementsInner.GameMode.adventure
+                        "spectator" -> StoreMinecraftPlayerWorldTimesRequestIncrementsInner.GameMode.spectator
                         else -> error("Unsupported Minecraft game mode: ${it.gameMode}")
                     },
                 durationSeconds = it.durationSeconds,

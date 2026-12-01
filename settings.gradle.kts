@@ -39,6 +39,7 @@ include(
     "features:building",
     "features:builds",
     "features:chat-badge",
+    "features:audit",
     "features:chat-formatting",
     "features:config",
     "features:gameplay",

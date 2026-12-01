@@ -1,0 +1,13 @@
+plugins {
+    id("pcbridge.feature-conventions")
+}
+
+dependencies {
+    implementation(project(":core:file-storage"))
+    implementation(project(":core:observability"))
+    implementation(project(":core:pcbridge-api"))
+    implementation(project(":platform:paper"))
+    implementation(project(":runtime"))
+
+    testImplementation(project(":core:support:tests"))
+}

@@ -1,0 +1,143 @@
+package com.projectcitybuild.pcbridge.features.audit.commands.hooks
+
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
+import com.projectcitybuild.pcbridge.features.audit.domain.services.CommandExecutionAuditService
+import com.projectcitybuild.pcbridge.runtime.state.data.OpElevation
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
+import com.projectcitybuild.pcbridge.runtime.state.data.Session
+import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
+import org.bukkit.command.ConsoleCommandSender
+import org.bukkit.entity.Player
+import org.bukkit.event.player.PlayerCommandPreprocessEvent
+import org.bukkit.event.server.ServerCommandEvent
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.verify
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.whenever
+import java.time.Instant
+import java.time.LocalDateTime
+import java.util.UUID
+
+class CommandExecutionAuditListenerTest {
+    @Test
+    fun `player command records OP state and active elevation id`() {
+        val uuid = UUID.randomUUID()
+        val now = Instant.now()
+        val player = mock(Player::class.java)
+        val event = mock(PlayerCommandPreprocessEvent::class.java)
+        val session = mock(SessionStore::class.java)
+        val service = mock(CommandExecutionAuditService::class.java)
+        whenever(player.uniqueId).thenReturn(uuid)
+        whenever(player.isOp).thenReturn(true)
+        whenever(event.player).thenReturn(player)
+        whenever(event.message).thenReturn("/minecraft:time set day")
+        whenever(session.state).thenReturn(
+            Session(
+                players = mapOf(
+                    uuid to PlayerSession(
+                        synced = PlayerSyncedState.Valid(
+                            opElevation = OpElevation(
+                                id = 82,
+                                playerId = 19,
+                                reason = "testing",
+                                startedAt = now.minusSeconds(30),
+                                endsAt = now.plusSeconds(300),
+                            ),
+                        ),
+                        connectedAt = LocalDateTime.now(),
+                    ),
+                ),
+            ),
+        )
+
+        CommandExecutionAuditListener(session, service).onPlayerCommand(event)
+
+        val captured = argumentCaptor<CommandExecutionEvent>()
+        verify(service).record(captured.capture())
+        assertEquals(uuid.toString(), captured.firstValue.playerUUID)
+        assertEquals(82L, captured.firstValue.elevationId)
+        assertEquals("player", captured.firstValue.actorType)
+        assertEquals("time", captured.firstValue.commandRoot)
+        assertEquals("minecraft:time set day", captured.firstValue.commandInput)
+        assertTrue(captured.firstValue.wasOp)
+        assertEquals("unknown", captured.firstValue.outcome)
+        assertTrue(runCatching { UUID.fromString(captured.firstValue.id) }.isSuccess)
+    }
+
+    @Test
+    fun `console command has no player or elevation and captures non OP state`() {
+        val sender = mock(ConsoleCommandSender::class.java)
+        val event = mock(ServerCommandEvent::class.java)
+        val session = mock(SessionStore::class.java)
+        val service = mock(CommandExecutionAuditService::class.java)
+        whenever(sender.isOp).thenReturn(false)
+        whenever(event.sender).thenReturn(sender)
+        whenever(event.command).thenReturn("say hello")
+        whenever(session.state).thenReturn(Session())
+
+        CommandExecutionAuditListener(session, service).onServerCommand(event)
+
+        val captured = argumentCaptor<CommandExecutionEvent>()
+        verify(service).record(captured.capture())
+        assertNull(captured.firstValue.playerUUID)
+        assertNull(captured.firstValue.elevationId)
+        assertEquals("console", captured.firstValue.actorType)
+        assertFalse(captured.firstValue.wasOp)
+        assertEquals("say", captured.firstValue.commandRoot)
+    }
+
+    @Test
+    fun `expired elevation is not associated with a later command`() {
+        val uuid = UUID.randomUUID()
+        val player = mock(Player::class.java)
+        val event = mock(PlayerCommandPreprocessEvent::class.java)
+        val session = mock(SessionStore::class.java)
+        val service = mock(CommandExecutionAuditService::class.java)
+        whenever(player.uniqueId).thenReturn(uuid)
+        whenever(player.isOp).thenReturn(false)
+        whenever(event.player).thenReturn(player)
+        whenever(event.message).thenReturn("/help")
+        whenever(session.state).thenReturn(
+            Session(
+                players = mapOf(
+                    uuid to PlayerSession(
+                        synced = PlayerSyncedState.Valid(
+                            opElevation = OpElevation(
+                                id = 82,
+                                playerId = 19,
+                                reason = "testing",
+                                startedAt = Instant.now().minusSeconds(300),
+                                endsAt = Instant.now().minusSeconds(30),
+                            ),
+                        ),
+                        connectedAt = LocalDateTime.now(),
+                    ),
+                ),
+            ),
+        )
+
+        CommandExecutionAuditListener(session, service).onPlayerCommand(event)
+
+        val captured = argumentCaptor<CommandExecutionEvent>()
+        verify(service).record(captured.capture())
+        assertNull(captured.firstValue.elevationId)
+    }
+
+    @Test
+    fun `sanitizer normalizes root and removes sensitive command arguments`() {
+        assertEquals(
+            SanitizedCommand("code", "code <redacted>"),
+            sanitizeCommandInput("/code A1B2C3"),
+        )
+        assertEquals(
+            SanitizedCommand("login", "login <redacted>"),
+            sanitizeCommandInput("login --******"),
+        )
+    }
+}

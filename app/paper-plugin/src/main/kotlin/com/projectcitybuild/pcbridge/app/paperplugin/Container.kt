@@ -28,6 +28,7 @@ import com.projectcitybuild.pcbridge.features.bans.bansModule
 import com.projectcitybuild.pcbridge.features.building.buildingModule
 import com.projectcitybuild.pcbridge.features.builds.buildsModule
 import com.projectcitybuild.pcbridge.features.chatbadge.chatBadgeModule
+import com.projectcitybuild.pcbridge.features.audit.auditModule
 import com.projectcitybuild.pcbridge.features.chatformatting.chatFormattingModule
 import com.projectcitybuild.pcbridge.features.config.configModule
 import com.projectcitybuild.pcbridge.features.gameplay.gameplayModule
@@ -150,6 +151,7 @@ private val featureModules =
         buildingModule,
         buildsModule,
         chatBadgeModule,
+        auditModule,
         chatFormattingModule,
         configModule,
         gameplayModule,

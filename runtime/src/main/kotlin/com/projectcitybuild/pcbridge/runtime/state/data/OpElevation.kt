@@ -5,6 +5,7 @@ import java.time.Duration
 import java.time.Instant
 
 data class OpElevation(
+    val id: Long,
     val playerId: Long,
     val reason: String,
     val startedAt: Instant,
@@ -18,10 +19,10 @@ data class OpElevation(
     fun isActiveAt(now: Instant): Boolean = remainingAt(now) != null
 }
 
-fun HttpOpElevation.toDomain() =
-    OpElevation(
-        playerId = playerId,
-        reason = reason,
-        startedAt = startedAt,
-        endsAt = endedAt,
-    )
+fun HttpOpElevation.toDomain() = OpElevation(
+    id = id,
+    playerId = playerId,
+    reason = reason,
+    startedAt = startedAt,
+    endsAt = endedAt,
+)

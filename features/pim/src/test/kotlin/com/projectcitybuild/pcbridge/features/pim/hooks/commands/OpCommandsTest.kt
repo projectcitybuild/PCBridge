@@ -59,7 +59,13 @@ class OpCommandsTest {
             val now = Instant.parse("2025-01-01T00:00:00Z")
             whenever(localizedTime.nowInstant()).thenReturn(now)
             whenever(elevationService.elevation(playerId)).thenReturn(
-                OpElevation(1, "test", now.minusSeconds(20), now.plusSeconds(60)),
+                OpElevation(
+                    id = 2,
+                    playerId = 1,
+                    reason = "test",
+                    startedAt = now.minusSeconds(20),
+                    endsAt = now.plusSeconds(60),
+                ),
             )
             val command =
                 OpGrantCommand(

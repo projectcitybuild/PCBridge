@@ -85,19 +85,22 @@ To generate the shaded JAR file
 
 ### Generate API models
 
-The PCB API models are generated from its OpenAPI document during compilation.
-The default source is production. For local development (while running the pcb-web
-repository locally), set the API base URL:
+Builds generate PCB API models from the checked-in OpenAPI snapshot at
+`core/pcbridge-api/src/main/openapi/v3.json`. They do not download the schema.
+To update the snapshot from production, run:
 
 ```
-PCB_API_BASE_URL=http://api.localhost
+./gradlew :core:pcbridge-api:downloadPcbOpenApi
 ```
 
-Or run the generation command with an option:
+For local development (while running the pcb-web repository locally), set the API
+base URL when updating the snapshot:
 
 ```
-./gradlew -PpcbApiBaseUrl=http://api.localhost :core:pcbridge-api:compileKotlin
+PCB_API_BASE_URL=http://api.localhost ./gradlew :core:pcbridge-api:downloadPcbOpenApi
 ```
+
+The next build regenerates the Kotlin models from the updated snapshot.
 
 ### Testing
 

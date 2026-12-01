@@ -16,6 +16,7 @@ class SessionStore {
     val state: Session
         get() = _state
 
+    @Volatile
     private var _state = Session()
 
     suspend fun mutate(mutation: (Session) -> Session) =

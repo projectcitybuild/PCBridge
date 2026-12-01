@@ -1,6 +1,5 @@
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
-import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
 import java.net.HttpURLConnection
 import java.net.URI
 
@@ -18,7 +17,7 @@ val pcbApiBaseUrl = providers.gradleProperty("pcbApiBaseUrl")
     .map { it.trimEnd('/') }
 
 val pcbApiOpenApiUrl = pcbApiBaseUrl.map { "$it/docs/api.json" }
-val downloadedOpenApiSpec = layout.buildDirectory.file("openapi/v3.json")
+val openApiSpec = layout.projectDirectory.file("src/main/openapi/v3.json")
 val generatedOpenApiModels = layout.buildDirectory.dir("generated/openapi/src/main/kotlin")
 val openApiSourceSet = sourceSets.create("openApi") {
     kotlin.srcDir(generatedOpenApiModels)
@@ -37,9 +36,9 @@ sourceSets.test {
     runtimeClasspath += openApiSourceSet.output
 }
 
-val downloadPcbOpenApi = tasks.register("downloadPcbOpenApi") {
+tasks.register("downloadPcbOpenApi") {
     inputs.property("openApiUrl", pcbApiOpenApiUrl)
-    outputs.file(downloadedOpenApiSpec)
+    outputs.file(openApiSpec)
     outputs.upToDateWhen { false }
 
     doLast {
@@ -56,7 +55,7 @@ val downloadPcbOpenApi = tasks.register("downloadPcbOpenApi") {
                 "Failed to download the PCB OpenAPI document from ${pcbApiOpenApiUrl.get()}: HTTP $statusCode."
             }
 
-            val outputFile = downloadedOpenApiSpec.get().asFile
+            val outputFile = openApiSpec.asFile
             outputFile.parentFile.mkdirs()
             connection.inputStream.use { input ->
                 outputFile.outputStream().use(input::copyTo)
@@ -69,7 +68,7 @@ val downloadPcbOpenApi = tasks.register("downloadPcbOpenApi") {
 
 openApiGenerate {
     generatorName.set("kotlin")
-    inputSpec.set(downloadedOpenApiSpec.get().asFile.path)
+    inputSpec.set(openApiSpec.asFile.path)
     outputDir.set(layout.buildDirectory.dir("generated/openapi").get().asFile.path)
     modelPackage.set("com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi")
     configOptions.set(
@@ -89,12 +88,8 @@ openApiGenerate {
     )
 }
 
-tasks.named<GenerateTask>("openApiGenerate") {
-    dependsOn(downloadPcbOpenApi)
-}
-
 tasks.named<KotlinCompile>("compileOpenApiKotlin") {
-    dependsOn(tasks.named<GenerateTask>("openApiGenerate"))
+    dependsOn(tasks.named("openApiGenerate"))
 }
 
 tasks.named<KotlinCompile>("compileKotlin") {

@@ -59,6 +59,7 @@ dependencies {
     implementation(project(":features:building"))
     implementation(project(":features:builds"))
     implementation(project(":features:chat-badge"))
+    implementation(project(":features:audit"))
     implementation(project(":features:chat-formatting"))
     implementation(project(":features:config"))
     implementation(project(":features:gameplay"))

@@ -1,0 +1,106 @@
+package com.projectcitybuild.pcbridge.features.audit.commands.hooks
+
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
+import com.projectcitybuild.pcbridge.features.audit.domain.services.CommandExecutionAuditService
+import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
+import org.bukkit.command.BlockCommandSender
+import org.bukkit.command.CommandSender
+import org.bukkit.command.ConsoleCommandSender
+import org.bukkit.command.RemoteConsoleCommandSender
+import org.bukkit.entity.Player
+import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
+import org.bukkit.event.Listener
+import org.bukkit.event.player.PlayerCommandPreprocessEvent
+import org.bukkit.event.server.ServerCommandEvent
+import java.time.Instant
+import java.util.Locale
+import java.util.UUID
+
+class CommandExecutionAuditListener(
+    private val session: SessionStore,
+    private val auditService: CommandExecutionAuditService,
+) : Listener {
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onPlayerCommand(event: PlayerCommandPreprocessEvent) {
+        audit(event.player, event.message)
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    fun onServerCommand(event: ServerCommandEvent) {
+        audit(event.sender, event.command)
+    }
+
+    private fun audit(
+        sender: CommandSender,
+        input: String,
+    ) {
+        val now = Instant.now()
+        val command = sanitizeCommandInput(input) ?: return
+        val player = sender as? Player
+        val elevationId = player?.let {
+            session.state.players[it.uniqueId]
+                ?.syncedValue
+                ?.opElevation
+                ?.takeIf { elevation -> elevation.isActiveAt(now) }
+                ?.id
+        }
+        auditService.record(
+            CommandExecutionEvent(
+                id = UUID.randomUUID().toString(),
+                playerUUID = player?.uniqueId?.toString(),
+                elevationId = elevationId,
+                actorType = sender.actorType(),
+                commandRoot = command.root,
+                commandInput = command.input,
+                wasOp = sender.isOp,
+                outcome = "unknown",
+                createdAt = now.toString(),
+            ),
+        )
+    }
+
+    private fun CommandSender.actorType() = when (this) {
+        is Player -> "player"
+        is RemoteConsoleCommandSender -> "rcon"
+        is ConsoleCommandSender -> "console"
+        is BlockCommandSender -> "command_block"
+        else -> "unknown"
+    }
+}
+
+internal data class SanitizedCommand(
+    val root: String,
+    val input: String,
+)
+
+internal fun sanitizeCommandInput(command: String): SanitizedCommand? {
+    val normalized = command.trim().removePrefix("/").trim()
+    val root = normalized
+        .split(Regex("\\s+"), limit = 2)
+        .first()
+        .substringAfterLast(':')
+        .lowercase(Locale.ROOT)
+        .takeIf(String::isNotBlank) ?: return null
+    val safeInput =
+        if (root in SENSITIVE_ARGUMENT_COMMANDS) {
+            "$root <redacted>"
+        } else {
+            SENSITIVE_ARGUMENT_PATTERN.replace(normalized) { match ->
+                "${match.groupValues[1]}<redacted>"
+            }
+        }
+    return SanitizedCommand(root = root, input = safeInput)
+}
+
+private val SENSITIVE_ARGUMENT_COMMANDS = setOf(
+    "code",
+    "login",
+    "password",
+    "register",
+    "token",
+)
+
+private val SENSITIVE_ARGUMENT_PATTERN = Regex(
+    """(?i)((?:--?)?(?:password|passwd|token|secret|code|pin|api[_-]?key)\s*(?:=|:|\s)\s*)("[^"]*"|'[^']*'|\S+)""",
+)

@@ -74,6 +74,7 @@ private fun MinecraftConnectionBadgeData.toDomain() = Badge(
 )
 
 fun PlayerOpElevation.toDomain() = HttpOpElevation(
+    id = id.toLong(),
     playerId = playerId.toLong(),
     reason = reason,
     startedAt = Instant.parse(startedAt),
