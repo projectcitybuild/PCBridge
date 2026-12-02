@@ -88,6 +88,10 @@ openApiGenerate {
     )
 }
 
+tasks.named<org.openapitools.generator.gradle.plugin.tasks.ValidateTask>("openApiValidate") {
+    inputSpec.set(openApiSpec.asFile.path)
+}
+
 tasks.named<KotlinCompile>("compileOpenApiKotlin") {
     dependsOn(tasks.named("openApiGenerate"))
 }

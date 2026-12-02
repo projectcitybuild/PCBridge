@@ -39,6 +39,12 @@ data class CollectedStats(
     val playerKills: Long = 0,
 )
 
+/**
+ * Stats are held in memory until a scheduled or shutdown flush commits them to the outbox.
+ * A crash can lose increments since the last successful enqueue. With healthy storage, this
+ * window is normally one collection interval plus scheduler delay; storage failures extend it
+ * without a fixed upper bound.
+ */
 class StatsCollector(
     private val outbox: ReliableEventOutbox,
     private val remoteConfig: RemoteConfig,

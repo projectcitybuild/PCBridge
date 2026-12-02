@@ -61,13 +61,113 @@ class BanOutboxHandlerTest {
     }
 
     @Test
-    fun `mismatched version response is permanently rejected`() = runTest {
+    fun `superseded ban is delivered without confirming the current local state`() = runTest {
+        val event = versionedEvent(version = 1)
+        whenever(api.createEvent(any())).thenReturn(
+            JsonParser.parseString("""{"status":"stale","state_version":2}"""),
+        )
+
+        assertEquals(OutboxDelivery.Delivered, handler.deliver(event))
+        verify(banStore, never()).removeAfterRemoteConfirmation(any())
+    }
+
+    @Test
+    fun `superseded unban is delivered without confirming the current local state`() = runTest {
+        val event = versionedEvent(eventType = "ban.unban", version = 2)
+        whenever(api.createEvent(any())).thenReturn(
+            JsonParser.parseString("""{"status":"stale","state_version":3}"""),
+        )
+
+        assertEquals(OutboxDelivery.Delivered, handler.deliver(event))
+        verify(banStore, never()).removeAfterRemoteConfirmation(any())
+    }
+
+    @Test
+    fun `accepted response with mismatched version is permanently rejected`() = runTest {
         val event = event(
             eventType = "ban.unban",
             payload = """{"event_id":"$id","event_type":"ban.unban","payload":{"banned_uuid":"$playerUuid","state_version":2}}""",
         )
         whenever(api.createEvent(any())).thenReturn(
-            JsonParser.parseString("""{"status":"applied","state_version":1}"""),
+            JsonParser.parseString("""{"status":"accepted","state_version":1}"""),
+        )
+
+        assertEquals(
+            OutboxDelivery.PermanentFailure("Ban API response did not confirm the requested state version"),
+            handler.deliver(event),
+        )
+    }
+
+    @Test
+    fun `accepted response without a version is permanently rejected`() = runTest {
+        val event = versionedEvent(version = 2)
+        whenever(api.createEvent(any())).thenReturn(
+            JsonParser.parseString("""{"status":"accepted"}"""),
+        )
+
+        assertEquals(
+            OutboxDelivery.PermanentFailure("Ban API response did not confirm the requested state version"),
+            handler.deliver(event),
+        )
+    }
+
+    @Test
+    fun `malformed response version is permanently rejected`() = runTest {
+        val event = versionedEvent(version = 2)
+        whenever(api.createEvent(any())).thenReturn(
+            JsonParser.parseString("""{"status":"accepted","state_version":2.5}"""),
+        )
+
+        assertEquals(
+            OutboxDelivery.PermanentFailure("Ban API response did not confirm the requested state version"),
+            handler.deliver(event),
+        )
+    }
+
+    @Test
+    fun `non-object response is permanently rejected`() = runTest {
+        val event = versionedEvent(version = 2)
+        whenever(api.createEvent(any())).thenReturn(JsonParser.parseString("[]"))
+
+        assertEquals(
+            OutboxDelivery.PermanentFailure("Ban API response was not a JSON object"),
+            handler.deliver(event),
+        )
+    }
+
+    @Test
+    fun `stale response with equal version is permanently rejected`() = runTest {
+        val event = versionedEvent(version = 2)
+        whenever(api.createEvent(any())).thenReturn(
+            JsonParser.parseString("""{"status":"stale","state_version":2}"""),
+        )
+
+        assertEquals(
+            OutboxDelivery.PermanentFailure("Ban API stale response did not report a newer state version"),
+            handler.deliver(event),
+        )
+        verify(banStore, never()).removeAfterRemoteConfirmation(any())
+    }
+
+    @Test
+    fun `stale response with lower version is permanently rejected`() = runTest {
+        val event = versionedEvent(version = 2)
+        whenever(api.createEvent(any())).thenReturn(
+            JsonParser.parseString("""{"status":"stale","state_version":1}"""),
+        )
+
+        assertEquals(
+            OutboxDelivery.PermanentFailure("Ban API stale response did not report a newer state version"),
+            handler.deliver(event),
+        )
+        verify(banStore, never()).removeAfterRemoteConfirmation(any())
+    }
+
+    @Test
+    fun `stale response without a version is permanently rejected`() = runTest {
+        val event = versionedEvent(version = 2)
+        whenever(api.createEvent(any())).thenReturn(
+            JsonParser.parseString("""{"status":"stale"}"""),
         )
 
         assertEquals(
@@ -78,6 +178,18 @@ class BanOutboxHandlerTest {
 
     private val id = UUID.randomUUID()
     private val playerUuid = UUID.randomUUID()
+
+    private fun versionedEvent(
+        eventType: String = "ban.create",
+        version: Long,
+    ) = event(
+        eventType = eventType,
+        payload = """
+            {"event_id":"$id","event_type":"$eventType","payload":{
+                "banned_uuid":"$playerUuid","state_version":$version
+            }}
+        """.trimIndent(),
+    )
 
     private fun event(
         payload: String,

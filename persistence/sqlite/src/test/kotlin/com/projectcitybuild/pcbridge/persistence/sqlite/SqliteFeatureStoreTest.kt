@@ -34,6 +34,7 @@ class SqliteFeatureStoreTest {
             val store = SqliteOutboxStore(database)
             store.enqueue(event)
             assertNotNull(store.claim(event.id, now, now.plusSeconds(5)))
+            assertNull(store.claim(event.id, now.plusSeconds(4), now.plusSeconds(9)))
         }
 
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
@@ -219,9 +220,36 @@ class SqliteFeatureStoreTest {
             }
             assertTrue(staleDelivery.isFailure)
             assertTrue(staleRetry.isFailure)
+            val staleFailure = runCatching {
+                store.markFailed(event.id, staleToken, "stale failure")
+            }
+            assertTrue(staleFailure.isFailure)
+            assertEquals(OutboxStatus.IN_FLIGHT, store.findById(event.id)?.status)
+            assertEquals(currentToken, store.findById(event.id)?.leaseToken)
             store.markDelivered(event.id, currentToken, now.plusSeconds(7))
 
             assertEquals(OutboxStatus.DELIVERED, store.findById(event.id)?.status)
+        }
+    }
+
+    @Test
+    fun `retry delay prevents a duplicate claim until the retry is due`() = runTest {
+        SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            val store = SqliteOutboxStore(database)
+            val now = Instant.parse("2026-01-01T00:00:00Z")
+            val event = event(now)
+            store.enqueue(event)
+            val leaseToken = store.claim(event.id, now, now.plusSeconds(30))!!
+            store.scheduleRetry(
+                eventId = event.id,
+                leaseToken = leaseToken,
+                attempts = 1,
+                nextAttemptAt = now.plusSeconds(60),
+                error = "temporary failure",
+            )
+
+            assertNull(store.claim(event.id, now.plusSeconds(59), now.plusSeconds(89)))
+            assertNotNull(store.claim(event.id, now.plusSeconds(60), now.plusSeconds(90)))
         }
     }
 
@@ -243,7 +271,7 @@ class SqliteFeatureStoreTest {
 
             val storedBan = store.createBanAndOutboxEvent(ban) { banEvent(it) }
 
-            assertEquals(1L, storedBan.stateVersion)
+            assertEquals(clientVersion(now), storedBan.stateVersion)
             assertNotNull(store.findById(ban.eventId))
             assertNotNull(store.findActiveByUuid(ban.playerUuid, now))
         }
@@ -305,7 +333,7 @@ class SqliteFeatureStoreTest {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
             val store = SqliteOutboxStore(database)
             val storedBan = store.createBanAndOutboxEvent(ban) { banEvent(it) }
-            assertEquals(1L, storedBan.stateVersion)
+            assertEquals(clientVersion(now), storedBan.stateVersion)
 
             val unbanned = store.unbanAndCreateOutboxEvent(
                 eventId = unbanEventId,
@@ -314,7 +342,7 @@ class SqliteFeatureStoreTest {
                 unbannedAt = now.plusSeconds(1),
             ) { updatedBan -> banEvent(updatedBan, "ban.unban", unbanEventId) }!!
 
-            assertEquals(2L, unbanned.stateVersion)
+            assertEquals(clientVersion(now.plusSeconds(1)), unbanned.stateVersion)
             assertEquals(now.plusSeconds(1), unbanned.unbannedAt)
             assertNull(store.findActiveByUuid(ban.playerUuid, now.plusSeconds(1)))
         }
@@ -324,7 +352,11 @@ class SqliteFeatureStoreTest {
             assertNull(store.findActiveByUuid(ban.playerUuid, now.plusSeconds(2)))
             assertEquals(OutboxStatus.PENDING, store.findById(ban.eventId)?.status)
             assertEquals(OutboxStatus.PENDING, store.findById(unbanEventId)?.status)
-            assertTrue(store.findById(unbanEventId)?.payload?.contains("\"state_version\":2") == true)
+            assertTrue(
+                store.findById(unbanEventId)?.payload?.contains(
+                    "\"state_version\":${clientVersion(now.plusSeconds(1))}",
+                ) == true,
+            )
         }
     }
 
@@ -361,6 +393,12 @@ class SqliteFeatureStoreTest {
             payloadVersion = 1,
             createdAt = createdAt,
         )
+    }
+
+    private fun clientVersion(instant: Instant): Long {
+        val epochMicroseconds = (instant.epochSecond * 1_000_000) + (instant.nano / 1_000)
+
+        return epochMicroseconds * 2
     }
 
     private fun banEvent(

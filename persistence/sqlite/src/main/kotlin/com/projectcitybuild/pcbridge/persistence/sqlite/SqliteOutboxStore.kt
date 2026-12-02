@@ -263,7 +263,7 @@ class SqliteOutboxStore(
                     statement.executeQuery().use { it.next() }
                 }
             if (activeBan) throw LocalBanAlreadyExists()
-            val storedBan = ban.copy(stateVersion = nextStateVersion(ban.playerUuid))
+            val storedBan = ban.copy(stateVersion = nextStateVersion(ban.playerUuid, ban.createdAt))
             val event = eventFactory(storedBan)
             require(event.id == storedBan.eventId) { "Ban and outbox event IDs must match" }
             require(event.eventType == BAN_EVENT_TYPE) { "Ban outbox event has an unexpected event type" }
@@ -328,12 +328,12 @@ class SqliteOutboxStore(
                     reason = "",
                     additionalInfo = null,
                     createdAt = unbannedAt,
-                    stateVersion = nextStateVersion(playerUuid),
+                    stateVersion = nextStateVersion(playerUuid, unbannedAt),
                     unbannedAt = unbannedAt,
                 )
             } else {
                 activeBan.copy(
-                    stateVersion = nextStateVersion(playerUuid),
+                    stateVersion = nextStateVersion(playerUuid, unbannedAt),
                     unbannedAt = unbannedAt,
                     syncStatus = BanSyncStatus.PENDING_SYNC,
                 )
@@ -517,14 +517,25 @@ class SqliteOutboxStore(
             }
     }
 
-    private fun nextStateVersion(playerUuid: UUID): Long = connection.prepareStatement(
-        "SELECT COALESCE(MAX(state_version), 0) + 1 FROM local_bans WHERE player_uuid = ?",
-    ).use { statement ->
-        statement.setString(1, playerUuid.toString())
-        statement.executeQuery().use { result ->
-            check(result.next())
-            result.getLong(1)
+    private fun nextStateVersion(
+        playerUuid: UUID,
+        occurredAt: Instant,
+    ): Long {
+        // Client versions are even; web-originated versions use the odd value at the same timestamp.
+        val epochMicroseconds = (occurredAt.epochSecond * 1_000_000) + (occurredAt.nano / 1_000)
+        val timestampVersion = epochMicroseconds * 2
+        val nextLocalVersion = connection.prepareStatement(
+            "SELECT COALESCE(MAX(state_version), 0) FROM local_bans WHERE player_uuid = ?",
+        ).use { statement ->
+            statement.setString(1, playerUuid.toString())
+            statement.executeQuery().use { result ->
+                check(result.next())
+                val currentVersion = result.getLong(1)
+                currentVersion + if (currentVersion % 2L == 0L) 2L else 1L
+            }
         }
+
+        return maxOf(timestampVersion, nextLocalVersion)
     }
 
     private fun eventState(eventId: UUID): Pair<String, Long>? {

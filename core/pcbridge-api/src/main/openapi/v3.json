@@ -3283,12 +3283,34 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "The state was applied, duplicated, or acknowledged as stale. Legacy ban.create events return the canonical ban response.",
+                        "description": "Reports whether the state was accepted, applied, duplicated, or superseded as stale. Legacy ban.create events may return a canonical ban ID.",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "type": "object",
-                                    "additionalProperties": {}
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "accepted",
+                                                "applied",
+                                                "duplicate",
+                                                "stale"
+                                            ]
+                                        },
+                                        "state_version": {
+                                            "type": "integer",
+                                            "minimum": 0
+                                        },
+                                        "id": {
+                                            "type": "integer",
+                                            "minimum": 1
+                                        }
+                                    },
+                                    "required": [
+                                        "status"
+                                    ],
+                                    "additionalProperties": false
                                 }
                             }
                         }
@@ -3407,12 +3429,11 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "Updated player ban.",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "additionalProperties": {}
+                                    "$ref": "#/components/schemas/MinecraftPlayerBanData"
                                 }
                             }
                         }
@@ -4198,7 +4219,9 @@
                             "null"
                         ]
                     },
-                    "config": {},
+                    "config": {
+                        "$ref": "#/components/schemas/MinecraftConfigKeyValues"
+                    },
                     "version": {
                         "type": [
                             "integer",
@@ -4233,6 +4256,220 @@
                     "deleted_at"
                 ],
                 "title": "MinecraftConfigApiData"
+            },
+            "MinecraftConfigKeyValues": {
+                "type": "object",
+                "properties": {
+                    "localization": {
+                        "$ref": "#/components/schemas/MinecraftConfigLocalization"
+                    },
+                    "chat": {
+                        "$ref": "#/components/schemas/MinecraftConfigChat"
+                    },
+                    "warps": {
+                        "$ref": "#/components/schemas/MinecraftConfigWarps"
+                    },
+                    "integrations": {
+                        "$ref": "#/components/schemas/MinecraftConfigIntegrations"
+                    },
+                    "announcements": {
+                        "$ref": "#/components/schemas/MinecraftConfigAnnouncements"
+                    },
+                    "messages": {
+                        "$ref": "#/components/schemas/MinecraftConfigMessages"
+                    },
+                    "motd": {
+                        "type": "string"
+                    },
+                    "tab": {
+                        "$ref": "#/components/schemas/MinecraftConfigTab"
+                    },
+                    "server_links": {
+                        "$ref": "#/components/schemas/MinecraftConfigServerLinks"
+                    },
+                    "hub": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MinecraftConfigHub"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "emojis": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "manage_base_url": {
+                        "type": "string"
+                    },
+                    "stat_collection_interval_seconds": {
+                        "type": "integer"
+                    }
+                },
+                "additionalProperties": false,
+                "title": "MinecraftConfigKeyValues"
+            },
+            "MinecraftConfigLocalization": {
+                "type": "object",
+                "properties": {
+                    "time_zone": {
+                        "type": "string"
+                    },
+                    "locale": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": false,
+                "title": "MinecraftConfigLocalization"
+            },
+            "MinecraftConfigChat": {
+                "type": "object",
+                "properties": {
+                    "badge_icon": {
+                        "type": "string"
+                    },
+                    "staff_channel": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": false,
+                "title": "MinecraftConfigChat"
+            },
+            "MinecraftConfigWarps": {
+                "type": "object",
+                "properties": {
+                    "items_per_page": {
+                        "type": "integer"
+                    }
+                },
+                "additionalProperties": false,
+                "title": "MinecraftConfigWarps"
+            },
+            "MinecraftConfigIntegrations": {
+                "type": "object",
+                "properties": {
+                    "dynmap_warp_icon_name": {
+                        "type": "string"
+                    },
+                    "dynmap_spawn_icon_name": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": false,
+                "title": "MinecraftConfigIntegrations"
+            },
+            "MinecraftConfigAnnouncements": {
+                "type": "object",
+                "properties": {
+                    "interval_in_mins": {
+                        "type": "integer"
+                    },
+                    "messages": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "additionalProperties": false,
+                "title": "MinecraftConfigAnnouncements"
+            },
+            "MinecraftConfigMessages": {
+                "type": "object",
+                "properties": {
+                    "join": {
+                        "type": "string"
+                    },
+                    "leave": {
+                        "type": "string"
+                    },
+                    "first_time_join": {
+                        "type": "string"
+                    },
+                    "welcome": {
+                        "type": "string"
+                    }
+                },
+                "additionalProperties": false,
+                "title": "MinecraftConfigMessages"
+            },
+            "MinecraftConfigTab": {
+                "type": "object",
+                "properties": {
+                    "header": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "footer": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "player": {
+                        "type": "string"
+                    },
+                    "player_column_length": {
+                        "type": "integer"
+                    }
+                },
+                "additionalProperties": false,
+                "title": "MinecraftConfigTab"
+            },
+            "MinecraftConfigServerLinks": {
+                "type": "object",
+                "properties": {
+                    "website": {
+                        "type": "string"
+                    },
+                    "custom": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "additionalProperties": false,
+                "title": "MinecraftConfigServerLinks"
+            },
+            "MinecraftConfigHub": {
+                "type": "object",
+                "properties": {
+                    "world_id": {
+                        "type": "string"
+                    },
+                    "x": {
+                        "type": "number"
+                    },
+                    "y": {
+                        "type": "number"
+                    },
+                    "z": {
+                        "type": "number"
+                    },
+                    "yaw": {
+                        "type": "number"
+                    },
+                    "pitch": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "world_id",
+                    "x",
+                    "y",
+                    "z",
+                    "yaw",
+                    "pitch"
+                ],
+                "additionalProperties": false,
+                "title": "MinecraftConfigHub"
             },
             "MinecraftConnectionAuthData": {
                 "type": "object",

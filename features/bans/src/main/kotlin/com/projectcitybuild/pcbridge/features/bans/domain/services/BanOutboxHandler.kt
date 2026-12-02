@@ -1,5 +1,6 @@
 package com.projectcitybuild.pcbridge.features.bans.domain.services
 
+import com.google.gson.JsonElement
 import com.google.gson.JsonNull
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
@@ -54,14 +55,11 @@ class BanOutboxHandler(
             }
             val payload = payloadElement.asJsonObject
             val stateVersion = payload.get("state_version")
-            if (event.eventType == UNBAN_EVENT_TYPE &&
-                (stateVersion == null || !stateVersion.isJsonPrimitive || !stateVersion.asJsonPrimitive.isNumber)
-            ) {
+            val parsedStateVersion = stateVersion.nonNegativeLong()
+            if (event.eventType == UNBAN_EVENT_TYPE && parsedStateVersion == null) {
                 return OutboxDelivery.PermanentFailure("Stored unban event has no valid state version")
             }
-            if (stateVersion != null &&
-                (!stateVersion.isJsonPrimitive || !stateVersion.asJsonPrimitive.isNumber || stateVersion.asLong < 0)
-            ) {
+            if (stateVersion != null && parsedStateVersion == null) {
                 return OutboxDelivery.PermanentFailure("Stored ban state version must be a non-negative integer")
             }
 
@@ -80,11 +78,11 @@ class BanOutboxHandler(
                     }
                 }
             }
-            envelope to expiresAt
+            expiresAt to parsedStateVersion
         } catch (_: JsonParseException) {
             return OutboxDelivery.PermanentFailure("Stored ban event payload is not valid JSON")
         }
-        val (_, expiresAt) = parsed
+        val (expiresAt, eventStateVersion) = parsed
         if (expiresAt != null && !expiresAt.isAfter(clock.instant())) {
             return OutboxDelivery.PermanentFailure("Ban expired before it could be synchronized")
         }
@@ -93,25 +91,37 @@ class BanOutboxHandler(
             val response = uuidBanHttpService.createEvent(event.payload)
             val responseObject = response.takeIf { it.isJsonObject }?.asJsonObject
                 ?: return OutboxDelivery.PermanentFailure("Ban API response was not a JSON object")
-            val payload = JsonParser.parseString(event.payload).asJsonObject.getAsJsonObject("payload")
-            val stateVersion = payload.get("state_version")
-            if (stateVersion == null) {
-                val responseStatus = responseObject.requiredString("status")
+            val responseStatus = responseObject.requiredString("status")
+                ?: return OutboxDelivery.PermanentFailure("Ban API response has no valid status")
+            val responseVersion = responseObject.get("state_version").nonNegativeLong()
+            if (eventStateVersion == null) {
+                if (responseStatus == "stale") {
+                    return OutboxDelivery.PermanentFailure(
+                        "Ban API stale response cannot confirm an unversioned event",
+                    )
+                }
                 val legacyBanId = responseObject.get("id")
                     ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
                     ?.asLong
                 if (event.eventType != EVENT_TYPE ||
-                    (legacyBanId?.let { it > 0 } != true && responseStatus !in setOf("duplicate", "stale"))
+                    (legacyBanId?.let { it > 0 } != true && responseStatus != "duplicate")
                 ) {
                     return OutboxDelivery.PermanentFailure("Legacy ban response did not contain a canonical ban ID")
                 }
             } else {
-                val responseVersion = responseObject.get("state_version")
-                    ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
-                    ?.asLong
-                val responseStatus = responseObject.requiredString("status")
-                if (responseVersion != stateVersion.asLong ||
-                    responseStatus !in setOf("applied", "duplicate", "stale")
+                if (responseVersion == null) {
+                    return OutboxDelivery.PermanentFailure("Ban API response did not confirm the requested state version")
+                }
+                if (responseStatus == "stale") {
+                    if (responseVersion <= eventStateVersion) {
+                        return OutboxDelivery.PermanentFailure(
+                            "Ban API stale response did not report a newer state version",
+                        )
+                    }
+                    return OutboxDelivery.Delivered
+                }
+                if (responseVersion != eventStateVersion ||
+                    responseStatus !in setOf("accepted", "applied", "duplicate")
                 ) {
                     return OutboxDelivery.PermanentFailure("Ban API response did not confirm the requested state version")
                 }
@@ -174,6 +184,13 @@ class BanOutboxHandler(
 
     private fun JsonObject.requiredString(name: String): String? =
         get(name)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+
+    private fun JsonElement?.nonNegativeLong(): Long? {
+        if (this == null || !isJsonPrimitive || !asJsonPrimitive.isNumber) return null
+        return runCatching { asJsonPrimitive.asBigDecimal.longValueExact() }
+            .getOrNull()
+            ?.takeIf { it >= 0 }
+    }
 
     private companion object {
         const val EVENT_TYPE = "ban.create"
