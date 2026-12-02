@@ -150,8 +150,9 @@ class StatsCollector(
     suspend fun shutdown() {
         try {
             stopCollection()
-        } finally {
             worldTimeTracker.stopAll()
+            flush()
+        } finally {
             scopeJob.cancel()
         }
     }

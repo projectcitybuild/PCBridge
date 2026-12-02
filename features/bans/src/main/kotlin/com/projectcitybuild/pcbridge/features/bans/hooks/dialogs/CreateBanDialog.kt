@@ -15,9 +15,10 @@ import net.kyori.adventure.text.format.TextDecoration
 
 class CreateBanDialog {
     companion object {
-        val playerNameKey = "player_name"
-        val reasonKey = "reason"
-        val additionalInfoKey = "additional_info"
+        const val PLAYER_NAME_KEY = "player_name"
+        const val REASON_KEY = "reason"
+        const val ADDITIONAL_INFO_KEY = "additional_info"
+
         val submitBanButtonKey = Key.key("pcbridge:dialogs/create_ban/submit")
 
         fun build(
@@ -26,9 +27,11 @@ class CreateBanDialog {
             additionalInfo: String? = null,
             error: Component? = null,
         ) = Dialog.create { builder ->
-            builder.empty()
+            builder
+                .empty()
                 .base(
-                    DialogBase.builder(l10n.bans.createBanDialogTitle)
+                    DialogBase
+                        .builder(l10n.bans.createBanDialogTitle)
                         .afterAction(DialogBase.DialogAfterAction.CLOSE)
                         .body(error?.let { listOf(errorText(it)) } ?: listOf())
                         .inputs(
@@ -37,10 +40,8 @@ class CreateBanDialog {
                                 reasonInput(initial = reason ?: l10n.bans.defaultBanReason),
                                 additionalInfoInput(initial = additionalInfo),
                             ),
-                        )
-                        .build(),
-                )
-                .type(
+                        ).build(),
+                ).type(
                     DialogType.confirmation(
                         createButton,
                         cancelButton,
@@ -48,34 +49,31 @@ class CreateBanDialog {
                 )
         }
 
-        private fun errorText(error: Component) =
-            DialogBody.plainMessage(
-                error.decorate(TextDecoration.BOLD),
-            )
+        private fun errorText(error: Component) = DialogBody.plainMessage(
+            error.decorate(TextDecoration.BOLD),
+        )
 
-        private fun playerNameInput(initial: String?) =
-            DialogInput.text(
-                playerNameKey,
+        private fun playerNameInput(initial: String?) = DialogInput
+            .text(
+                PLAYER_NAME_KEY,
                 l10n.bans.banPlayerNameInputLabel,
-            )
-                .initial(initial ?: "")
-                .build()
+            ).initial(initial ?: "")
+            .build()
 
-        private fun reasonInput(initial: String?) =
-            DialogInput.text(
-                reasonKey,
+        private fun reasonInput(initial: String?) = DialogInput
+            .text(
+                REASON_KEY,
                 l10n.bans.banReasonInputLabel,
-            )
-                .initial(initial ?: "")
-                .maxLength(200)
-                .build()
+            ).initial(initial ?: "")
+            .maxLength(200)
+            .build()
 
-        private fun additionalInfoInput(initial: String?) =
-            DialogInput.text(additionalInfoKey, l10n.bans.banAdditionalInfoInputLabel)
-                .initial(initial ?: "")
-                .multiline(MultilineOptions.create(null, 80))
-                .maxLength(1000)
-                .build()
+        private fun additionalInfoInput(initial: String?) = DialogInput
+            .text(ADDITIONAL_INFO_KEY, l10n.bans.banAdditionalInfoInputLabel)
+            .initial(initial ?: "")
+            .multiline(MultilineOptions.create(null, 80))
+            .maxLength(1000)
+            .build()
 
         private val createButton get() =
             ActionButton.create(

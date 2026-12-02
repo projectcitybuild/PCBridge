@@ -74,44 +74,50 @@ class SqliteOutboxStore(
         eventId: UUID,
         now: Instant,
         leaseUntil: Instant,
-    ): Boolean = withDatabase {
-        connection
+    ): UUID? = withDatabase {
+        val leaseToken = UUID.randomUUID()
+        val claimed = connection
             .prepareStatement(
                 """
                 UPDATE outbox_events
-                SET status = ?, lease_until = ?
+                SET status = ?, lease_until = ?, lease_token = ?
                 WHERE id = ? AND status = ? AND next_attempt_at <= ?
                 """.trimIndent(),
             ).use { statement ->
                 statement.setString(1, OutboxStatus.IN_FLIGHT.name)
                 statement.setLong(2, leaseUntil.toEpochMilli())
-                statement.setString(3, eventId.toString())
-                statement.setString(4, OutboxStatus.PENDING.name)
-                statement.setLong(5, now.toEpochMilli())
+                statement.setString(3, leaseToken.toString())
+                statement.setString(4, eventId.toString())
+                statement.setString(5, OutboxStatus.PENDING.name)
+                statement.setLong(6, now.toEpochMilli())
                 statement.executeUpdate() == 1
             }
+        leaseToken.takeIf { claimed }
     }
 
     override suspend fun markDelivered(
         eventId: UUID,
+        leaseToken: UUID,
         deliveredAt: Instant,
     ) = withDatabase {
         updateClaimed(
             """
             UPDATE outbox_events
-            SET status = ?, delivered_at = ?, lease_until = NULL, last_error = NULL
-            WHERE id = ? AND status = ?
+            SET status = ?, delivered_at = ?, lease_until = NULL, lease_token = NULL, last_error = NULL
+            WHERE id = ? AND status = ? AND lease_token = ?
             """.trimIndent(),
         ) { statement ->
             statement.setString(1, OutboxStatus.DELIVERED.name)
             statement.setLong(2, deliveredAt.toEpochMilli())
             statement.setString(3, eventId.toString())
             statement.setString(4, OutboxStatus.IN_FLIGHT.name)
+            statement.setString(5, leaseToken.toString())
         }
     }
 
     override suspend fun scheduleRetry(
         eventId: UUID,
+        leaseToken: UUID,
         attempts: Int,
         nextAttemptAt: Instant,
         error: String,
@@ -119,8 +125,8 @@ class SqliteOutboxStore(
         updateClaimed(
             """
             UPDATE outbox_events
-            SET status = ?, attempts = ?, next_attempt_at = ?, lease_until = NULL, last_error = ?
-            WHERE id = ? AND status = ?
+            SET status = ?, attempts = ?, next_attempt_at = ?, lease_until = NULL, lease_token = NULL, last_error = ?
+            WHERE id = ? AND status = ? AND lease_token = ?
             """.trimIndent(),
         ) { statement ->
             statement.setString(1, OutboxStatus.PENDING.name)
@@ -129,25 +135,28 @@ class SqliteOutboxStore(
             statement.setString(4, error.take(MAX_ERROR_LENGTH))
             statement.setString(5, eventId.toString())
             statement.setString(6, OutboxStatus.IN_FLIGHT.name)
+            statement.setString(7, leaseToken.toString())
         }
     }
 
     override suspend fun markFailed(
         eventId: UUID,
+        leaseToken: UUID,
         error: String,
     ) = withDatabase {
         connection
             .prepareStatement(
                 """
                 UPDATE outbox_events
-                SET status = ?, attempts = attempts + 1, lease_until = NULL, last_error = ?
-                WHERE id = ? AND status = ?
+                SET status = ?, attempts = attempts + 1, lease_until = NULL, lease_token = NULL, last_error = ?
+                WHERE id = ? AND status = ? AND lease_token = ?
                 """.trimIndent(),
             ).use { statement ->
                 statement.setString(1, OutboxStatus.FAILED.name)
                 statement.setString(2, error.take(MAX_ERROR_LENGTH))
                 statement.setString(3, eventId.toString())
                 statement.setString(4, OutboxStatus.IN_FLIGHT.name)
+                statement.setString(5, leaseToken.toString())
                 check(statement.executeUpdate() == 1) { "Outbox event $eventId is not in flight" }
             }
     }
@@ -157,7 +166,7 @@ class SqliteOutboxStore(
             .prepareStatement(
                 """
                 UPDATE outbox_events
-                SET status = ?, lease_until = NULL, next_attempt_at = ?
+                SET status = ?, lease_until = NULL, lease_token = NULL, next_attempt_at = ?
                 WHERE status = ? AND lease_until <= ?
                 """.trimIndent(),
             ).use { statement ->
@@ -178,7 +187,7 @@ class SqliteOutboxStore(
             .prepareStatement(
                 """
                 UPDATE outbox_events
-                SET status = ?, next_attempt_at = ?, lease_until = NULL, last_error = NULL
+                SET status = ?, next_attempt_at = ?, lease_until = NULL, lease_token = NULL, last_error = NULL
                 WHERE id = ? AND status = ?
                 """.trimIndent(),
             ).use { statement ->
@@ -312,8 +321,8 @@ class SqliteOutboxStore(
                 """
                 INSERT INTO outbox_events (
                     id, event_type, payload, payload_version, created_at, attempts,
-                    next_attempt_at, status, lease_until, last_error, delivered_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    next_attempt_at, status, lease_until, lease_token, last_error, delivered_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
             ).use { statement ->
                 statement.setString(1, event.id.toString())
@@ -325,8 +334,9 @@ class SqliteOutboxStore(
                 statement.setLong(7, event.nextAttemptAt.toEpochMilli())
                 statement.setString(8, event.status.name)
                 statement.setNullableLong(9, event.leaseUntil?.toEpochMilli())
-                statement.setString(10, event.lastError)
-                statement.setNullableLong(11, event.deliveredAt?.toEpochMilli())
+                statement.setString(10, event.leaseToken?.toString())
+                statement.setString(11, event.lastError)
+                statement.setNullableLong(12, event.deliveredAt?.toEpochMilli())
                 statement.executeUpdate()
             }
     }
@@ -379,6 +389,7 @@ class SqliteOutboxStore(
         nextAttemptAt = Instant.ofEpochMilli(getLong("next_attempt_at")),
         status = OutboxStatus.valueOf(getString("status")),
         leaseUntil = getNullableLong("lease_until")?.let(Instant::ofEpochMilli),
+        leaseToken = getString("lease_token")?.let(UUID::fromString),
         lastError = getString("last_error"),
         deliveredAt = getNullableLong("delivered_at")?.let(Instant::ofEpochMilli),
     )
@@ -438,11 +449,22 @@ class SqliteOutboxStore(
                         next_attempt_at INTEGER NOT NULL,
                         status TEXT NOT NULL CHECK (status IN ('PENDING','IN_FLIGHT','DELIVERED','FAILED')),
                         lease_until INTEGER,
+                        lease_token TEXT,
                         last_error TEXT,
                         delivered_at INTEGER
                     )
                     """.trimIndent(),
                 )
+                if (version == 1) {
+                    statement.execute("ALTER TABLE outbox_events ADD COLUMN lease_token TEXT")
+                    statement.execute(
+                        """
+                        UPDATE outbox_events
+                        SET status = 'PENDING', lease_until = NULL, next_attempt_at = 0
+                        WHERE status = 'IN_FLIGHT'
+                        """.trimIndent(),
+                    )
+                }
                 statement.execute(
                     "CREATE INDEX IF NOT EXISTS idx_outbox_due ON outbox_events(status, next_attempt_at)",
                 )
@@ -484,7 +506,7 @@ class SqliteOutboxStore(
     }
 
     private companion object {
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 2
         const val MAX_ERROR_LENGTH = 2_000
         const val BAN_EVENT_TYPE = "ban.create"
     }

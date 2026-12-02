@@ -85,6 +85,17 @@ class StatsCollectorTest {
     }
 
     @Test
+    fun `shutdown flushes pending stats`() = runTest {
+        val outbox = mock(ReliableEventOutbox::class.java)
+        val collector = collector(outbox)
+
+        collector.blockPlaced(UUID.randomUUID())
+        collector.shutdown()
+
+        verify(outbox).enqueue(any())
+    }
+
+    @Test
     fun `restores stats when durable enqueue fails`() = runTest {
         val outbox = mock(ReliableEventOutbox::class.java)
         val errorTracker = mock(ErrorTracker::class.java)

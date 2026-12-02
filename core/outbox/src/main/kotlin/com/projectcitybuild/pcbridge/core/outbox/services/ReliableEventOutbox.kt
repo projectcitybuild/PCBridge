@@ -36,9 +36,17 @@ class ReliableEventOutbox(
     private val random: Random = Random.Default,
     private val immediateDeliveryTimeout: Duration = 5.seconds,
     private val leaseDuration: Duration = 30.seconds,
+    private val leaseSafetyMargin: Duration = 1.seconds,
     private val pollInterval: Duration = 1.seconds,
     private val batchSize: Int = 50,
 ) {
+    init {
+        require(leaseDuration > leaseSafetyMargin) { "leaseDuration must exceed leaseSafetyMargin" }
+        require(immediateDeliveryTimeout < leaseDuration) {
+            "immediateDeliveryTimeout must be shorter than leaseDuration"
+        }
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lifecycleMutex = Mutex()
     private var worker: Job? = null
@@ -108,7 +116,8 @@ class ReliableEventOutbox(
 
     private suspend fun deliver(eventId: UUID): ImmediateDeliveryResult {
         val now = clock.instant()
-        if (!store.claim(eventId, now, now.plus(leaseDuration.toJavaDuration()))) {
+        val leaseToken = store.claim(eventId, now, now.plus(leaseDuration.toJavaDuration()))
+        if (leaseToken == null) {
             return when (store.findById(eventId)?.status) {
                 OutboxStatus.DELIVERED -> ImmediateDeliveryResult.DELIVERED
                 OutboxStatus.FAILED -> ImmediateDeliveryResult.FAILED
@@ -120,12 +129,12 @@ class ReliableEventOutbox(
             ?: error("Claimed outbox event $eventId no longer exists")
         val handler = handlers[event.eventType]
         if (handler == null) {
-            store.markFailed(eventId, "No handler registered for event type '${event.eventType}'")
+            store.markFailed(eventId, leaseToken, "No handler registered for event type '${event.eventType}'")
             return ImmediateDeliveryResult.FAILED
         }
 
         val delivery = try {
-            withTimeoutOrNull(leaseDuration) { handler.deliver(event) }
+            withTimeoutOrNull(leaseDuration - leaseSafetyMargin) { handler.deliver(event) }
                 ?: OutboxDelivery.Retryable("Event delivery timed out")
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -136,28 +145,29 @@ class ReliableEventOutbox(
         }
         return when (delivery) {
             OutboxDelivery.Delivered -> {
-                store.markDelivered(eventId, clock.instant())
+                store.markDelivered(eventId, leaseToken, clock.instant())
                 ImmediateDeliveryResult.DELIVERED
             }
             is OutboxDelivery.PermanentFailure -> {
                 try {
                     handler.onPermanentFailure(event, delivery.error)
-                    store.markFailed(eventId, delivery.error)
+                    store.markFailed(eventId, leaseToken, delivery.error)
                     ImmediateDeliveryResult.FAILED
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (failure: Exception) {
-                    scheduleRetry(event, failure.message ?: failure.javaClass.simpleName)
+                    scheduleRetry(event, leaseToken, failure.message ?: failure.javaClass.simpleName)
                 }
             }
             is OutboxDelivery.Retryable -> {
-                scheduleRetry(event, delivery.error, delivery.retryAfter)
+                scheduleRetry(event, leaseToken, delivery.error, delivery.retryAfter)
             }
         }
     }
 
     private suspend fun scheduleRetry(
         event: OutboxEvent,
+        leaseToken: UUID,
         error: String,
         retryAfter: Duration? = null,
     ): ImmediateDeliveryResult {
@@ -165,6 +175,7 @@ class ReliableEventOutbox(
         val delay = retryDelay(attempts, retryAfter)
         store.scheduleRetry(
             eventId = event.id,
+            leaseToken = leaseToken,
             attempts = attempts,
             nextAttemptAt = clock.instant().plus(delay.toJavaDuration()),
             error = error,

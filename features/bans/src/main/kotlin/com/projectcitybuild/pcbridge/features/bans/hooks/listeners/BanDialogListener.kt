@@ -31,9 +31,9 @@ class BanDialogListener(
             return@traced
         }
 
-        val playerName = view.getText(CreateBanDialog.playerNameKey)?.trim()
-        val reason = view.getText(CreateBanDialog.reasonKey)?.trim()
-        val additionalInfo = view.getText(CreateBanDialog.additionalInfoKey)?.trim()
+        val playerName = view.getText(CreateBanDialog.PLAYER_NAME_KEY)?.trim()
+        val reason = view.getText(CreateBanDialog.REASON_KEY)?.trim()
+        val additionalInfo = view.getText(CreateBanDialog.ADDITIONAL_INFO_KEY)?.trim()
 
         logSync.info(
             "Dialog response received",

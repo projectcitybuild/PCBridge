@@ -164,51 +164,65 @@ class ReliableEventOutboxTest {
             eventId: UUID,
             now: Instant,
             leaseUntil: Instant,
-        ): Boolean {
-            val current = records[eventId] ?: return false
-            if (current.status != OutboxStatus.PENDING || current.nextAttemptAt.isAfter(now)) return false
-            records[eventId] = current.copy(status = OutboxStatus.IN_FLIGHT, leaseUntil = leaseUntil)
-            return true
+        ): UUID? {
+            val current = records[eventId] ?: return null
+            if (current.status != OutboxStatus.PENDING || current.nextAttemptAt.isAfter(now)) return null
+            val leaseToken = UUID.randomUUID()
+            records[eventId] = current.copy(
+                status = OutboxStatus.IN_FLIGHT,
+                leaseUntil = leaseUntil,
+                leaseToken = leaseToken,
+            )
+            return leaseToken
         }
 
         override suspend fun markDelivered(
             eventId: UUID,
+            leaseToken: UUID,
             deliveredAt: Instant,
         ) {
             val current = records.getValue(eventId)
+            check(current.leaseToken == leaseToken)
             records[eventId] = current.copy(
                 status = OutboxStatus.DELIVERED,
                 deliveredAt = deliveredAt,
                 leaseUntil = null,
+                leaseToken = null,
                 lastError = null,
             )
         }
 
         override suspend fun scheduleRetry(
             eventId: UUID,
+            leaseToken: UUID,
             attempts: Int,
             nextAttemptAt: Instant,
             error: String,
         ) {
             val current = records.getValue(eventId)
+            check(current.leaseToken == leaseToken)
             records[eventId] = current.copy(
                 status = OutboxStatus.PENDING,
                 attempts = attempts,
                 nextAttemptAt = nextAttemptAt,
                 leaseUntil = null,
+                leaseToken = null,
                 lastError = error,
             )
         }
 
         override suspend fun markFailed(
             eventId: UUID,
+            leaseToken: UUID,
             error: String,
         ) {
             val current = records.getValue(eventId)
+            check(current.leaseToken == leaseToken)
             records[eventId] = current.copy(
                 status = OutboxStatus.FAILED,
                 attempts = current.attempts + 1,
                 leaseUntil = null,
+                leaseToken = null,
                 lastError = error,
             )
         }
@@ -218,7 +232,12 @@ class ReliableEventOutboxTest {
                 if (current.status == OutboxStatus.IN_FLIGHT &&
                     current.leaseUntil?.isAfter(now) == false
                 ) {
-                    current.copy(status = OutboxStatus.PENDING, leaseUntil = null, nextAttemptAt = now)
+                    current.copy(
+                        status = OutboxStatus.PENDING,
+                        leaseUntil = null,
+                        leaseToken = null,
+                        nextAttemptAt = now,
+                    )
                 } else {
                     current
                 }
@@ -235,6 +254,7 @@ class ReliableEventOutboxTest {
                 status = OutboxStatus.PENDING,
                 nextAttemptAt = now,
                 leaseUntil = null,
+                leaseToken = null,
                 lastError = null,
             )
             return true

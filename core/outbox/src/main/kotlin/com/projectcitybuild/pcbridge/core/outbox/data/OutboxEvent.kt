@@ -13,6 +13,7 @@ data class OutboxEvent(
     val nextAttemptAt: Instant = createdAt,
     val status: OutboxStatus = OutboxStatus.PENDING,
     val leaseUntil: Instant? = null,
+    val leaseToken: UUID? = null,
     val lastError: String? = null,
     val deliveredAt: Instant? = null,
 )

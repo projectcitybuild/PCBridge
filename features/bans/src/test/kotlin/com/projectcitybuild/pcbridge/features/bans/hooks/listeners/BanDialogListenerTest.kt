@@ -60,9 +60,9 @@ class BanDialogListenerTest {
         whenever(connection.player).thenReturn(player)
         whenever(player.uniqueId).thenReturn(playerId)
         whenever(player.name).thenReturn("Moderator")
-        whenever(response.getText(CreateBanDialog.playerNameKey)).thenReturn(" Steve ")
-        whenever(response.getText(CreateBanDialog.reasonKey)).thenReturn(" Griefing ")
-        whenever(response.getText(CreateBanDialog.additionalInfoKey)).thenReturn(" Context ")
+        whenever(response.getText(CreateBanDialog.PLAYER_NAME_KEY)).thenReturn(" Steve ")
+        whenever(response.getText(CreateBanDialog.REASON_KEY)).thenReturn(" Griefing ")
+        whenever(response.getText(CreateBanDialog.ADDITIONAL_INFO_KEY)).thenReturn(" Context ")
         whenever(
             createUuidBan.create(
                 bannedAlias = "Steve",

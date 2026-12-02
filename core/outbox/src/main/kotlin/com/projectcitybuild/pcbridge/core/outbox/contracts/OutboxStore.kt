@@ -16,15 +16,17 @@ interface OutboxStore {
         eventId: UUID,
         now: Instant,
         leaseUntil: Instant,
-    ): Boolean
+    ): UUID?
 
     suspend fun markDelivered(
         eventId: UUID,
+        leaseToken: UUID,
         deliveredAt: Instant,
     )
 
     suspend fun scheduleRetry(
         eventId: UUID,
+        leaseToken: UUID,
         attempts: Int,
         nextAttemptAt: Instant,
         error: String,
@@ -32,6 +34,7 @@ interface OutboxStore {
 
     suspend fun markFailed(
         eventId: UUID,
+        leaseToken: UUID,
         error: String,
     )
 
