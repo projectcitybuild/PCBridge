@@ -25,6 +25,7 @@ class CommandExecutionOutboxHandler(
     private val clock: Clock = Clock.systemUTC(),
 ) : OutboxEventHandler {
     override val eventType = EVENT_TYPE
+    override val supportedPayloadVersions = setOf(1)
 
     override suspend fun deliver(event: OutboxEvent): OutboxDelivery {
         val commandEvent = parseEvent(event)

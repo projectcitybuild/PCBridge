@@ -29,6 +29,8 @@ include("app:paper-plugin")
 
 include("runtime")
 
+include("persistence:sqlite")
+
 include(
     "integrations:dynmap",
     "integrations:luckperms",

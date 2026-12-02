@@ -1,7 +1,7 @@
-package com.projectcitybuild.pcbridge.app.paperplugin.persistence.sqlite
+package com.projectcitybuild.pcbridge.persistence.sqlite
 
-import com.projectcitybuild.pcbridge.app.paperplugin.assembly.SqliteOutboxStore
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.outbox.data.OutboxMetrics
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxStatus
 import com.projectcitybuild.pcbridge.core.persistence.sqlite.SqlitePersistenceStore
 import com.projectcitybuild.pcbridge.features.bans.domain.data.LocalBan
@@ -44,6 +44,39 @@ class SqliteFeatureStoreTest {
             assertEquals(OutboxStatus.PENDING, store.findById(event.id)?.status)
             assertNotNull(store.claim(event.id, recoveredAt, recoveredAt.plusSeconds(30)))
             assertNull(store.claim(event.id, recoveredAt, recoveredAt.plusSeconds(30)))
+        }
+    }
+
+    @Test
+    fun `outbox metrics report backlog retries failures and successful delivery`() = runTest {
+        val now = Instant.parse("2026-01-01T00:00:00Z")
+        val pending = event(now.minusSeconds(120))
+        val delivered = event(now.minusSeconds(60))
+        val failed = event(now)
+
+        SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            val store = SqliteOutboxStore(database)
+            store.enqueue(pending)
+            store.enqueue(delivered)
+            store.enqueue(failed)
+
+            val pendingLease = store.claim(pending.id, now, now.plusSeconds(30))!!
+            store.scheduleRetry(pending.id, pendingLease, 2, now.plusSeconds(10), "temporary outage")
+            val deliveredLease = store.claim(delivered.id, now, now.plusSeconds(30))!!
+            store.markDelivered(delivered.id, deliveredLease, now)
+            val failedLease = store.claim(failed.id, now, now.plusSeconds(30))!!
+            store.markFailed(failed.id, failedLease, "unsupported payload version")
+
+            assertEquals(
+                OutboxMetrics(
+                    pendingCount = 1,
+                    oldestPendingAt = pending.createdAt,
+                    retryCount = 2,
+                    permanentlyFailedCount = 1,
+                    lastSuccessfulDeliveryAt = now,
+                ),
+                store.getMetrics(),
+            )
         }
     }
 
@@ -193,25 +226,105 @@ class SqliteFeatureStoreTest {
     }
 
     @Test
-    fun `ban and outbox event are committed as one operation`() = runTest {
+    fun `local ban and its create event are committed in one transaction`() = runTest {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
             val store = SqliteOutboxStore(database)
-            val event = event(Instant.parse("2026-01-01T00:00:00Z"))
-            store.enqueue(event)
+            val now = Instant.parse("2026-01-01T00:00:00Z")
             val ban = LocalBan(
-                eventId = event.id,
+                eventId = UUID.randomUUID(),
                 playerUuid = UUID.randomUUID(),
                 playerAlias = "Player",
                 bannerUuid = null,
                 bannerAlias = null,
                 reason = "Test",
                 additionalInfo = null,
-                createdAt = event.createdAt,
+                createdAt = now,
             )
 
-            val failure = runCatching { store.createBanAndOutboxEvent(ban, event) }.exceptionOrNull()
-            assertTrue(failure is IllegalArgumentException)
-            assertNull(store.findActiveByUuid(ban.playerUuid, event.createdAt))
+            val storedBan = store.createBanAndOutboxEvent(ban) { banEvent(it) }
+
+            assertEquals(1L, storedBan.stateVersion)
+            assertNotNull(store.findById(ban.eventId))
+            assertNotNull(store.findActiveByUuid(ban.playerUuid, now))
+        }
+    }
+
+    @Test
+    fun `outbox insert failure rolls back the local ban write`() = runTest {
+        SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            val store = SqliteOutboxStore(database)
+            val now = Instant.parse("2026-01-01T00:00:00Z")
+            val ban = LocalBan(
+                eventId = UUID.randomUUID(),
+                playerUuid = UUID.randomUUID(),
+                playerAlias = "Player",
+                bannerUuid = null,
+                bannerAlias = null,
+                reason = "Test",
+                additionalInfo = null,
+                createdAt = now,
+            )
+            database.connection.createStatement().use { statement ->
+                statement.execute(
+                    """
+                    CREATE TRIGGER reject_ban_outbox
+                    BEFORE INSERT ON outbox_events
+                    WHEN NEW.event_type = 'ban.create'
+                    BEGIN
+                        SELECT RAISE(ABORT, 'forced outbox failure');
+                    END
+                    """.trimIndent(),
+                )
+            }
+
+            val failure = runCatching {
+                store.createBanAndOutboxEvent(ban) { banEvent(it) }
+            }.exceptionOrNull()
+
+            assertNotNull(failure)
+            assertNull(store.findActiveByUuid(ban.playerUuid, now))
+            assertNull(store.findById(ban.eventId))
+        }
+    }
+
+    @Test
+    fun `local unban is durable and supersedes pending ban after restart`() = runTest {
+        val now = Instant.parse("2026-01-01T00:00:00Z")
+        val ban = LocalBan(
+            eventId = UUID.randomUUID(),
+            playerUuid = UUID.randomUUID(),
+            playerAlias = "Player",
+            bannerUuid = null,
+            bannerAlias = null,
+            reason = "Test",
+            additionalInfo = null,
+            createdAt = now,
+        )
+        val unbanEventId = UUID.randomUUID()
+
+        SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            val store = SqliteOutboxStore(database)
+            val storedBan = store.createBanAndOutboxEvent(ban) { banEvent(it) }
+            assertEquals(1L, storedBan.stateVersion)
+
+            val unbanned = store.unbanAndCreateOutboxEvent(
+                eventId = unbanEventId,
+                playerUuid = ban.playerUuid,
+                playerAlias = ban.playerAlias,
+                unbannedAt = now.plusSeconds(1),
+            ) { updatedBan -> banEvent(updatedBan, "ban.unban", unbanEventId) }!!
+
+            assertEquals(2L, unbanned.stateVersion)
+            assertEquals(now.plusSeconds(1), unbanned.unbannedAt)
+            assertNull(store.findActiveByUuid(ban.playerUuid, now.plusSeconds(1)))
+        }
+
+        SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            val store = SqliteOutboxStore(database)
+            assertNull(store.findActiveByUuid(ban.playerUuid, now.plusSeconds(2)))
+            assertEquals(OutboxStatus.PENDING, store.findById(ban.eventId)?.status)
+            assertEquals(OutboxStatus.PENDING, store.findById(unbanEventId)?.status)
+            assertTrue(store.findById(unbanEventId)?.payload?.contains("\"state_version\":2") == true)
         }
     }
 
@@ -232,7 +345,7 @@ class SqliteFeatureStoreTest {
                 createdAt = now,
                 expiresAt = now.plusSeconds(10),
             )
-            store.createBanAndOutboxEvent(ban, event)
+            store.createBanAndOutboxEvent(ban) { banEvent(it) }
 
             assertNotNull(store.findActiveByUuid(ban.playerUuid, now))
             assertNull(store.findActiveByUuid(ban.playerUuid, now.plusSeconds(10)))
@@ -249,4 +362,21 @@ class SqliteFeatureStoreTest {
             createdAt = createdAt,
         )
     }
+
+    private fun banEvent(
+        ban: LocalBan,
+        eventType: String = "ban.create",
+        eventId: UUID = ban.eventId,
+    ) = OutboxEvent(
+        id = eventId,
+        eventType = eventType,
+        payload = """
+            {"event_id":"$eventId","event_type":"$eventType","payload":{
+                "banned_uuid":"${ban.playerUuid}","banned_alias":"${ban.playerAlias}",
+                "state_version":${ban.stateVersion},"unbanned_at":${ban.unbannedAt?.let { "\"$it\"" } ?: "null"}
+            }}
+        """.trimIndent(),
+        payloadVersion = 1,
+        createdAt = ban.createdAt,
+    )
 }

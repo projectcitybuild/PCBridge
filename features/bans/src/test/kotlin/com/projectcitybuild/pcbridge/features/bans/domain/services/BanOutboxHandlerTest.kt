@@ -1,5 +1,6 @@
 package com.projectcitybuild.pcbridge.features.bans.domain.services
 
+import com.google.gson.JsonParser
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
@@ -11,6 +12,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import java.time.Instant
 import java.util.UUID
 import java.util.logging.Logger
@@ -44,11 +46,45 @@ class BanOutboxHandlerTest {
         verify(api, never()).createEvent(any())
     }
 
-    private val id = UUID.randomUUID()
+    @Test
+    fun `versioned unban is delivered and confirmed by matching response version`() = runTest {
+        val event = event(
+            eventType = "ban.unban",
+            payload = """{"event_id":"$id","event_type":"ban.unban","payload":{"banned_uuid":"$playerUuid","state_version":2}}""",
+        )
+        whenever(api.createEvent(any())).thenReturn(
+            JsonParser.parseString("""{"status":"applied","state_version":2}"""),
+        )
 
-    private fun event(payload: String) = OutboxEvent(
+        assertEquals(OutboxDelivery.Delivered, handler.deliver(event))
+        verify(banStore).removeAfterRemoteConfirmation(event.id)
+    }
+
+    @Test
+    fun `mismatched version response is permanently rejected`() = runTest {
+        val event = event(
+            eventType = "ban.unban",
+            payload = """{"event_id":"$id","event_type":"ban.unban","payload":{"banned_uuid":"$playerUuid","state_version":2}}""",
+        )
+        whenever(api.createEvent(any())).thenReturn(
+            JsonParser.parseString("""{"status":"applied","state_version":1}"""),
+        )
+
+        assertEquals(
+            OutboxDelivery.PermanentFailure("Ban API response did not confirm the requested state version"),
+            handler.deliver(event),
+        )
+    }
+
+    private val id = UUID.randomUUID()
+    private val playerUuid = UUID.randomUUID()
+
+    private fun event(
+        payload: String,
+        eventType: String = "ban.create",
+    ) = OutboxEvent(
         id = id,
-        eventType = "ban.create",
+        eventType = eventType,
         payload = payload,
         payloadVersion = 1,
         createdAt = Instant.parse("2026-01-01T00:00:00Z"),

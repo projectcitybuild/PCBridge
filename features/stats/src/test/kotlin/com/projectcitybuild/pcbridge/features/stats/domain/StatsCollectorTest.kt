@@ -176,6 +176,38 @@ class StatsCollectorTest {
         )
     }
 
+    @Test
+    fun `restores world time when durable enqueue fails`() = runTest {
+        val outbox = mock(ReliableEventOutbox::class.java)
+        val errorTracker = mock(ErrorTracker::class.java)
+        val playerUuid = UUID.randomUUID()
+        val worldUuid = UUID.randomUUID()
+        var now = 0L
+        val collector = collector(outbox, errorTracker, nanoTime = { now })
+        val failure = IllegalStateException("database unavailable")
+        var fail = true
+        doAnswer {
+            if (fail) throw failure
+            null
+        }.whenever(outbox).enqueue(any())
+
+        collector.updateWorldTime(playerUuid, worldUuid, GameMode.SURVIVAL)
+        now = 3_000_000_000
+        assertSame(failure, runCatching { collector.flush() }.exceptionOrNull())
+        fail = false
+        collector.flush()
+
+        val events = argumentCaptor<OutboxEvent>()
+        verify(outbox, times(2)).enqueue(events.capture())
+        val retriedIncrements = JsonParser
+            .parseString(events.secondValue.payload)
+            .asJsonObject
+            .getAsJsonObject("payload")
+            .getAsJsonArray("increments")
+        assertEquals(3, retriedIncrements.first().asJsonObject.get("duration_seconds").asLong)
+        verify(errorTracker).reportSafely(failure)
+    }
+
     private fun collector(
         outbox: ReliableEventOutbox,
         errorTracker: ErrorTracker = mock(ErrorTracker::class.java),

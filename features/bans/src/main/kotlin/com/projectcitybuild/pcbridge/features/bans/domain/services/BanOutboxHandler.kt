@@ -32,6 +32,8 @@ class BanOutboxHandler(
     private val clock: Clock = Clock.systemUTC(),
 ) : OutboxEventHandler {
     override val eventType = EVENT_TYPE
+    override val eventTypes = setOf(EVENT_TYPE, UNBAN_EVENT_TYPE)
+    override val supportedPayloadVersions = setOf(1)
 
     override suspend fun deliver(event: OutboxEvent): OutboxDelivery {
         val parsed = try {
@@ -41,7 +43,8 @@ class BanOutboxHandler(
             }
             val envelope = element.asJsonObject
             if (envelope.requiredString("event_id") != event.id.toString() ||
-                envelope.requiredString("event_type") != eventType
+                envelope.requiredString("event_type") != event.eventType ||
+                event.eventType !in eventTypes
             ) {
                 return OutboxDelivery.PermanentFailure("Stored ban event envelope does not match its outbox record")
             }
@@ -49,8 +52,20 @@ class BanOutboxHandler(
             if (payloadElement == null || !payloadElement.isJsonObject) {
                 return OutboxDelivery.PermanentFailure("Stored ban event has no object payload")
             }
+            val payload = payloadElement.asJsonObject
+            val stateVersion = payload.get("state_version")
+            if (event.eventType == UNBAN_EVENT_TYPE &&
+                (stateVersion == null || !stateVersion.isJsonPrimitive || !stateVersion.asJsonPrimitive.isNumber)
+            ) {
+                return OutboxDelivery.PermanentFailure("Stored unban event has no valid state version")
+            }
+            if (stateVersion != null &&
+                (!stateVersion.isJsonPrimitive || !stateVersion.asJsonPrimitive.isNumber || stateVersion.asLong < 0)
+            ) {
+                return OutboxDelivery.PermanentFailure("Stored ban state version must be a non-negative integer")
+            }
 
-            val expiresAt = when (val expiration = payloadElement.asJsonObject.get("expires_at")) {
+            val expiresAt = when (val expiration = payload.get("expires_at")) {
                 null, is JsonNull -> {
                     null
                 }
@@ -75,9 +90,31 @@ class BanOutboxHandler(
         }
 
         return try {
-            val canonicalBan = uuidBanHttpService.createEvent(event.payload)
-            if (canonicalBan.id <= 0) {
-                return OutboxDelivery.PermanentFailure("Ban API response did not contain a canonical ban ID")
+            val response = uuidBanHttpService.createEvent(event.payload)
+            val responseObject = response.takeIf { it.isJsonObject }?.asJsonObject
+                ?: return OutboxDelivery.PermanentFailure("Ban API response was not a JSON object")
+            val payload = JsonParser.parseString(event.payload).asJsonObject.getAsJsonObject("payload")
+            val stateVersion = payload.get("state_version")
+            if (stateVersion == null) {
+                val responseStatus = responseObject.requiredString("status")
+                val legacyBanId = responseObject.get("id")
+                    ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
+                    ?.asLong
+                if (event.eventType != EVENT_TYPE ||
+                    (legacyBanId?.let { it > 0 } != true && responseStatus !in setOf("duplicate", "stale"))
+                ) {
+                    return OutboxDelivery.PermanentFailure("Legacy ban response did not contain a canonical ban ID")
+                }
+            } else {
+                val responseVersion = responseObject.get("state_version")
+                    ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
+                    ?.asLong
+                val responseStatus = responseObject.requiredString("status")
+                if (responseVersion != stateVersion.asLong ||
+                    responseStatus !in setOf("applied", "duplicate", "stale")
+                ) {
+                    return OutboxDelivery.PermanentFailure("Ban API response did not confirm the requested state version")
+                }
             }
             localBanStore.removeAfterRemoteConfirmation(event.id)
             OutboxDelivery.Delivered
@@ -140,5 +177,6 @@ class BanOutboxHandler(
 
     private companion object {
         const val EVENT_TYPE = "ban.create"
+        const val UNBAN_EVENT_TYPE = "ban.unban"
     }
 }

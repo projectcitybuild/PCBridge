@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.core.outbox.contracts
 
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.outbox.data.OutboxMetrics
 import java.time.Instant
 import java.util.UUID
 
@@ -46,4 +47,6 @@ interface OutboxStore {
     ): Boolean
 
     suspend fun findById(eventId: UUID): OutboxEvent?
+
+    suspend fun getMetrics(): OutboxMetrics
 }

@@ -4,6 +4,8 @@ import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 
 interface OutboxEventHandler {
     val eventType: String
+    val supportedPayloadVersions: Set<Int>
+        get() = setOf(1)
     val eventTypes: Set<String>
         get() = setOf(eventType)
 

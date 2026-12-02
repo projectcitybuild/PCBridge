@@ -82,6 +82,13 @@ class CreateUuidBanTest {
         val bannedUuid = UUID.randomUUID()
         whenever(playerLookup.findUuid(any())).thenReturn(bannedUuid)
         whenever(localBanStore.findActiveByUuid(any(), any())).thenReturn(null)
+        var storedEvent: OutboxEvent? = null
+        whenever(localBanStore.createBanAndOutboxEvent(any(), any())).thenAnswer { invocation ->
+            val storedBan = invocation.getArgument<LocalBan>(0).copy(stateVersion = 4)
+            val eventFactory = invocation.getArgument<(LocalBan) -> OutboxEvent>(1)
+            storedEvent = eventFactory(storedBan)
+            storedBan
+        }
 
         val result = createBan.create(
             bannedAlias = "banned_alias",
@@ -92,13 +99,14 @@ class CreateUuidBanTest {
         )
 
         val banCaptor = argumentCaptor<LocalBan>()
-        val eventCaptor = argumentCaptor<OutboxEvent>()
-        verify(localBanStore).createBanAndOutboxEvent(banCaptor.capture(), eventCaptor.capture())
+        verify(localBanStore).createBanAndOutboxEvent(banCaptor.capture(), any())
         assertEquals(bannedUuid, result.bannedUuid)
-        assertEquals(banCaptor.firstValue.eventId, eventCaptor.firstValue.id)
-        assertEquals(result.eventId, banCaptor.firstValue.eventId)
-        assertTrue(eventCaptor.firstValue.payload.contains(result.eventId.toString()))
-        assertTrue(eventCaptor.firstValue.payload.contains("ban.create"))
+        assertEquals(result.ban.eventId, storedEvent?.id)
+        assertEquals(result.eventId, result.ban.eventId)
+        assertEquals(4L, result.ban.stateVersion)
+        assertTrue(storedEvent?.payload?.contains(result.eventId.toString()) == true)
+        assertTrue(storedEvent?.payload?.contains("ban.create") == true)
+        assertTrue(storedEvent?.payload?.contains("\"state_version\":4") == true)
     }
 
     @Test

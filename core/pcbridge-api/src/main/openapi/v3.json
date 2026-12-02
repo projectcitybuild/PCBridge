@@ -2,11 +2,11 @@
     "openapi": "3.1.2",
     "info": {
         "title": "Project City Build",
-        "version": "0.0.1"
+        "version": "3.0"
     },
     "servers": [
         {
-            "url": "http:\/\/api.localhost\/"
+            "url": "http://api.localhost/"
         }
     ],
     "security": [
@@ -15,71 +15,7 @@
         }
     ],
     "paths": {
-        "\/\/": {
-            "get": {
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application\/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "status": {
-                                            "type": "string",
-                                            "const": "ok"
-                                        }
-                                    },
-                                    "required": [
-                                        "status"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": []
-            }
-        },
-        "\/version": {
-            "get": {
-                "operationId": "version",
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application\/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "name": {
-                                            "type": "string"
-                                        },
-                                        "version": {
-                                            "type": "string"
-                                        },
-                                        "commit": {
-                                            "type": "string"
-                                        },
-                                        "environment": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "name",
-                                        "version",
-                                        "commit",
-                                        "environment"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": []
-            }
-        },
-        "\/v3\/discord\/users\/{discordUserId}\/roles": {
+        "/v3/discord/users/{discordUserId}/roles": {
             "get": {
                 "operationId": "v3.discord.users.roles",
                 "tags": [
@@ -99,7 +35,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
@@ -139,7 +75,7 @@
                     "503": {
                         "description": "An error",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
@@ -159,13 +95,13 @@
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 },
                 "security": []
             }
         },
-        "\/v3\/builds": {
+        "/v3/builds": {
             "get": {
                 "operationId": "minecraftBuild.index",
                 "tags": [
@@ -184,7 +120,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
@@ -194,7 +130,7 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#\/components\/schemas\/MinecraftBuildData"
+                                                "$ref": "#/components/schemas/MinecraftBuildData"
                                             }
                                         },
                                         "first_page_url": {
@@ -294,7 +230,7 @@
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 },
                 "security": []
@@ -307,7 +243,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -358,20 +294,20 @@
                     "200": {
                         "description": "`MinecraftBuildData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftBuildData"
+                                    "$ref": "#/components/schemas/MinecraftBuildData"
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
         },
-        "\/v3\/builds\/{build}": {
+        "/v3/builds/{build}": {
             "get": {
                 "operationId": "minecraftBuild.show",
                 "tags": [
@@ -392,15 +328,15 @@
                     "200": {
                         "description": "`MinecraftBuildData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftBuildData"
+                                    "$ref": "#/components/schemas/MinecraftBuildData"
                                 }
                             }
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 },
                 "security": []
@@ -424,7 +360,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -471,18 +407,18 @@
                     "200": {
                         "description": "`MinecraftBuildData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftBuildData"
+                                    "$ref": "#/components/schemas/MinecraftBuildData"
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             },
@@ -514,7 +450,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "array",
                                     "items": {
@@ -527,15 +463,15 @@
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             }
         },
-        "\/v3\/builds\/{build}\/set": {
+        "/v3/builds/{build}/set": {
             "patch": {
                 "operationId": "minecraftBuild.patch",
                 "tags": [
@@ -555,7 +491,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -577,23 +513,23 @@
                     "200": {
                         "description": "`MinecraftBuildData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftBuildData"
+                                    "$ref": "#/components/schemas/MinecraftBuildData"
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             }
         },
-        "\/v3\/builds\/names": {
+        "/v3/builds/names": {
             "get": {
                 "operationId": "minecraftBuildName.index",
                 "tags": [
@@ -603,7 +539,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "array",
                                     "items": {
@@ -629,7 +565,7 @@
                 "security": []
             }
         },
-        "\/v3\/builds\/{build}\/vote": {
+        "/v3/builds/{build}/vote": {
             "post": {
                 "operationId": "minecraftBuildVote.store",
                 "tags": [
@@ -649,7 +585,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -671,18 +607,18 @@
                     "200": {
                         "description": "`MinecraftBuildData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftBuildData"
+                                    "$ref": "#/components/schemas/MinecraftBuildData"
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             },
@@ -714,23 +650,23 @@
                     "200": {
                         "description": "`MinecraftBuildData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftBuildData"
+                                    "$ref": "#/components/schemas/MinecraftBuildData"
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             }
         },
-        "\/v3\/server\/audit\/command-executions": {
+        "/v3/server/audit/command-executions": {
             "post": {
                 "operationId": "minecraftCommandExecution.store",
                 "tags": [
@@ -739,7 +675,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -773,7 +709,7 @@
                                                     "format": "uuid"
                                                 },
                                                 "actor_type": {
-                                                    "$ref": "#\/components\/schemas\/CommandActorType"
+                                                    "$ref": "#/components/schemas/CommandActorType"
                                                 },
                                                 "command_root": {
                                                     "type": "string",
@@ -822,7 +758,7 @@
                                                 "outcome": {
                                                     "anyOf": [
                                                         {
-                                                            "$ref": "#\/components\/schemas\/CommandExecutionOutcome"
+                                                            "$ref": "#/components/schemas/CommandExecutionOutcome"
                                                         },
                                                         {
                                                             "type": "null"
@@ -856,9 +792,9 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "Reports accepted, duplicate, and rejected command events.",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
@@ -891,10 +827,13 @@
                             }
                         }
                     },
+                    "409": {
+                        "description": "An event ID was already used with a different payload."
+                    },
                     "422": {
                         "description": "The batch was rejected.",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
@@ -922,7 +861,7 @@
                 }
             }
         },
-        "\/v3\/server\/config": {
+        "/v3/server/config": {
             "get": {
                 "operationId": "server.minecraftConfig",
                 "tags": [
@@ -932,9 +871,9 @@
                     "200": {
                         "description": "`MinecraftConfigApiData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftConfigApiData"
+                                    "$ref": "#/components/schemas/MinecraftConfigApiData"
                                 }
                             }
                         }
@@ -942,7 +881,7 @@
                 }
             }
         },
-        "\/v3\/server\/connection\/authorize": {
+        "/v3/server/connection/authorize": {
             "post": {
                 "operationId": "server.minecraftConnectionAuth",
                 "tags": [
@@ -951,7 +890,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -979,20 +918,20 @@
                     "200": {
                         "description": "`MinecraftConnectionAuthData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftConnectionAuthData"
+                                    "$ref": "#/components/schemas/MinecraftConnectionAuthData"
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
         },
-        "\/v3\/server\/connection\/end": {
+        "/v3/server/connection/end": {
             "post": {
                 "operationId": "server.minecraftConnectionEnd",
                 "tags": [
@@ -1001,7 +940,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -1043,7 +982,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "array",
                                     "items": {
@@ -1056,12 +995,12 @@
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
         },
-        "\/v3\/server\/audit\/command\/op": {
+        "/v3/server/audit/command/op": {
             "post": {
                 "operationId": "minecraftOpAudit.store",
                 "tags": [
@@ -1070,7 +1009,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -1107,12 +1046,12 @@
                         "description": ""
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
         },
-        "\/v3\/server\/pim\/op\/grant": {
+        "/v3/server/pim/op/grant": {
             "post": {
                 "operationId": "minecraftOpElevation.grant",
                 "tags": [
@@ -1121,7 +1060,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -1144,20 +1083,20 @@
                     "200": {
                         "description": "`PlayerOpElevation`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/PlayerOpElevation"
+                                    "$ref": "#/components/schemas/PlayerOpElevation"
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
         },
-        "\/v3\/server\/pim\/op\/revoke": {
+        "/v3/server/pim/op/revoke": {
             "post": {
                 "operationId": "minecraftOpElevation.revoke",
                 "tags": [
@@ -1166,7 +1105,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -1185,20 +1124,20 @@
                     "200": {
                         "description": "`PlayerOpElevation`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/PlayerOpElevation"
+                                    "$ref": "#/components/schemas/PlayerOpElevation"
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
         },
-        "\/v3\/players\/{uuid}": {
+        "/v3/players/{uuid}": {
             "get": {
                 "operationId": "minecraftPlayer.show",
                 "tags": [
@@ -1219,15 +1158,15 @@
                     "200": {
                         "description": "`MinecraftPlayerData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftPlayerData"
+                                    "$ref": "#/components/schemas/MinecraftPlayerData"
                                 }
                             }
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 },
                 "security": []
@@ -1250,7 +1189,7 @@
                 ],
                 "requestBody": {
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -1274,10 +1213,10 @@
                                         "type": "number"
                                     },
                                     "teleport_mode": {
-                                        "$ref": "#\/components\/schemas\/TeleportMode"
+                                        "$ref": "#/components/schemas/TeleportMode"
                                     },
                                     "move_mode": {
-                                        "$ref": "#\/components\/schemas\/MoveMode"
+                                        "$ref": "#/components/schemas/MoveMode"
                                     },
                                     "last_location_world_uuid": {
                                         "type": [
@@ -1325,23 +1264,23 @@
                     "200": {
                         "description": "`MinecraftPlayerData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftPlayerData"
+                                    "$ref": "#/components/schemas/MinecraftPlayerData"
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             }
         },
-        "\/v3\/players\/{uuid}\/bans": {
+        "/v3/players/{uuid}/bans": {
             "get": {
                 "operationId": "minecraftPlayerBan.index",
                 "tags": [
@@ -1372,27 +1311,27 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "array",
                                     "items": {
-                                        "$ref": "#\/components\/schemas\/MinecraftPlayerBanData"
+                                        "$ref": "#/components/schemas/MinecraftPlayerBanData"
                                     }
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 },
                 "security": []
             }
         },
-        "\/v3\/players\/{minecraftUUID}\/homes": {
+        "/v3/players/{minecraftUUID}/homes": {
             "get": {
                 "operationId": "minecraftPlayerHome.index",
                 "tags": [
@@ -1420,7 +1359,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
@@ -1430,7 +1369,7 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#\/components\/schemas\/MinecraftHomeData"
+                                                "$ref": "#/components/schemas/MinecraftHomeData"
                                             }
                                         },
                                         "first_page_url": {
@@ -1530,10 +1469,10 @@
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 },
                 "security": []
@@ -1557,7 +1496,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -1600,23 +1539,23 @@
                     "200": {
                         "description": "`MinecraftHomeData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftHomeData"
+                                    "$ref": "#/components/schemas/MinecraftHomeData"
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             }
         },
-        "\/v3\/players\/{minecraftUUID}\/homes\/{home}": {
+        "/v3/players/{minecraftUUID}/homes/{home}": {
             "get": {
                 "operationId": "minecraftPlayerHome.show",
                 "tags": [
@@ -1646,15 +1585,15 @@
                     "200": {
                         "description": "`MinecraftHomeData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftHomeData"
+                                    "$ref": "#/components/schemas/MinecraftHomeData"
                                 }
                             }
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 },
                 "security": []
@@ -1687,7 +1626,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -1730,18 +1669,18 @@
                     "200": {
                         "description": "`MinecraftHomeData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftHomeData"
+                                    "$ref": "#/components/schemas/MinecraftHomeData"
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             },
@@ -1774,7 +1713,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "array",
                                     "items": {
@@ -1787,12 +1726,12 @@
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             }
         },
-        "\/v3\/players\/{minecraftUUID}\/homes\/limit": {
+        "/v3/players/{minecraftUUID}/homes/limit": {
             "get": {
                 "operationId": "homes.minecraftPlayerHomeLimit",
                 "tags": [
@@ -1813,7 +1752,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
@@ -1840,13 +1779,13 @@
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 },
                 "security": []
             }
         },
-        "\/v3\/players\/{minecraftUUID}\/homes\/names": {
+        "/v3/players/{minecraftUUID}/homes/names": {
             "get": {
                 "operationId": "minecraftPlayerHomeName.index",
                 "tags": [
@@ -1867,7 +1806,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "array",
                                     "items": {
@@ -1890,13 +1829,13 @@
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 },
                 "security": []
             }
         },
-        "\/v3\/server\/stats\/kills": {
+        "/v3/server/stats/kills": {
             "post": {
                 "operationId": "minecraftPlayerKill.store",
                 "tags": [
@@ -1905,51 +1844,57 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
-                                    "kills": {
-                                        "type": "array",
-                                        "items": {
-                                            "type": "object",
-                                            "properties": {
-                                                "event_id": {
-                                                    "type": "string",
-                                                    "format": "uuid"
-                                                },
-                                                "attacker_uuid": {
-                                                    "type": "string"
-                                                },
-                                                "victim_uuid": {
-                                                    "type": "string"
-                                                },
-                                                "weapon": {
-                                                    "type": [
-                                                        "string",
-                                                        "null"
-                                                    ],
-                                                    "maxLength": 100
-                                                },
-                                                "killed_at": {
-                                                    "type": "string",
-                                                    "format": "date-time"
-                                                }
+                                    "event_id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                    },
+                                    "event_type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "minecraft.player_kill"
+                                        ],
+                                        "x-enumNames": [
+                                            "PlayerKill"
+                                        ]
+                                    },
+                                    "payload": {
+                                        "type": "object",
+                                        "properties": {
+                                            "attacker_uuid": {
+                                                "type": "string",
+                                                "format": "uuid"
                                             },
-                                            "required": [
-                                                "event_id",
-                                                "attacker_uuid",
-                                                "victim_uuid",
-                                                "killed_at"
-                                            ]
+                                            "victim_uuid": {
+                                                "type": "string",
+                                                "format": "uuid"
+                                            },
+                                            "weapon": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 100
+                                            },
+                                            "killed_at": {
+                                                "type": "string",
+                                                "format": "date-time"
+                                            }
                                         },
-                                        "minItems": 1,
-                                        "maxItems": 100,
-                                        "uniqueItems": true
+                                        "required": [
+                                            "attacker_uuid",
+                                            "victim_uuid",
+                                            "killed_at"
+                                        ]
                                     }
                                 },
                                 "required": [
-                                    "kills"
+                                    "event_id",
+                                    "event_type",
+                                    "payload"
                                 ]
                             }
                         }
@@ -1957,15 +1902,18 @@
                 },
                 "responses": {
                     "204": {
-                        "description": "No content"
+                        "description": "The event was applied or replayed. A replay does not add another kill."
+                    },
+                    "409": {
+                        "description": "The event ID was already used with a different payload."
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
         },
-        "\/v3\/players\/{minecraftUUID}\/mail": {
+        "/v3/players/{minecraftUUID}/mail": {
             "get": {
                 "operationId": "v3.players.mail.index",
                 "tags": [
@@ -2017,14 +1965,14 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#\/components\/schemas\/PlayerMailInboxData"
+                                                "$ref": "#/components/schemas/PlayerMailInboxData"
                                             }
                                         },
                                         "next_cursor": {
@@ -2043,10 +1991,10 @@
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             },
@@ -2069,7 +2017,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -2098,9 +2046,9 @@
                     "201": {
                         "description": "`PlayerMailApiData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/PlayerMailApiData"
+                                    "$ref": "#/components/schemas/PlayerMailApiData"
                                 }
                             }
                         }
@@ -2108,7 +2056,7 @@
                     "429": {
                         "description": "Too many requests",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
@@ -2125,15 +2073,15 @@
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             }
         },
-        "\/v3\/players\/{minecraftUUID}\/mail\/unread-count": {
+        "/v3/players/{minecraftUUID}/mail/unread-count": {
             "get": {
                 "operationId": "v3.players.mail.unread-count",
                 "tags": [
@@ -2154,7 +2102,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
@@ -2171,12 +2119,12 @@
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             }
         },
-        "\/v3\/players\/{minecraftUUID}\/mail\/{mailId}": {
+        "/v3/players/{minecraftUUID}/mail/{mailId}": {
             "get": {
                 "operationId": "v3.players.mail.show",
                 "tags": [
@@ -2205,15 +2153,15 @@
                     "200": {
                         "description": "`PlayerMailApiData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/PlayerMailApiData"
+                                    "$ref": "#/components/schemas/PlayerMailApiData"
                                 }
                             }
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             },
@@ -2245,7 +2193,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "array",
                                     "items": {
@@ -2258,12 +2206,12 @@
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             }
         },
-        "\/v3\/players\/{minecraftUUID}\/mail\/{mailId}\/read": {
+        "/v3/players/{minecraftUUID}/mail/{mailId}/read": {
             "patch": {
                 "operationId": "v3.players.mail.read",
                 "tags": [
@@ -2292,20 +2240,20 @@
                     "200": {
                         "description": "`PlayerMailApiData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/PlayerMailApiData"
+                                    "$ref": "#/components/schemas/PlayerMailApiData"
                                 }
                             }
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             }
         },
-        "\/v3\/players\/{minecraftUUID}\/mail\/{mailId}\/unread": {
+        "/v3/players/{minecraftUUID}/mail/{mailId}/unread": {
             "patch": {
                 "operationId": "v3.players.mail.unread",
                 "tags": [
@@ -2334,20 +2282,20 @@
                     "200": {
                         "description": "`PlayerMailApiData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/PlayerMailApiData"
+                                    "$ref": "#/components/schemas/PlayerMailApiData"
                                 }
                             }
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             }
         },
-        "\/v3\/server\/players\/nickname-changes": {
+        "/v3/server/players/nickname-changes": {
             "post": {
                 "operationId": "minecraftPlayerNicknameChange.store",
                 "tags": [
@@ -2356,7 +2304,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -2383,12 +2331,12 @@
                         "description": "No content"
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
         },
-        "\/v3\/server\/stats\/world-times": {
+        "/v3/server/stats/world-times": {
             "post": {
                 "operationId": "minecraftPlayerWorldTime.store",
                 "tags": [
@@ -2397,24 +2345,27 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
-                                "$ref": "#\/components\/schemas\/StoreMinecraftPlayerWorldTimesRequest"
+                                "$ref": "#/components/schemas/StoreMinecraftPlayerWorldTimesRequest"
                             }
                         }
                     }
                 },
                 "responses": {
                     "204": {
-                        "description": "No content"
+                        "description": "The event was applied or replayed. A replay does not increment counters again."
+                    },
+                    "409": {
+                        "description": "The event ID was already used with a different payload."
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
         },
-        "\/v3\/server\/register": {
+        "/v3/server/register": {
             "post": {
                 "operationId": "minecraftRegister.store",
                 "tags": [
@@ -2423,7 +2374,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -2451,7 +2402,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "array",
                                     "items": {
@@ -2466,7 +2417,7 @@
                     "429": {
                         "description": "Too many requests",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
@@ -2483,7 +2434,7 @@
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             },
@@ -2495,7 +2446,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -2518,7 +2469,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "array",
                                     "items": {
@@ -2533,7 +2484,7 @@
                     "410": {
                         "description": "An error",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
@@ -2551,7 +2502,7 @@
                     "429": {
                         "description": "Too many requests",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
@@ -2568,12 +2519,12 @@
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
         },
-        "\/v3\/server\/stats": {
+        "/v3/server/stats": {
             "post": {
                 "operationId": "minecraftStats.store",
                 "tags": [
@@ -2582,24 +2533,83 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
-                                "$ref": "#\/components\/schemas\/StoreMinecraftStatsRequest"
+                                "$ref": "#/components/schemas/StoreMinecraftStatsRequest"
                             }
                         }
                     }
                 },
                 "responses": {
                     "200": {
-                        "description": ""
+                        "description": "The reservation was accepted or the stored completed response was replayed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            },
+                                            "minItems": 0,
+                                            "maxItems": 0
+                                        },
+                                        {
+                                            "type": "string"
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "202": {
+                        "description": "An identical event is already being processed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "const": "processing"
+                                        }
+                                    },
+                                    "required": [
+                                        "status"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The event ID was already used with a different payload.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
         },
-        "\/v3\/server\/votes": {
+        "/v3/server/votes": {
             "post": {
                 "operationId": "minecraftVote.store",
                 "tags": [
@@ -2608,7 +2618,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -2616,42 +2626,63 @@
                                         "type": "string",
                                         "format": "uuid"
                                     },
-                                    "player_uuid": {
-                                        "type": "string"
-                                    },
-                                    "username": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ],
-                                        "maxLength": 191
-                                    },
-                                    "service_name": {
+                                    "event_type": {
                                         "type": "string",
-                                        "maxLength": 191
-                                    },
-                                    "address": {
-                                        "type": "string",
-                                        "maxLength": 191
-                                    },
-                                    "additional_data": {
-                                        "type": [
-                                            "string",
-                                            "null"
+                                        "enum": [
+                                            "minecraft.vote"
                                         ],
-                                        "maxLength": 65535
+                                        "x-enumNames": [
+                                            "Vote"
+                                        ]
                                     },
-                                    "timestamp": {
-                                        "type": "integer",
-                                        "format": "int64"
+                                    "payload": {
+                                        "type": "object",
+                                        "properties": {
+                                            "player_uuid": {
+                                                "type": "string",
+                                                "format": "uuid"
+                                            },
+                                            "username": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 191
+                                            },
+                                            "service_name": {
+                                                "type": "string",
+                                                "maxLength": 191
+                                            },
+                                            "address": {
+                                                "type": "string",
+                                                "maxLength": 191
+                                            },
+                                            "timestamp": {
+                                                "type": "integer",
+                                                "format": "int64",
+                                                "minimum": 0,
+                                                "maximum": 253402300799999
+                                            },
+                                            "additional_data": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 65535
+                                            }
+                                        },
+                                        "required": [
+                                            "player_uuid",
+                                            "service_name",
+                                            "address",
+                                            "timestamp"
+                                        ]
                                     }
                                 },
                                 "required": [
                                     "event_id",
-                                    "player_uuid",
-                                    "service_name",
-                                    "address",
-                                    "timestamp"
+                                    "event_type",
+                                    "payload"
                                 ]
                             }
                         }
@@ -2659,37 +2690,51 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "An existing vote was returned or the event response was replayed.",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "anyOf": [
-                                        {
-                                            "type": "string"
-                                        },
-                                        {
-                                            "type": "object",
-                                            "properties": {
-                                                "id": {
-                                                    "type": "integer"
-                                                }
-                                            },
-                                            "required": [
-                                                "id"
-                                            ]
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
                                         }
+                                    },
+                                    "required": [
+                                        "id"
                                     ]
                                 }
                             }
                         }
                     },
+                    "201": {
+                        "description": "The vote was created.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "required": [
+                                        "id"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The event ID was already used with a different payload."
+                    },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
         },
-        "\/v3\/warps": {
+        "/v3/warps": {
             "get": {
                 "operationId": "minecraftWarp.index",
                 "tags": [
@@ -2708,7 +2753,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "properties": {
@@ -2718,7 +2763,7 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "$ref": "#\/components\/schemas\/MinecraftWarpData"
+                                                "$ref": "#/components/schemas/MinecraftWarpData"
                                             }
                                         },
                                         "first_page_url": {
@@ -2818,7 +2863,7 @@
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 },
                 "security": []
@@ -2831,7 +2876,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -2874,21 +2919,21 @@
                     "201": {
                         "description": "`MinecraftWarpData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftWarpData"
+                                    "$ref": "#/components/schemas/MinecraftWarpData"
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 },
                 "security": []
             }
         },
-        "\/v3\/warps\/all": {
+        "/v3/warps/all": {
             "get": {
                 "operationId": "minecraftWarp.bulk",
                 "tags": [
@@ -2898,11 +2943,11 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "array",
                                     "items": {
-                                        "$ref": "#\/components\/schemas\/MinecraftWarpData"
+                                        "$ref": "#/components/schemas/MinecraftWarpData"
                                     }
                                 }
                             }
@@ -2912,7 +2957,7 @@
                 "security": []
             }
         },
-        "\/v3\/warps\/{warp}": {
+        "/v3/warps/{warp}": {
             "get": {
                 "operationId": "minecraftWarp.show",
                 "tags": [
@@ -2933,15 +2978,15 @@
                     "200": {
                         "description": "`MinecraftWarpData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftWarpData"
+                                    "$ref": "#/components/schemas/MinecraftWarpData"
                                 }
                             }
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 },
                 "security": []
@@ -2965,7 +3010,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -3008,18 +3053,18 @@
                     "200": {
                         "description": "`MinecraftWarpData`",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
-                                    "$ref": "#\/components\/schemas\/MinecraftWarpData"
+                                    "$ref": "#/components/schemas/MinecraftWarpData"
                                 }
                             }
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             },
@@ -3043,7 +3088,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "array",
                                     "items": {
@@ -3056,12 +3101,12 @@
                         }
                     },
                     "404": {
-                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     }
                 }
             }
         },
-        "\/v3\/warps\/names": {
+        "/v3/warps/names": {
             "get": {
                 "operationId": "minecraftWarpName.index",
                 "tags": [
@@ -3071,7 +3116,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "array",
                                     "items": {
@@ -3097,7 +3142,7 @@
                 "security": []
             }
         },
-        "\/v3\/bans\/uuid": {
+        "/v3/bans/uuid": {
             "post": {
                 "operationId": "playerBan.store",
                 "tags": [
@@ -3106,87 +3151,131 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
-                                    "banned_uuid": {
-                                        "type": "string"
+                                    "event_id": {
+                                        "type": "string",
+                                        "format": "uuid"
                                     },
-                                    "banned_alias": {
-                                        "type": "string"
-                                    },
-                                    "banner_uuid": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ]
-                                    },
-                                    "banner_alias": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ]
-                                    },
-                                    "reason": {
-                                        "type": "string"
-                                    },
-                                    "additional_info": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ]
-                                    },
-                                    "expires_at": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ],
-                                        "format": "date-time"
-                                    },
-                                    "created_at": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ],
-                                        "format": "date-time"
-                                    },
-                                    "unbanned_at": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ],
-                                        "format": "date-time"
-                                    },
-                                    "unbanner_uuid": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ]
-                                    },
-                                    "unbanner_alias": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ]
-                                    },
-                                    "unban_type": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ],
+                                    "event_type": {
+                                        "type": "string",
                                         "enum": [
-                                            "expired",
-                                            "manual",
-                                            "appealed",
-                                            null
+                                            "ban.create",
+                                            "ban.unban"
+                                        ],
+                                        "x-enumNames": [
+                                            "BanCreate",
+                                            "BanUnban"
+                                        ]
+                                    },
+                                    "payload": {
+                                        "oneOf": [
+                                            {
+                                                "type": "object",
+                                                "properties": {
+                                                    "banned_uuid": {
+                                                        "type": "string",
+                                                        "format": "uuid"
+                                                    },
+                                                    "banned_alias": {
+                                                        "type": "string"
+                                                    },
+                                                    "banner_uuid": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "format": "uuid"
+                                                    },
+                                                    "banner_alias": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "reason": {
+                                                        "type": "string"
+                                                    },
+                                                    "additional_info": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "expires_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "format": "date-time"
+                                                    },
+                                                    "created_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "format": "date-time"
+                                                    },
+                                                    "state_version": {
+                                                        "type": "integer",
+                                                        "minimum": 0,
+                                                        "description": "Optional only for legacy ban.create events. Legacy events use version 0."
+                                                    }
+                                                },
+                                                "required": [
+                                                    "banned_uuid",
+                                                    "banned_alias",
+                                                    "reason"
+                                                ]
+                                            },
+                                            {
+                                                "type": "object",
+                                                "properties": {
+                                                    "banned_uuid": {
+                                                        "type": "string",
+                                                        "format": "uuid"
+                                                    },
+                                                    "banned_alias": {
+                                                        "type": "string"
+                                                    },
+                                                    "unbanned_at": {
+                                                        "type": "string",
+                                                        "format": "date-time"
+                                                    },
+                                                    "unbanner_uuid": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "format": "uuid"
+                                                    },
+                                                    "unbanner_alias": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "state_version": {
+                                                        "type": "integer",
+                                                        "minimum": 0
+                                                    }
+                                                },
+                                                "required": [
+                                                    "banned_uuid",
+                                                    "banned_alias",
+                                                    "unbanned_at",
+                                                    "state_version"
+                                                ]
+                                            }
                                         ]
                                     }
                                 },
                                 "required": [
-                                    "banned_uuid",
-                                    "banned_alias",
-                                    "reason"
+                                    "event_id",
+                                    "event_type",
+                                    "payload"
                                 ]
                             }
                         }
@@ -3194,9 +3283,9 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "The state was applied, duplicated, or acknowledged as stale. Legacy ban.create events return the canonical ban response.",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "additionalProperties": {}
@@ -3204,13 +3293,16 @@
                             }
                         }
                     },
+                    "409": {
+                        "description": "The event ID or state version was reused with different content."
+                    },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
         },
-        "\/v3\/bans\/uuid\/{banId}": {
+        "/v3/bans/uuid/{banId}": {
             "put": {
                 "operationId": "playerBan.update",
                 "tags": [
@@ -3229,7 +3321,7 @@
                 "requestBody": {
                     "required": true,
                     "content": {
-                        "application\/json": {
+                        "application/json": {
                             "schema": {
                                 "type": "object",
                                 "properties": {
@@ -3317,7 +3409,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "object",
                                     "additionalProperties": {}
@@ -3326,7 +3418,7 @@
                         }
                     },
                     "422": {
-                        "$ref": "#\/components\/responses\/ValidationException"
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             },
@@ -3349,7 +3441,7 @@
                     "200": {
                         "description": "",
                         "content": {
-                            "application\/json": {
+                            "application/json": {
                                 "schema": {
                                     "type": "array",
                                     "items": {
@@ -3502,7 +3594,7 @@
                     "pivot": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/AdminAccountBadgePivotData"
+                                "$ref": "#/components/schemas/AdminAccountBadgePivotData"
                             },
                             {
                                 "type": "null"
@@ -3585,7 +3677,7 @@
                             "null"
                         ],
                         "items": {
-                            "$ref": "#\/components\/schemas\/AdminAccountRoleData"
+                            "$ref": "#/components/schemas/AdminAccountRoleData"
                         }
                     },
                     "badges": {
@@ -3594,7 +3686,7 @@
                             "null"
                         ],
                         "items": {
-                            "$ref": "#\/components\/schemas\/AdminAccountBadgeData"
+                            "$ref": "#/components/schemas/AdminAccountBadgeData"
                         }
                     },
                     "minecraft_account": {
@@ -3603,13 +3695,13 @@
                             "null"
                         ],
                         "items": {
-                            "$ref": "#\/components\/schemas\/MinecraftPlayerData"
+                            "$ref": "#/components/schemas/MinecraftPlayerData"
                         }
                     },
                     "discord_account": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/AdminDiscordAccountData"
+                                "$ref": "#/components/schemas/AdminDiscordAccountData"
                             },
                             {
                                 "type": "null"
@@ -3622,7 +3714,7 @@
                             "null"
                         ],
                         "items": {
-                            "$ref": "#\/components\/schemas\/AdminDonationData"
+                            "$ref": "#/components/schemas/AdminDonationData"
                         }
                     },
                     "email_change_requests": {
@@ -3631,7 +3723,7 @@
                             "null"
                         ],
                         "items": {
-                            "$ref": "#\/components\/schemas\/AdminEmailChangeData"
+                            "$ref": "#/components/schemas/AdminEmailChangeData"
                         }
                     },
                     "activations": {
@@ -3640,7 +3732,7 @@
                             "null"
                         ],
                         "items": {
-                            "$ref": "#\/components\/schemas\/AdminAccountActivationData"
+                            "$ref": "#/components/schemas/AdminAccountActivationData"
                         }
                     }
                 },
@@ -3717,7 +3809,7 @@
                     "pivot": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/AdminAccountRolePivotData"
+                                "$ref": "#/components/schemas/AdminAccountRolePivotData"
                             },
                             {
                                 "type": "null"
@@ -3805,7 +3897,7 @@
                     "account": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/AdminAccountData"
+                                "$ref": "#/components/schemas/AdminAccountData"
                             },
                             {
                                 "type": "null"
@@ -3815,7 +3907,7 @@
                     "payment": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/AdminPaymentData"
+                                "$ref": "#/components/schemas/AdminPaymentData"
                             },
                             {
                                 "type": "null"
@@ -4071,7 +4163,7 @@
                     "player": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/MinecraftPlayerData"
+                                "$ref": "#/components/schemas/MinecraftPlayerData"
                             },
                             {
                                 "type": "null"
@@ -4148,7 +4240,7 @@
                     "bans": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/MinecraftConnectionBansData"
+                                "$ref": "#/components/schemas/MinecraftConnectionBansData"
                             },
                             {
                                 "type": "null"
@@ -4158,7 +4250,7 @@
                     "player": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/MinecraftConnectionPlayerData"
+                                "$ref": "#/components/schemas/MinecraftConnectionPlayerData"
                             },
                             {
                                 "type": "null"
@@ -4194,7 +4286,7 @@
                     "uuid": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/MinecraftPlayerBanData"
+                                "$ref": "#/components/schemas/MinecraftPlayerBanData"
                             },
                             {
                                 "type": "null"
@@ -4204,7 +4296,7 @@
                     "ip": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/GameIPBan"
+                                "$ref": "#/components/schemas/GameIPBan"
                             },
                             {
                                 "type": "null"
@@ -4224,19 +4316,19 @@
                     "roles": {
                         "type": "array",
                         "items": {
-                            "$ref": "#\/components\/schemas\/MinecraftConnectionRoleData"
+                            "$ref": "#/components/schemas/MinecraftConnectionRoleData"
                         }
                     },
                     "badges": {
                         "type": "array",
                         "items": {
-                            "$ref": "#\/components\/schemas\/MinecraftConnectionBadgeData"
+                            "$ref": "#/components/schemas/MinecraftConnectionBadgeData"
                         }
                     },
                     "account": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/Account"
+                                "$ref": "#/components/schemas/Account"
                             },
                             {
                                 "type": "null"
@@ -4244,12 +4336,12 @@
                         ]
                     },
                     "player": {
-                        "$ref": "#\/components\/schemas\/MinecraftPlayer"
+                        "$ref": "#/components/schemas/MinecraftPlayer"
                     },
                     "elevation": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/PlayerOpElevation"
+                                "$ref": "#/components/schemas/PlayerOpElevation"
                             },
                             {
                                 "type": "null"
@@ -4362,7 +4454,7 @@
                     "player": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/MinecraftPlayerData"
+                                "$ref": "#/components/schemas/MinecraftPlayerData"
                             },
                             {
                                 "type": "null"
@@ -4468,10 +4560,10 @@
                         "format": "date-time"
                     },
                     "teleport_mode": {
-                        "$ref": "#\/components\/schemas\/TeleportMode"
+                        "$ref": "#/components/schemas/TeleportMode"
                     },
                     "move_mode": {
-                        "$ref": "#\/components\/schemas\/MoveMode"
+                        "$ref": "#/components/schemas/MoveMode"
                     },
                     "last_location_world_uuid": {
                         "type": [
@@ -4668,7 +4760,7 @@
                     "teleport_mode": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/TeleportMode"
+                                "$ref": "#/components/schemas/TeleportMode"
                             },
                             {
                                 "type": "null"
@@ -4678,7 +4770,7 @@
                     "move_mode": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/MoveMode"
+                                "$ref": "#/components/schemas/MoveMode"
                             },
                             {
                                 "type": "null"
@@ -4784,7 +4876,7 @@
                     "account": {
                         "anyOf": [
                             {
-                                "$ref": "#\/components\/schemas\/AdminAccountData"
+                                "$ref": "#/components/schemas/AdminAccountData"
                             },
                             {
                                 "type": "null"
@@ -4935,7 +5027,7 @@
                         "type": "integer"
                     },
                     "category": {
-                        "$ref": "#\/components\/schemas\/MailCategory"
+                        "$ref": "#/components/schemas/MailCategory"
                     },
                     "sender": {
                         "type": "string"
@@ -4977,7 +5069,7 @@
                         "type": "integer"
                     },
                     "category": {
-                        "$ref": "#\/components\/schemas\/MailCategory"
+                        "$ref": "#/components/schemas/MailCategory"
                     },
                     "sender": {
                         "type": "string"
@@ -5041,62 +5133,109 @@
             "StoreMinecraftPlayerWorldTimesRequest": {
                 "type": "object",
                 "properties": {
-                    "increments": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "player_uuid": {
-                                    "type": "string",
-                                    "format": "uuid"
-                                },
-                                "world_uuid": {
-                                    "type": "string",
-                                    "format": "uuid"
-                                },
-                                "game_mode": {
-                                    "type": "string",
-                                    "enum": [
-                                        "survival",
-                                        "creative",
-                                        "adventure",
-                                        "spectator"
+                    "event_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "event_type": {
+                        "type": "string",
+                        "enum": [
+                            "minecraft.player_world_time"
+                        ],
+                        "x-enumNames": [
+                            "PlayerWorldTime"
+                        ]
+                    },
+                    "payload": {
+                        "type": "object",
+                        "properties": {
+                            "increments": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "player_uuid": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                        },
+                                        "world_uuid": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                        },
+                                        "game_mode": {
+                                            "type": "string",
+                                            "enum": [
+                                                "survival",
+                                                "creative",
+                                                "adventure",
+                                                "spectator"
+                                            ]
+                                        },
+                                        "duration_seconds": {
+                                            "type": "integer",
+                                            "format": "int64",
+                                            "minimum": 1,
+                                            "maximum": 2592000
+                                        }
+                                    },
+                                    "required": [
+                                        "player_uuid",
+                                        "world_uuid",
+                                        "game_mode",
+                                        "duration_seconds"
                                     ]
                                 },
-                                "duration_seconds": {
-                                    "type": "integer",
-                                    "format": "int64",
-                                    "minimum": 1
-                                }
-                            },
-                            "required": [
-                                "player_uuid",
-                                "world_uuid",
-                                "game_mode",
-                                "duration_seconds"
-                            ]
+                                "minItems": 1,
+                                "maxItems": 100
+                            }
                         },
-                        "minItems": 1,
-                        "maxItems": 100
+                        "required": [
+                            "increments"
+                        ]
                     }
                 },
                 "required": [
-                    "increments"
+                    "event_id",
+                    "event_type",
+                    "payload"
                 ],
                 "title": "StoreMinecraftPlayerWorldTimesRequest"
             },
             "StoreMinecraftStatsRequest": {
                 "type": "object",
                 "properties": {
-                    "players": {
+                    "event_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "event_type": {
+                        "type": "string",
+                        "enum": [
+                            "minecraft.player_stats"
+                        ],
+                        "x-enumNames": [
+                            "PlayerStats"
+                        ]
+                    },
+                    "payload": {
                         "type": "object",
-                        "additionalProperties": {
-                            "$ref": "#\/components\/schemas\/MinecraftPlayerStatsData"
-                        }
+                        "properties": {
+                            "players": {
+                                "type": "object",
+                                "additionalProperties": {
+                                    "$ref": "#/components/schemas/MinecraftPlayerStatsData"
+                                }
+                            }
+                        },
+                        "required": [
+                            "players"
+                        ]
                     }
                 },
                 "required": [
-                    "players"
+                    "event_id",
+                    "event_type",
+                    "payload"
                 ],
                 "title": "StoreMinecraftStatsRequest"
             },
@@ -5114,7 +5253,7 @@
             "ModelNotFoundException": {
                 "description": "Not found",
                 "content": {
-                    "application\/json": {
+                    "application/json": {
                         "schema": {
                             "type": "object",
                             "properties": {
@@ -5132,7 +5271,7 @@
             "ValidationException": {
                 "description": "Validation error",
                 "content": {
-                    "application\/json": {
+                    "application/json": {
                         "schema": {
                             "type": "object",
                             "properties": {

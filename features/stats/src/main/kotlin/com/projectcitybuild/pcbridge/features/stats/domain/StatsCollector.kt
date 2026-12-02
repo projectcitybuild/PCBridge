@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.bukkit.GameMode
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -43,11 +44,14 @@ class StatsCollector(
     private val remoteConfig: RemoteConfig,
     private val errorTracker: ErrorTracker,
     nanoTime: () -> Long = System::nanoTime,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
     private val statsLock = Any()
     private val stats = mutableMapOf<UUID, CollectedStats>()
     private val playerKills = mutableListOf<PlayerKill>()
     internal val worldTimeTracker = PlayerWorldTimeTracker(nanoTime)
+    private var pendingSince: Instant? = null
+    private var consecutiveFlushFailures = 0
     private val flushMutex = Mutex()
     private val scopeJob = SupervisorJob()
     private val scope = CoroutineScope(Dispatchers.IO + scopeJob)
@@ -94,6 +98,7 @@ class StatsCollector(
         killedAt: Instant = Instant.now(),
     ) {
         synchronized(statsLock) {
+            markPending()
             playerKills += PlayerKill(
                 eventId = UUID.randomUUID().toString(),
                 attackerUuid = attackerUuid.toString(),
@@ -108,15 +113,22 @@ class StatsCollector(
         playerUuid: UUID,
         worldUuid: UUID,
         gameMode: GameMode,
-    ) = worldTimeTracker.update(playerUuid, worldUuid, gameMode)
+    ) {
+        worldTimeTracker.update(playerUuid, worldUuid, gameMode)
+        synchronized(statsLock) { markPending() }
+    }
 
-    fun stopWorldTime(playerUuid: UUID) = worldTimeTracker.stop(playerUuid)
+    fun stopWorldTime(playerUuid: UUID) {
+        worldTimeTracker.stop(playerUuid)
+        synchronized(statsLock) { markPending() }
+    }
 
     private fun update(
         playerUuid: UUID,
         change: CollectedStats.() -> CollectedStats,
     ) {
         synchronized(statsLock) {
+            markPending()
             stats[playerUuid] = (stats[playerUuid] ?: CollectedStats()).change()
         }
     }
@@ -210,6 +222,14 @@ class StatsCollector(
 
             val detachedWorldTimes = worldTimeTracker.takeWholeSeconds()
             enqueueWorldTimes(detachedWorldTimes)
+            synchronized(statsLock) {
+                consecutiveFlushFailures = 0
+                if (stats.isEmpty() && playerKills.isEmpty() && worldTimeTracker.pendingEntryCount() == 0) {
+                    pendingSince = null
+                } else {
+                    pendingSince = clock.instant()
+                }
+            }
         }
     }
 
@@ -318,7 +338,21 @@ class StatsCollector(
 
     private fun reportFlushFailure(failure: Throwable) {
         if (failure !is CancellationException) {
+            val pending = synchronized(statsLock) {
+                consecutiveFlushFailures += 1
+                val age = pendingSince?.let { Duration.between(it, clock.instant()).coerceAtLeast(Duration.ZERO) }
+                "players=${stats.size}, player_kills=${playerKills.size}, " +
+                    "world_time_entries=${worldTimeTracker.pendingEntryCount()}, " +
+                    "oldest_age_seconds=${age?.seconds ?: 0}, failures=$consecutiveFlushFailures"
+            }
+            logSync.error(failure) { "Stats flush failed; retained in memory for retry ($pending)" }
             errorTracker.reportSafely(failure)
+        }
+    }
+
+    private fun markPending() {
+        if (pendingSince == null) {
+            pendingSince = clock.instant()
         }
     }
 

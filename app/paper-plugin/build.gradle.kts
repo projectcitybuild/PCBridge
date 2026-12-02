@@ -41,6 +41,7 @@ dependencies {
     implementation(project(":core:permissions"))
     implementation(project(":core:outbox"))
     implementation(project(":core:persistence-sqlite"))
+    implementation(project(":persistence:sqlite"))
 
     // Platform
     implementation(project(":platform:paper"))

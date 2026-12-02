@@ -1,5 +1,6 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests
 
+import com.google.gson.JsonElement
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionBatchRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.HomesMinecraftPlayerHomeLimit200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildData
@@ -319,5 +320,5 @@ internal interface PCBRequest {
     @POST("v3/bans/uuid")
     suspend fun createUuidBan(
         @Body event: RequestBody,
-    ): MinecraftPlayerBanData
+    ): JsonElement
 }

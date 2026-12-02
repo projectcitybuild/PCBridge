@@ -406,6 +406,11 @@ class StringsEn {
         val errorPlayerNotFound =
             mm("<${Hex.ERROR}>Error: Player not found</${Hex.ERROR}>")
 
+        fun errorPlayerNotBanned(name: String) = mm(
+            "<${Hex.ERROR}>Error: <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> is not locally banned</${Hex.ERROR}>",
+            Placeholder.unparsed("name", name),
+        )
+
         fun errorPlayerAlreadyBanned(name: String) = mm(
             "<${Hex.ERROR}>Error: <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> is already banned</${Hex.ERROR}>",
             Placeholder.unparsed("name", name),
@@ -416,6 +421,11 @@ class StringsEn {
 
         fun banSavedLocallyRemoteSyncPending(name: String) = mm(
             "<${Hex.SUCCESS}>Ban for <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> was saved locally; remote synchronization is pending.</${Hex.SUCCESS}>",
+            Placeholder.unparsed("name", name),
+        )
+
+        fun unbanSavedLocallyRemoteSyncPending(name: String) = mm(
+            "<${Hex.SUCCESS}>Ban for <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> was removed locally; remote synchronization is pending.</${Hex.SUCCESS}>",
             Placeholder.unparsed("name", name),
         )
 

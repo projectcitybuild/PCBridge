@@ -28,6 +28,7 @@ class StatsOutboxHandler(
 ) : OutboxEventHandler {
     override val eventType = PLAYER_STATS_EVENT_TYPE
     override val eventTypes = SUPPORTED_EVENT_TYPES
+    override val supportedPayloadVersions = setOf(1)
 
     override suspend fun deliver(event: OutboxEvent): OutboxDelivery {
         if (event.eventType !in SUPPORTED_EVENT_TYPES || !hasValidEnvelope(event)) {

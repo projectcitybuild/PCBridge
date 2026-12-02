@@ -5,6 +5,7 @@ import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxStore
 import com.projectcitybuild.pcbridge.core.outbox.data.ImmediateDeliveryResult
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.outbox.data.OutboxMetrics
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +51,7 @@ class ReliableEventOutbox(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lifecycleMutex = Mutex()
     private var worker: Job? = null
+    private var nextMetricsLogAt = clock.instant()
 
     suspend fun enqueue(event: OutboxEvent) {
         store.enqueue(event)
@@ -88,6 +90,7 @@ class ReliableEventOutbox(
             while (isActive) {
                 try {
                     store.recoverExpiredLeases(clock.instant())
+                    logMetricsIfDue()
                     val due = store.findDueEvents(batchSize, clock.instant())
                     due.forEach { event ->
                         try {
@@ -130,6 +133,16 @@ class ReliableEventOutbox(
         val handler = handlers[event.eventType]
         if (handler == null) {
             store.markFailed(eventId, leaseToken, "No handler registered for event type '${event.eventType}'")
+            return ImmediateDeliveryResult.FAILED
+        }
+        if (event.payloadVersion !in handler.supportedPayloadVersions) {
+            val supportedVersions = handler.supportedPayloadVersions.sorted().joinToString(", ")
+            store.markFailed(
+                eventId,
+                leaseToken,
+                "Unsupported payload version ${event.payloadVersion} for event type '${event.eventType}'; " +
+                    "supported versions: $supportedVersions",
+            )
             return ImmediateDeliveryResult.FAILED
         }
 
@@ -183,6 +196,25 @@ class ReliableEventOutbox(
         return ImmediateDeliveryResult.PENDING
     }
 
+    private suspend fun logMetricsIfDue() {
+        val now = clock.instant()
+        if (now.isBefore(nextMetricsLogAt)) return
+        nextMetricsLogAt = now.plus(METRICS_LOG_INTERVAL)
+        val metrics: OutboxMetrics = store.getMetrics()
+        val oldestAge = metrics.oldestPendingAt
+            ?.let { java.time.Duration.between(it, now).seconds.coerceAtLeast(0) }
+        val warning = metrics.permanentlyFailedCount > 0 ||
+            metrics.pendingCount >= PENDING_WARNING_THRESHOLD ||
+            (oldestAge ?: 0) >= OLDEST_PENDING_WARNING_SECONDS
+        val level = if (warning) Level.WARNING else Level.INFO
+        logger.log(
+            level,
+            "Outbox metrics: pending=${metrics.pendingCount}, oldest_pending_age_seconds=${oldestAge ?: 0}, " +
+                "retries=${metrics.retryCount}, permanently_failed=${metrics.permanentlyFailedCount}, " +
+                "last_successful_delivery_at=${metrics.lastSuccessfulDeliveryAt ?: "never"}",
+        )
+    }
+
     private fun retryDelay(
         attempts: Int,
         retryAfter: Duration?,
@@ -203,6 +235,9 @@ class ReliableEventOutbox(
     private companion object {
         val INITIAL_RETRY_DELAY = 2.seconds
         val MAX_RETRY_DELAY = 60.seconds * 15
+        val METRICS_LOG_INTERVAL = 60.seconds.toJavaDuration()
+        const val PENDING_WARNING_THRESHOLD = 1_000
+        const val OLDEST_PENDING_WARNING_SECONDS = 900L
         const val MAX_BACKOFF_EXPONENT = 16
     }
 }

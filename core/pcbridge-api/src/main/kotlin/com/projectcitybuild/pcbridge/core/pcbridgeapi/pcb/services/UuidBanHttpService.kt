@@ -1,5 +1,6 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services
 
+import com.google.gson.JsonElement
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.toDomain
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
@@ -20,7 +21,7 @@ class UuidBanHttpService(
                 retrofit.pcb().createUuidBan(
                     payload.toRequestBody("application/json".toMediaType()),
                 )
-            }.toDomain()
+            }
     }
 
     suspend fun get(

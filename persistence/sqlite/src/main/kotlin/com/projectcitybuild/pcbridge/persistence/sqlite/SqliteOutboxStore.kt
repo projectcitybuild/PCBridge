@@ -1,8 +1,10 @@
-package com.projectcitybuild.pcbridge.app.paperplugin.assembly
+package com.projectcitybuild.pcbridge.persistence.sqlite
 
+import com.google.gson.JsonParser
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxStore
 import com.projectcitybuild.pcbridge.core.outbox.contracts.PersistenceFailure
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.outbox.data.OutboxMetrics
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxStatus
 import com.projectcitybuild.pcbridge.core.persistence.sqlite.SqlitePersistenceStore
 import com.projectcitybuild.pcbridge.features.bans.domain.LocalBanStore
@@ -203,52 +205,190 @@ class SqliteOutboxStore(
         findEvent(eventId)
     }
 
+    override suspend fun getMetrics(): OutboxMetrics = withDatabase {
+        connection
+            .prepareStatement(
+                """
+                SELECT
+                    SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) AS pending_count,
+                    MIN(CASE WHEN status IN (?, ?) THEN created_at END) AS oldest_pending_at,
+                    SUM(CASE WHEN status IN (?, ?) THEN attempts ELSE 0 END) AS retry_count,
+                    SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS failed_count,
+                    MAX(delivered_at) AS last_delivered_at
+                FROM outbox_events
+                """.trimIndent(),
+            ).use { statement ->
+                statement.setString(1, OutboxStatus.PENDING.name)
+                statement.setString(2, OutboxStatus.IN_FLIGHT.name)
+                statement.setString(3, OutboxStatus.PENDING.name)
+                statement.setString(4, OutboxStatus.IN_FLIGHT.name)
+                statement.setString(5, OutboxStatus.PENDING.name)
+                statement.setString(6, OutboxStatus.IN_FLIGHT.name)
+                statement.setString(7, OutboxStatus.FAILED.name)
+                statement.executeQuery().use { result ->
+                    check(result.next())
+                    val oldestPendingAt = result.getLong("oldest_pending_at")
+                        .takeUnless { result.wasNull() }
+                        ?.let(Instant::ofEpochMilli)
+                    val lastDeliveredAt = result.getLong("last_delivered_at")
+                        .takeUnless { result.wasNull() }
+                        ?.let(Instant::ofEpochMilli)
+                    OutboxMetrics(
+                        pendingCount = result.getLong("pending_count"),
+                        oldestPendingAt = oldestPendingAt,
+                        retryCount = result.getLong("retry_count"),
+                        permanentlyFailedCount = result.getLong("failed_count"),
+                        lastSuccessfulDeliveryAt = lastDeliveredAt,
+                    )
+                }
+            }
+    }
+
     override suspend fun createBanAndOutboxEvent(
         ban: LocalBan,
-        event: OutboxEvent,
-    ) = withDatabase {
-        require(event.id == ban.eventId) { "Ban and outbox event IDs must match" }
-        require(event.eventType == BAN_EVENT_TYPE) { "Ban outbox event has an unexpected event type" }
+        eventFactory: (LocalBan) -> OutboxEvent,
+    ): LocalBan = withDatabase {
         database.transaction {
-            require(findEvent(event.id) == null) { "Ban event ${event.id} already exists" }
             val activeBan = connection
                 .prepareStatement(
                     """
                     SELECT 1 FROM local_bans
-                    WHERE player_uuid = ? AND sync_status != ?
+                    WHERE player_uuid = ? AND unbanned_at IS NULL
                         AND (expires_at IS NULL OR expires_at > ?)
                     LIMIT 1
                     """.trimIndent(),
                 ).use { statement ->
                     statement.setString(1, ban.playerUuid.toString())
-                    statement.setString(2, BanSyncStatus.SYNCED.name)
-                    statement.setLong(3, ban.createdAt.toEpochMilli())
+                    statement.setLong(2, ban.createdAt.toEpochMilli())
                     statement.executeQuery().use { it.next() }
                 }
             if (activeBan) throw LocalBanAlreadyExists()
+            val storedBan = ban.copy(stateVersion = nextStateVersion(ban.playerUuid))
+            val event = eventFactory(storedBan)
+            require(event.id == storedBan.eventId) { "Ban and outbox event IDs must match" }
+            require(event.eventType == BAN_EVENT_TYPE) { "Ban outbox event has an unexpected event type" }
+            require(findEvent(event.id) == null) { "Ban event ${event.id} already exists" }
             connection
                 .prepareStatement(
                     """
                     INSERT INTO local_bans (
                         event_id, player_uuid, player_alias, banner_uuid, banner_alias,
-                        reason, additional_info, created_at, expires_at, ip_address, sync_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        reason, additional_info, created_at, expires_at, ip_address,
+                        state_version, unbanned_at, sync_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """.trimIndent(),
                 ).use { statement ->
-                    statement.setString(1, ban.eventId.toString())
-                    statement.setString(2, ban.playerUuid.toString())
-                    statement.setString(3, ban.playerAlias)
-                    statement.setString(4, ban.bannerUuid?.toString())
-                    statement.setString(5, ban.bannerAlias)
-                    statement.setString(6, ban.reason)
-                    statement.setString(7, ban.additionalInfo)
-                    statement.setLong(8, ban.createdAt.toEpochMilli())
-                    statement.setNullableLong(9, ban.expiresAt?.toEpochMilli())
-                    statement.setString(10, ban.ipAddress)
-                    statement.setString(11, ban.syncStatus.name)
+                    statement.setString(1, storedBan.eventId.toString())
+                    statement.setString(2, storedBan.playerUuid.toString())
+                    statement.setString(3, storedBan.playerAlias)
+                    statement.setString(4, storedBan.bannerUuid?.toString())
+                    statement.setString(5, storedBan.bannerAlias)
+                    statement.setString(6, storedBan.reason)
+                    statement.setString(7, storedBan.additionalInfo)
+                    statement.setLong(8, storedBan.createdAt.toEpochMilli())
+                    statement.setNullableLong(9, storedBan.expiresAt?.toEpochMilli())
+                    statement.setString(10, storedBan.ipAddress)
+                    statement.setLong(11, storedBan.stateVersion)
+                    statement.setNullableLong(12, storedBan.unbannedAt?.toEpochMilli())
+                    statement.setString(13, storedBan.syncStatus.name)
                     statement.executeUpdate()
                 }
             insertEvent(event)
+            storedBan
+        }
+    }
+
+    override suspend fun unbanAndCreateOutboxEvent(
+        eventId: UUID,
+        playerUuid: UUID,
+        playerAlias: String,
+        unbannedAt: Instant,
+        eventFactory: (LocalBan) -> OutboxEvent,
+    ): LocalBan? = withDatabase {
+        database.transaction {
+            val activeBan = queryActiveBan(
+                predicate = "player_uuid = ?",
+                value = playerUuid.toString(),
+                now = unbannedAt,
+            )
+            val hasLocalHistory = connection
+                .prepareStatement("SELECT 1 FROM local_bans WHERE player_uuid = ? LIMIT 1")
+                .use { statement ->
+                    statement.setString(1, playerUuid.toString())
+                    statement.executeQuery().use { it.next() }
+                }
+            if (activeBan == null && hasLocalHistory) return@transaction null
+            val updatedBan = if (activeBan == null) {
+                LocalBan(
+                    eventId = eventId,
+                    playerUuid = playerUuid,
+                    playerAlias = playerAlias,
+                    bannerUuid = null,
+                    bannerAlias = null,
+                    reason = "",
+                    additionalInfo = null,
+                    createdAt = unbannedAt,
+                    stateVersion = nextStateVersion(playerUuid),
+                    unbannedAt = unbannedAt,
+                )
+            } else {
+                activeBan.copy(
+                    stateVersion = nextStateVersion(playerUuid),
+                    unbannedAt = unbannedAt,
+                    syncStatus = BanSyncStatus.PENDING_SYNC,
+                )
+            }
+            val event = eventFactory(updatedBan)
+            require(event.id == eventId) { "Unban and outbox event IDs must match" }
+            if (activeBan != null) {
+                require(event.id != activeBan.eventId) { "Unban and ban event IDs must differ" }
+            }
+            require(event.eventType == BAN_UNBAN_EVENT_TYPE) { "Unban outbox event has an unexpected event type" }
+            require(findEvent(event.id) == null) { "Unban event ${event.id} already exists" }
+            if (activeBan == null) {
+                connection
+                    .prepareStatement(
+                        """
+                        INSERT INTO local_bans (
+                            event_id, player_uuid, player_alias, banner_uuid, banner_alias,
+                            reason, additional_info, created_at, expires_at, ip_address,
+                            state_version, unbanned_at, sync_status
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """.trimIndent(),
+                    ).use { statement ->
+                        statement.setString(1, updatedBan.eventId.toString())
+                        statement.setString(2, updatedBan.playerUuid.toString())
+                        statement.setString(3, updatedBan.playerAlias)
+                        statement.setString(4, null)
+                        statement.setString(5, null)
+                        statement.setString(6, updatedBan.reason)
+                        statement.setString(7, null)
+                        statement.setLong(8, updatedBan.createdAt.toEpochMilli())
+                        statement.setNullableLong(9, null)
+                        statement.setString(10, null)
+                        statement.setLong(11, updatedBan.stateVersion)
+                        statement.setLong(12, updatedBan.unbannedAt!!.toEpochMilli())
+                        statement.setString(13, updatedBan.syncStatus.name)
+                        statement.executeUpdate()
+                    }
+            } else {
+                connection
+                    .prepareStatement(
+                        """
+                        UPDATE local_bans
+                        SET state_version = ?, unbanned_at = ?, sync_status = ?, last_error = NULL
+                        WHERE event_id = ? AND unbanned_at IS NULL
+                        """.trimIndent(),
+                    ).use { statement ->
+                        statement.setLong(1, updatedBan.stateVersion)
+                        statement.setLong(2, unbannedAt.toEpochMilli())
+                        statement.setString(3, BanSyncStatus.PENDING_SYNC.name)
+                        statement.setString(4, activeBan.eventId.toString())
+                        check(statement.executeUpdate() == 1) { "Local ban changed while it was being unbanned" }
+                    }
+            }
+            insertEvent(event)
+            updatedBan
         }
     }
 
@@ -287,22 +427,58 @@ class SqliteOutboxStore(
         eventId: UUID,
         error: String,
     ) = withDatabase {
-        connection
-            .prepareStatement(
-                "UPDATE local_bans SET sync_status = ?, last_error = ? WHERE event_id = ?",
-            ).use { statement ->
-                statement.setString(1, BanSyncStatus.SYNC_FAILED.name)
-                statement.setString(2, error.take(MAX_ERROR_LENGTH))
-                statement.setString(3, eventId.toString())
-                statement.executeUpdate()
-            }
+        val state = eventState(eventId)
+        if (state == null) {
+            connection
+                .prepareStatement(
+                    "UPDATE local_bans SET sync_status = ?, last_error = ? WHERE event_id = ?",
+                ).use { statement ->
+                    statement.setString(1, BanSyncStatus.SYNC_FAILED.name)
+                    statement.setString(2, error.take(MAX_ERROR_LENGTH))
+                    statement.setString(3, eventId.toString())
+                    statement.executeUpdate()
+                }
+        } else {
+            val (playerUuid, stateVersion) = state
+            connection
+                .prepareStatement(
+                    """
+                    UPDATE local_bans SET sync_status = ?, last_error = ?
+                    WHERE player_uuid = ? AND state_version = ?
+                    """.trimIndent(),
+                ).use { statement ->
+                    statement.setString(1, BanSyncStatus.SYNC_FAILED.name)
+                    statement.setString(2, error.take(MAX_ERROR_LENGTH))
+                    statement.setString(3, playerUuid)
+                    statement.setLong(4, stateVersion)
+                    statement.executeUpdate()
+                }
+        }
         Unit
     }
 
     override suspend fun removeAfterRemoteConfirmation(eventId: UUID) = withDatabase {
-        connection.prepareStatement("DELETE FROM local_bans WHERE event_id = ?").use { statement ->
-            statement.setString(1, eventId.toString())
-            statement.executeUpdate()
+        val state = eventState(eventId)
+        if (state == null) {
+            connection.prepareStatement(
+                "UPDATE local_bans SET sync_status = ?, last_error = NULL WHERE event_id = ?",
+            ).use { statement ->
+                statement.setString(1, BanSyncStatus.SYNCED.name)
+                statement.setString(2, eventId.toString())
+                statement.executeUpdate()
+            }
+        } else {
+            connection.prepareStatement(
+                """
+                UPDATE local_bans SET sync_status = ?, last_error = NULL
+                WHERE player_uuid = ? AND state_version = ?
+                """.trimIndent(),
+            ).use { statement ->
+                statement.setString(1, BanSyncStatus.SYNCED.name)
+                statement.setString(2, state.first)
+                statement.setLong(3, state.second)
+                statement.executeUpdate()
+            }
         }
         Unit
     }
@@ -341,6 +517,32 @@ class SqliteOutboxStore(
             }
     }
 
+    private fun nextStateVersion(playerUuid: UUID): Long = connection.prepareStatement(
+        "SELECT COALESCE(MAX(state_version), 0) + 1 FROM local_bans WHERE player_uuid = ?",
+    ).use { statement ->
+        statement.setString(1, playerUuid.toString())
+        statement.executeQuery().use { result ->
+            check(result.next())
+            result.getLong(1)
+        }
+    }
+
+    private fun eventState(eventId: UUID): Pair<String, Long>? {
+        val event = findEvent(eventId) ?: return null
+        val payload = runCatching {
+            JsonParser.parseString(event.payload)
+                .asJsonObject
+                .getAsJsonObject("payload")
+        }.getOrNull() ?: return null
+        val uuid = payload.get("banned_uuid")
+            ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+            ?.asString ?: return null
+        val version = payload.get("state_version")
+            ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
+            ?.asLong ?: 0L
+        return uuid to version
+    }
+
     private fun findEvent(eventId: UUID): OutboxEvent? =
         connection.prepareStatement("SELECT * FROM outbox_events WHERE id = ?").use { statement ->
             statement.setString(1, eventId.toString())
@@ -367,13 +569,12 @@ class SqliteOutboxStore(
         .prepareStatement(
             """
             SELECT * FROM local_bans
-            WHERE $predicate AND sync_status != ? AND (expires_at IS NULL OR expires_at > ?)
+            WHERE $predicate AND unbanned_at IS NULL AND (expires_at IS NULL OR expires_at > ?)
             ORDER BY created_at DESC LIMIT 1
             """.trimIndent(),
         ).use { statement ->
             statement.setString(1, value)
-            statement.setString(2, BanSyncStatus.SYNCED.name)
-            statement.setLong(3, now.toEpochMilli())
+            statement.setLong(2, now.toEpochMilli())
             statement.executeQuery().use { result ->
                 if (result.next()) result.toLocalBan() else null
             }
@@ -405,6 +606,8 @@ class SqliteOutboxStore(
         createdAt = Instant.ofEpochMilli(getLong("created_at")),
         expiresAt = getNullableLong("expires_at")?.let(Instant::ofEpochMilli),
         ipAddress = getString("ip_address"),
+        stateVersion = getLong("state_version"),
+        unbannedAt = getNullableLong("unbanned_at")?.let(Instant::ofEpochMilli),
         syncStatus = BanSyncStatus.valueOf(getString("sync_status")),
     )
 
@@ -487,6 +690,8 @@ class SqliteOutboxStore(
                         created_at INTEGER NOT NULL,
                         expires_at INTEGER,
                         ip_address TEXT,
+                        state_version INTEGER NOT NULL DEFAULT 0,
+                        unbanned_at INTEGER,
                         sync_status TEXT NOT NULL CHECK (
                             sync_status IN ('PENDING_SYNC','SYNCED','SYNC_FAILED')
                         ),
@@ -495,6 +700,14 @@ class SqliteOutboxStore(
                     )
                     """.trimIndent(),
                 )
+                if (version in 1 until SCHEMA_VERSION) {
+                    if (!hasColumn("local_bans", "state_version")) {
+                        statement.execute("ALTER TABLE local_bans ADD COLUMN state_version INTEGER NOT NULL DEFAULT 0")
+                    }
+                    if (!hasColumn("local_bans", "unbanned_at")) {
+                        statement.execute("ALTER TABLE local_bans ADD COLUMN unbanned_at INTEGER")
+                    }
+                }
                 statement.execute("CREATE INDEX IF NOT EXISTS idx_local_bans_player ON local_bans(player_uuid)")
                 statement.execute("CREATE INDEX IF NOT EXISTS idx_local_bans_expiry ON local_bans(expires_at)")
                 statement.execute("CREATE INDEX IF NOT EXISTS idx_local_bans_sync ON local_bans(sync_status)")
@@ -506,8 +719,21 @@ class SqliteOutboxStore(
     }
 
     private companion object {
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 3
         const val MAX_ERROR_LENGTH = 2_000
         const val BAN_EVENT_TYPE = "ban.create"
+        const val BAN_UNBAN_EVENT_TYPE = "ban.unban"
+    }
+
+    private fun hasColumn(
+        table: String,
+        column: String,
+    ): Boolean = connection.createStatement().use { statement ->
+        statement.executeQuery("PRAGMA table_info($table)").use { result ->
+            while (result.next()) {
+                if (result.getString("name") == column) return@use true
+            }
+            false
+        }
     }
 }

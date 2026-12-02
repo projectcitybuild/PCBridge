@@ -3,7 +3,6 @@ package com.projectcitybuild.pcbridge.app.paperplugin
 import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
 import com.google.gson.JsonElement
 import com.google.gson.reflect.TypeToken
-import com.projectcitybuild.pcbridge.app.paperplugin.assembly.SqliteOutboxStore
 import com.projectcitybuild.pcbridge.app.paperplugin.assembly.WorldBorderRandomTeleportConstraintProvider
 import com.projectcitybuild.pcbridge.core.datetime.services.DateTimeFormatter
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
@@ -26,6 +25,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.playerdb.PlayerDbHttp
 import com.projectcitybuild.pcbridge.core.persistence.sqlite.SqlitePersistenceStore
+import com.projectcitybuild.pcbridge.persistence.sqlite.SqliteOutboxStore
 import com.projectcitybuild.pcbridge.core.utils.PeriodicRunner
 import com.projectcitybuild.pcbridge.features.announcements.announcementsModule
 import com.projectcitybuild.pcbridge.features.audit.auditModule

@@ -9,8 +9,16 @@ import java.util.UUID
 interface LocalBanStore {
     suspend fun createBanAndOutboxEvent(
         ban: LocalBan,
-        event: OutboxEvent,
-    )
+        eventFactory: (LocalBan) -> OutboxEvent,
+    ): LocalBan
+
+    suspend fun unbanAndCreateOutboxEvent(
+        eventId: UUID,
+        playerUuid: UUID,
+        playerAlias: String,
+        unbannedAt: Instant,
+        eventFactory: (LocalBan) -> OutboxEvent,
+    ): LocalBan?
 
     suspend fun findActiveByUuid(
         playerUuid: UUID,

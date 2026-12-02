@@ -51,13 +51,15 @@ class VoteHttpServiceTest {
             assertEquals("Bearer test-token", request.getHeader("Authorization"))
             val payload = JsonParser.parseString(request.body.readUtf8()).asJsonObject
             assertEquals("8a59bca2-3904-4a12-a146-0f73499e786d", payload.get("event_id").asString)
-            assertEquals("652a2bc4-e8cd-405d-b7b6-98156ee2dc09", payload.get("player_uuid").asString)
-            assertEquals("ExamplePlayer", payload.get("username").asString)
-            assertEquals("ExampleVoteSite", payload.get("service_name").asString)
-            assertEquals("203.0.113.10", payload.get("address").asString)
-            assertEquals(1735689600123L, payload.get("timestamp").asLong)
+            assertEquals("minecraft.vote", payload.get("event_type").asString)
+            val vote = payload.getAsJsonObject("payload")
+            assertEquals("652a2bc4-e8cd-405d-b7b6-98156ee2dc09", vote.get("player_uuid").asString)
+            assertEquals("ExamplePlayer", vote.get("username").asString)
+            assertEquals("ExampleVoteSite", vote.get("service_name").asString)
+            assertEquals("203.0.113.10", vote.get("address").asString)
+            assertEquals(1735689600123L, vote.get("timestamp").asLong)
             assertNull(payload.get("server_id"))
-            assertFalse(payload.has("additional_data"))
+            assertFalse(vote.has("additional_data"))
         }
     }
 

@@ -54,25 +54,25 @@ class CreateUuidBan(
             additionalInfo = additionalInfo,
             createdAt = createdAt,
         )
-        val event = OutboxEvent(
-            id = eventId,
-            eventType = BAN_EVENT_TYPE,
-            payload = banEventPayload(ban),
-            payloadVersion = 1,
-            createdAt = createdAt,
-            nextAttemptAt = createdAt,
-        )
         try {
-            localBanStore.createBanAndOutboxEvent(ban, event)
+            val storedBan = localBanStore.createBanAndOutboxEvent(ban) { versionedBan ->
+                OutboxEvent(
+                    id = eventId,
+                    eventType = BAN_EVENT_TYPE,
+                    payload = banEventPayload(versionedBan),
+                    payloadVersion = 1,
+                    createdAt = createdAt,
+                    nextAttemptAt = createdAt,
+                )
+            }
+            return@trace Creation(
+                ban = storedBan,
+                bannedUuid = uuid,
+                eventId = eventId,
+            )
         } catch (_: LocalBanAlreadyExists) {
             throw PlayerAlreadyBanned()
         }
-
-        return@trace Creation(
-            ban = ban,
-            bannedUuid = uuid,
-            eventId = eventId,
-        )
     }
 
     private fun banEventPayload(ban: LocalBan): String {
@@ -85,6 +85,7 @@ class CreateUuidBan(
             addProperty("additional_info", ban.additionalInfo)
             addProperty("created_at", ban.createdAt.toString())
             add("expires_at", null)
+            addProperty("state_version", ban.stateVersion)
         }
         return JsonObject()
             .apply {

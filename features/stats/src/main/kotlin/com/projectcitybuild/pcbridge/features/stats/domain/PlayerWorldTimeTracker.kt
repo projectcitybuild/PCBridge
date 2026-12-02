@@ -78,6 +78,10 @@ internal class PlayerWorldTimeTracker(
         }
     }
 
+    fun pendingEntryCount(): Int = synchronized(lock) {
+        pendingMillis.size + active.size
+    }
+
     private fun checkpointActiveIntervals() {
         val now = nanoTime()
         active.forEach { (playerUuid, interval) ->

@@ -4,8 +4,10 @@ import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.features.bans.domain.actions.CheckBan
 import com.projectcitybuild.pcbridge.features.bans.domain.actions.CreateUuidBan
+import com.projectcitybuild.pcbridge.features.bans.domain.actions.UnbanUuid
 import com.projectcitybuild.pcbridge.features.bans.domain.services.BanOutboxHandler
 import com.projectcitybuild.pcbridge.features.bans.hooks.commands.BanCommand
+import com.projectcitybuild.pcbridge.features.bans.hooks.commands.UnbanCommand
 import com.projectcitybuild.pcbridge.features.bans.hooks.listeners.BanDialogListener
 import com.projectcitybuild.pcbridge.features.bans.hooks.listeners.BanWebhookListener
 import com.projectcitybuild.pcbridge.features.bans.hooks.middleware.BanConnectionMiddleware
@@ -21,7 +23,10 @@ import org.koin.dsl.module
 val bansModule =
     module {
         paperFeature("bans") {
-            commands(get<BanCommand>())
+            commands(
+                get<BanCommand>(),
+                get<UnbanCommand>(),
+            )
             listeners(
                 get<BanWebhookListener>(),
                 get<BanDialogListener>(),
@@ -52,4 +57,12 @@ val bansModule =
         }
 
         factoryOf(::CreateUuidBan)
+        factoryOf(::UnbanUuid)
+        factory {
+            UnbanCommand(
+                plugin = get(),
+                unbanUuid = get(),
+                taskExecutor = get<CommandTaskExecutor>(),
+            )
+        }
     }

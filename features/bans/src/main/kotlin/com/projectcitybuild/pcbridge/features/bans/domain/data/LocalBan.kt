@@ -14,5 +14,7 @@ data class LocalBan(
     val createdAt: Instant,
     val expiresAt: Instant? = null,
     val ipAddress: String? = null,
+    val stateVersion: Long = 0,
+    val unbannedAt: Instant? = null,
     val syncStatus: BanSyncStatus = BanSyncStatus.PENDING_SYNC,
 )

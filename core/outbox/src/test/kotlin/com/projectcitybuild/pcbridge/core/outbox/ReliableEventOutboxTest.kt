@@ -5,6 +5,7 @@ import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxStore
 import com.projectcitybuild.pcbridge.core.outbox.data.ImmediateDeliveryResult
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.outbox.data.OutboxMetrics
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxStatus
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import kotlinx.coroutines.CompletableDeferred
@@ -84,6 +85,25 @@ class ReliableEventOutboxTest {
         assertTrue(outbox.replayFailed(event.id))
         assertEquals(OutboxStatus.PENDING, store.findById(event.id)?.status)
         assertFalse(outbox.replayFailed(event.id))
+    }
+
+    @Test
+    fun `unsupported payload version is permanently failed without invoking handler`() = runTest {
+        val store = InMemoryOutboxStore()
+        val event = event().copy(payloadVersion = 2)
+        val deliveries = AtomicInteger()
+        val outbox = outbox(
+            store,
+            handler {
+                deliveries.incrementAndGet()
+                OutboxDelivery.Delivered
+            },
+        )
+
+        assertEquals(ImmediateDeliveryResult.FAILED, outbox.submitImmediately(event))
+        assertEquals(0, deliveries.get())
+        assertEquals(OutboxStatus.FAILED, store.findById(event.id)?.status)
+        assertTrue(store.findById(event.id)?.lastError?.contains("Unsupported payload version 2") == true)
     }
 
     @Test
@@ -261,5 +281,18 @@ class ReliableEventOutboxTest {
         }
 
         override suspend fun findById(eventId: UUID): OutboxEvent? = records[eventId]
+
+        override suspend fun getMetrics(): OutboxMetrics {
+            val pending = records.values.filter {
+                it.status == OutboxStatus.PENDING || it.status == OutboxStatus.IN_FLIGHT
+            }
+            return OutboxMetrics(
+                pendingCount = pending.size.toLong(),
+                oldestPendingAt = pending.minOfOrNull(OutboxEvent::createdAt),
+                retryCount = pending.sumOf { it.attempts.toLong() },
+                permanentlyFailedCount = records.values.count { it.status == OutboxStatus.FAILED }.toLong(),
+                lastSuccessfulDeliveryAt = records.values.mapNotNull(OutboxEvent::deliveredAt).maxOrNull(),
+            )
+        }
     }
 }
