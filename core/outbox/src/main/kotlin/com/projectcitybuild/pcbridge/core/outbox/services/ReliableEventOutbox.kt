@@ -1,0 +1,197 @@
+package com.projectcitybuild.pcbridge.core.outbox.services
+
+import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
+import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
+import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxStore
+import com.projectcitybuild.pcbridge.core.outbox.data.ImmediateDeliveryResult
+import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.outbox.data.OutboxStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Clock
+import java.util.UUID
+import java.util.logging.Level
+import java.util.logging.Logger
+import kotlin.random.Random
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
+
+class ReliableEventOutbox(
+    private val store: OutboxStore,
+    private val handlers: Map<String, OutboxEventHandler>,
+    private val logger: Logger,
+    private val clock: Clock = Clock.systemUTC(),
+    private val random: Random = Random.Default,
+    private val immediateDeliveryTimeout: Duration = 5.seconds,
+    private val leaseDuration: Duration = 30.seconds,
+    private val pollInterval: Duration = 1.seconds,
+    private val batchSize: Int = 50,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lifecycleMutex = Mutex()
+    private var worker: Job? = null
+
+    suspend fun enqueue(event: OutboxEvent) {
+        store.enqueue(event)
+    }
+
+    suspend fun findById(eventId: UUID): OutboxEvent? = store.findById(eventId)
+
+    suspend fun replayFailed(eventId: UUID): Boolean = store.replayFailed(eventId, clock.instant())
+
+    suspend fun submitImmediately(event: OutboxEvent): ImmediateDeliveryResult {
+        store.enqueue(event)
+
+        val current = store.findById(event.id)
+            ?: error("Outbox store did not retain event ${event.id}")
+
+        return when (current.status) {
+            OutboxStatus.DELIVERED -> {
+                ImmediateDeliveryResult.DELIVERED
+            }
+            OutboxStatus.FAILED -> {
+                ImmediateDeliveryResult.FAILED
+            }
+            OutboxStatus.PENDING, OutboxStatus.IN_FLIGHT -> {
+                withTimeoutOrNull(immediateDeliveryTimeout) {
+                    deliver(current.id)
+                } ?: ImmediateDeliveryResult.PENDING
+            }
+        }
+    }
+
+    suspend fun start() = lifecycleMutex.withLock {
+        if (worker?.isActive == true) return@withLock
+
+        store.recoverExpiredLeases(clock.instant())
+        worker = scope.launch {
+            while (isActive) {
+                try {
+                    store.recoverExpiredLeases(clock.instant())
+                    val due = store.findDueEvents(batchSize, clock.instant())
+                    due.forEach { event ->
+                        try {
+                            deliver(event.id)
+                        } catch (cancellation: CancellationException) {
+                            throw cancellation
+                        } catch (failure: Exception) {
+                            logger.log(Level.SEVERE, "Failed to process outbox event ${event.id}", failure)
+                        }
+                    }
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (failure: Exception) {
+                    logger.log(Level.SEVERE, "Failed to scan the event outbox", failure)
+                }
+                delay(pollInterval)
+            }
+        }
+    }
+
+    suspend fun stop() = lifecycleMutex.withLock {
+        val current = worker.also { worker = null }
+        current?.cancelAndJoin()
+        scope.coroutineContext[Job]?.cancel()
+    }
+
+    private suspend fun deliver(eventId: UUID): ImmediateDeliveryResult {
+        val now = clock.instant()
+        if (!store.claim(eventId, now, now.plus(leaseDuration.toJavaDuration()))) {
+            return when (store.findById(eventId)?.status) {
+                OutboxStatus.DELIVERED -> ImmediateDeliveryResult.DELIVERED
+                OutboxStatus.FAILED -> ImmediateDeliveryResult.FAILED
+                else -> ImmediateDeliveryResult.PENDING
+            }
+        }
+
+        val event = store.findById(eventId)
+            ?: error("Claimed outbox event $eventId no longer exists")
+        val handler = handlers[event.eventType]
+        if (handler == null) {
+            store.markFailed(eventId, "No handler registered for event type '${event.eventType}'")
+            return ImmediateDeliveryResult.FAILED
+        }
+
+        val delivery = try {
+            withTimeoutOrNull(leaseDuration) { handler.deliver(event) }
+                ?: OutboxDelivery.Retryable("Event delivery timed out")
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (failure: Exception) {
+            OutboxDelivery.Retryable(
+                error = failure.message ?: failure.javaClass.simpleName,
+            )
+        }
+        return when (delivery) {
+            OutboxDelivery.Delivered -> {
+                store.markDelivered(eventId, clock.instant())
+                ImmediateDeliveryResult.DELIVERED
+            }
+            is OutboxDelivery.PermanentFailure -> {
+                try {
+                    handler.onPermanentFailure(event, delivery.error)
+                    store.markFailed(eventId, delivery.error)
+                    ImmediateDeliveryResult.FAILED
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (failure: Exception) {
+                    scheduleRetry(event, failure.message ?: failure.javaClass.simpleName)
+                }
+            }
+            is OutboxDelivery.Retryable -> {
+                scheduleRetry(event, delivery.error, delivery.retryAfter)
+            }
+        }
+    }
+
+    private suspend fun scheduleRetry(
+        event: OutboxEvent,
+        error: String,
+        retryAfter: Duration? = null,
+    ): ImmediateDeliveryResult {
+        val attempts = event.attempts + 1
+        val delay = retryDelay(attempts, retryAfter)
+        store.scheduleRetry(
+            eventId = event.id,
+            attempts = attempts,
+            nextAttemptAt = clock.instant().plus(delay.toJavaDuration()),
+            error = error,
+        )
+        return ImmediateDeliveryResult.PENDING
+    }
+
+    private fun retryDelay(
+        attempts: Int,
+        retryAfter: Duration?,
+    ): Duration {
+        val exponent = (attempts - 1).coerceIn(0, MAX_BACKOFF_EXPONENT)
+        val ceiling = (INITIAL_RETRY_DELAY * (1L shl exponent).toDouble()).coerceAtMost(MAX_RETRY_DELAY)
+        val jittered = (ceiling.inWholeMilliseconds * random.nextDouble(0.5, 1.0))
+            .toLong()
+            .coerceAtLeast(1)
+        val requested = retryAfter?.inWholeMilliseconds?.coerceAtLeast(0) ?: 0
+        return if (retryAfter != null) {
+            maxOf(jittered, requested).milliseconds
+        } else {
+            jittered.milliseconds.coerceAtMost(MAX_RETRY_DELAY)
+        }
+    }
+
+    private companion object {
+        val INITIAL_RETRY_DELAY = 2.seconds
+        val MAX_RETRY_DELAY = 60.seconds * 15
+        const val MAX_BACKOFF_EXPONENT = 16
+    }
+}

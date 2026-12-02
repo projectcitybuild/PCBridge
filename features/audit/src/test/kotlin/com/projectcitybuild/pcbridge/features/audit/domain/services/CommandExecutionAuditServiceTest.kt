@@ -2,19 +2,22 @@ package com.projectcitybuild.pcbridge.features.audit.domain.services
 
 import com.google.gson.reflect.TypeToken
 import com.projectcitybuild.pcbridge.core.filestorage.JsonFileStorage
-import com.projectcitybuild.pcbridge.core.observability.logging.Logger
+import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import java.io.File
-import java.io.IOException
 import java.nio.file.Path
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 
 class CommandExecutionAuditServiceTest {
@@ -22,36 +25,62 @@ class CommandExecutionAuditServiceTest {
     lateinit var tempDir: Path
 
     @Test
-    fun `failed batch is retried with the same event id and removed after delivery`() = runBlocking {
-        Logger.configure("command-execution-audit-test")
-        val file = File(tempDir.toFile(), "outbox.json")
-        val storage = JsonFileStorage<List<CommandExecutionEvent>>(
-            object : TypeToken<List<CommandExecutionEvent>>() {},
-        )
-        val attempts = AtomicInteger()
-        val delivered = CompletableDeferred<CommandExecutionEvent>()
-        val event = event()
-        val service = CommandExecutionAuditService(
-            outboxFile = file,
-            storage = storage,
-            sendBatch = { batch ->
-                if (attempts.incrementAndGet() == 1) {
-                    throw IOException("temporary outage")
-                }
-                delivered.complete(batch.events.single())
-            },
-            retryDelay = 1.milliseconds,
-            pollInterval = 1.milliseconds,
-        )
+    fun `record persists command event in the shared outbox`() = runTest {
+        val outbox = mock<ReliableEventOutbox>()
+        val file = tempDir.resolve("empty-outbox.json").toFile()
+        val service = service(file, outbox)
+        val commandEvent = event()
 
-        service.record(event)
-
-        assertEquals(event.id, withTimeout(2_000) { delivered.await() }.id)
+        service.record(commandEvent)
         service.onShutdown()
 
-        assertEquals(2, attempts.get())
-        assertEquals(emptyList<CommandExecutionEvent>(), storage.read(file))
+        val captured = argumentCaptor<OutboxEvent>()
+        verify(outbox).enqueue(captured.capture())
+        assertEquals(UUID.fromString(commandEvent.id), captured.firstValue.id)
+        assertEquals("command.execution", captured.firstValue.eventType)
+        assertEquals(
+            commandEvent.id,
+            com.google.gson.JsonParser
+                .parseString(captured.firstValue.payload)
+                .asJsonObject
+                .get("id")
+                .asString,
+        )
     }
+
+    @Test
+    fun `legacy audit events migrate before the old file is removed`() = runTest {
+        val outbox = mock<ReliableEventOutbox>()
+        val file = tempDir.resolve("legacy-outbox.json").toFile()
+        val storage = storage()
+        val commandEvent = event()
+        storage.write(file, listOf(commandEvent))
+        val service = service(file, outbox)
+
+        withTimeout(2_000.milliseconds) {
+            while (file.exists()) delay(1.milliseconds)
+        }
+        service.onShutdown()
+
+        val captured = argumentCaptor<OutboxEvent>()
+        verify(outbox).enqueue(captured.capture())
+        assertEquals(UUID.fromString(commandEvent.id), captured.firstValue.id)
+        assertFalse(file.exists())
+    }
+
+    private fun service(
+        file: File,
+        outbox: ReliableEventOutbox,
+    ) = CommandExecutionAuditService(
+        outboxFile = file,
+        storage = storage(),
+        outbox = outbox,
+        retryDelay = kotlin.time.Duration.parse("1ms"),
+    )
+
+    private fun storage() = JsonFileStorage<List<CommandExecutionEvent>>(
+        object : TypeToken<List<CommandExecutionEvent>>() {},
+    )
 
     private fun event() = CommandExecutionEvent(
         id = UUID.randomUUID().toString(),

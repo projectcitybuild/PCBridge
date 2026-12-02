@@ -23,16 +23,16 @@ class CommandExecutionAuditListener(
     private val auditService: CommandExecutionAuditService,
 ) : Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    fun onPlayerCommand(event: PlayerCommandPreprocessEvent) {
+    suspend fun onPlayerCommand(event: PlayerCommandPreprocessEvent) {
         audit(event.player, event.message)
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    fun onServerCommand(event: ServerCommandEvent) {
+    suspend fun onServerCommand(event: ServerCommandEvent) {
         audit(event.sender, event.command)
     }
 
-    private fun audit(
+    private suspend fun audit(
         sender: CommandSender,
         input: String,
     ) {
@@ -118,5 +118,5 @@ private val SENSITIVE_ARGUMENT_COMMANDS = setOf(
 )
 
 private val SENSITIVE_ARGUMENT_PATTERN = Regex(
-    """(?i)((?:--?)?(?:password|passwd|token|secret|code|pin|api[_-]?key)\s*(?:=|:|\s)\s*)("[^"]*"|'[^']*'|\S+)""",
+    """(?i)((?:--?)?(?:password|passwd|token|secret|code|pin|api[_-]?key)\s*[=:\s]\s*)("[^"]*"|'[^']*'|\S+)""",
 )

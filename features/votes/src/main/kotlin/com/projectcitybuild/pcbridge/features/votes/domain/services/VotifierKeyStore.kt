@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.features.votes
+package com.projectcitybuild.pcbridge.features.votes.domain.services
 
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files

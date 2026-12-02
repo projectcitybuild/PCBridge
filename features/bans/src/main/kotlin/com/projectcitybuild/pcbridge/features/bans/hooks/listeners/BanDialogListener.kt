@@ -3,7 +3,7 @@ package com.projectcitybuild.pcbridge.features.bans.hooks.listeners
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
-import com.projectcitybuild.pcbridge.core.support.component.sendMessageRich
+import com.projectcitybuild.pcbridge.core.outbox.contracts.PersistenceFailure
 import com.projectcitybuild.pcbridge.features.bans.bansTracer
 import com.projectcitybuild.pcbridge.features.bans.domain.actions.CreateUuidBan
 import com.projectcitybuild.pcbridge.features.bans.domain.utilities.toMiniMessage
@@ -22,78 +22,78 @@ class BanDialogListener(
     private val createUuidBan: CreateUuidBan,
 ) : Listener {
     @EventHandler
-    suspend fun onPlayerCustomClickEvent(event: PlayerCustomClickEvent) =
-        event.traced(bansTracer, this::class.java) {
-            if (!event.identifier.equals(CreateBanDialog.submitBanButtonKey)) return@traced
+    suspend fun onPlayerCustomClickEvent(event: PlayerCustomClickEvent) = event.traced(bansTracer, this::class.java) {
+        if (!event.identifier.equals(CreateBanDialog.submitBanButtonKey)) return@traced
 
-            val view = event.dialogResponseView
-            if (view == null) {
-                log.error { "DialogResponseView was null for ${event.identifier}" }
-                return@traced
-            }
-
-            val playerName = view.getText(CreateBanDialog.playerNameKey)?.trim()
-            val reason = view.getText(CreateBanDialog.reasonKey)?.trim()
-            val additionalInfo = view.getText(CreateBanDialog.additionalInfoKey)?.trim()
-
-            logSync.info(
-                "Dialog response received",
-                mapOf(
-                    "player_name" to playerName,
-                    "reason" to reason,
-                    "additional_info" to additionalInfo,
-                ),
-            )
-
-            val connection = event.commonConnection as? PlayerGameConnection
-            val bannerPlayer = connection?.player
-
-            if (playerName.isNullOrEmpty() || reason.isNullOrEmpty()) {
-                val dialog =
-                    CreateBanDialog.build(
-                        playerName,
-                        reason,
-                        additionalInfo,
-                        error =
-                            if (playerName.isNullOrEmpty()) {
-                                "Error: Player name cannot be empty"
-                            } else if (reason.isNullOrEmpty()) {
-                                "Error: Reason cannot be empty"
-                            } else {
-                                ""
-                            },
-                    )
-                bannerPlayer?.showDialog(dialog)
-                return@traced
-            }
-
-            val result =
-                try {
-                    createUuidBan.create(
-                        bannedAlias = playerName,
-                        bannerUuid = bannerPlayer?.uniqueId,
-                        bannerAlias = bannerPlayer?.name,
-                        reason = reason,
-                        additionalInfo = additionalInfo,
-                    )
-                } catch (_: CreateUuidBan.PlayerNotFound) {
-                    bannerPlayer?.sendMessageRich("<red>Error: Player not found</red>")
-                    return@traced
-                } catch (_: CreateUuidBan.PlayerAlreadyBanned) {
-                    bannerPlayer?.sendMessageRich("<red>Error: $playerName is already banned</red>")
-                    return@traced
-                } catch (e: CreateUuidBan.InvalidBanInput) {
-                    bannerPlayer?.sendMessageRich("<red>Error: ${e.message}</red>")
-                    return@traced
-                }
-
-            server.broadcast(l10n.bans.playerHasBeenBanned(playerName))
-
-            val bannedPlayer = server.onlinePlayer(uuid = result.bannedUuid)
-            bannedPlayer?.kick(
-                result.ban.toMiniMessage(),
-                PlayerKickEvent.Cause.BANNED,
-            )
-            bannerPlayer?.sendMessage(l10n.bans.clickToEditBan(result.editUrl))
+        val view = event.dialogResponseView
+        if (view == null) {
+            log.error { "DialogResponseView was null for ${event.identifier}" }
+            return@traced
         }
+
+        val playerName = view.getText(CreateBanDialog.playerNameKey)?.trim()
+        val reason = view.getText(CreateBanDialog.reasonKey)?.trim()
+        val additionalInfo = view.getText(CreateBanDialog.additionalInfoKey)?.trim()
+
+        logSync.info(
+            "Dialog response received",
+            mapOf(
+                "player_name" to playerName,
+                "reason" to reason,
+                "additional_info" to additionalInfo,
+            ),
+        )
+
+        val connection = event.commonConnection as? PlayerGameConnection
+        val bannerPlayer = connection?.player
+
+        if (playerName.isNullOrEmpty() || reason.isNullOrEmpty()) {
+            val dialog = CreateBanDialog.build(
+                playerName,
+                reason,
+                additionalInfo,
+                error = if (playerName.isNullOrEmpty()) {
+                    l10n.bans.errorPlayerNameCannotBeEmpty
+                } else if (reason.isNullOrEmpty()) {
+                    l10n.bans.errorBanReasonCannotBeEmpty
+                } else {
+                    null
+                },
+            )
+            bannerPlayer?.showDialog(dialog)
+            return@traced
+        }
+
+        val result = try {
+            createUuidBan.create(
+                bannedAlias = playerName,
+                bannerUuid = bannerPlayer?.uniqueId,
+                bannerAlias = bannerPlayer?.name,
+                reason = reason,
+                additionalInfo = additionalInfo,
+            )
+        } catch (_: CreateUuidBan.PlayerNotFound) {
+            bannerPlayer?.sendMessage(l10n.bans.errorPlayerNotFound)
+            return@traced
+        } catch (_: CreateUuidBan.PlayerAlreadyBanned) {
+            bannerPlayer?.sendMessage(l10n.bans.errorPlayerAlreadyBanned(playerName))
+            return@traced
+        } catch (e: CreateUuidBan.InvalidBanInput) {
+            bannerPlayer?.sendMessage(l10n.errors.errorWithMessage(e.message))
+            return@traced
+        } catch (failure: PersistenceFailure) {
+            log.error(failure) { "Could not persist the local ban for $playerName" }
+            bannerPlayer?.sendMessage(l10n.bans.errorBanCouldNotBeSavedLocally)
+            return@traced
+        }
+
+        server.broadcast(l10n.bans.playerHasBeenBanned(playerName))
+
+        val bannedPlayer = server.onlinePlayer(uuid = result.bannedUuid)
+        bannedPlayer?.kick(
+            result.ban.toMiniMessage(),
+            PlayerKickEvent.Cause.BANNED,
+        )
+        bannerPlayer?.sendMessage(l10n.bans.banSavedLocallyRemoteSyncPending(playerName))
+    }
 }

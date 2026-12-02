@@ -10,14 +10,12 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftHomeData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBanData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerHomeIndex200Response
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerKillStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerNicknameChangeStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpIndex200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerOpElevation
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequest
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftStatsRequest
+import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -60,17 +58,17 @@ internal interface PCBRequest {
 
     @POST("v3/server/stats")
     suspend fun incrementStats(
-        @Body players: StoreMinecraftStatsRequest,
+        @Body event: RequestBody,
     )
 
     @POST("v3/server/stats/kills")
-    suspend fun recordPlayerKills(
-        @Body kills: MinecraftPlayerKillStoreRequest,
+    suspend fun recordPlayerKill(
+        @Body event: RequestBody,
     )
 
     @POST("v3/server/stats/world-times")
     suspend fun incrementWorldTimes(
-        @Body increments: StoreMinecraftPlayerWorldTimesRequest,
+        @Body event: RequestBody,
     )
 
     @POST("v3/server/players/nickname-changes")
@@ -81,6 +79,11 @@ internal interface PCBRequest {
     @POST("v3/server/votes")
     suspend fun recordVote(
         @Body vote: MinecraftVoteStoreRequest,
+    ): Response<ResponseBody>
+
+    @POST("v3/server/votes")
+    suspend fun recordVoteEvent(
+        @Body event: RequestBody,
     ): Response<ResponseBody>
 
     @POST("v3/server/pim/op/grant")
@@ -314,13 +317,7 @@ internal interface PCBRequest {
     ): List<MinecraftPlayerBanData>
 
     @POST("v3/bans/uuid")
-    @FormUrlEncoded
     suspend fun createUuidBan(
-        @Field(value = "banned_uuid") bannedUUID: String,
-        @Field(value = "banned_alias") bannedAlias: String,
-        @Field(value = "banner_uuid") bannerUUID: String?,
-        @Field(value = "banner_alias") bannerAlias: String?,
-        @Field(value = "reason") reason: String,
-        @Field(value = "additional_info") additionalInfo: String?,
+        @Body event: RequestBody,
     ): MinecraftPlayerBanData
 }

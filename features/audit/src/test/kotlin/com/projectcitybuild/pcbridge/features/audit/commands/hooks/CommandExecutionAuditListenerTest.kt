@@ -7,6 +7,7 @@ import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
 import com.projectcitybuild.pcbridge.runtime.state.data.Session
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
+import kotlinx.coroutines.test.runTest
 import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.command.BlockCommandSender
@@ -30,7 +31,7 @@ import java.util.UUID
 
 class CommandExecutionAuditListenerTest {
     @Test
-    fun `player command records OP state and active elevation id`() {
+    fun `player command records OP state and active elevation id`() = runTest {
         val uuid = UUID.randomUUID()
         val now = Instant.now()
         val player = mock(Player::class.java)
@@ -85,7 +86,7 @@ class CommandExecutionAuditListenerTest {
     }
 
     @Test
-    fun `console command has no player or elevation and captures non OP state`() {
+    fun `console command has no player or elevation and captures non OP state`() = runTest {
         val sender = mock(ConsoleCommandSender::class.java)
         val event = mock(ServerCommandEvent::class.java)
         val session = mock(SessionStore::class.java)
@@ -113,7 +114,7 @@ class CommandExecutionAuditListenerTest {
     }
 
     @Test
-    fun `particles command from a command block is not audited`() {
+    fun `particles command from a command block is not audited`() = runTest {
         val sender = mock(BlockCommandSender::class.java)
         val event = mock(ServerCommandEvent::class.java)
         val session = mock(SessionStore::class.java)
@@ -127,7 +128,7 @@ class CommandExecutionAuditListenerTest {
     }
 
     @Test
-    fun `expired elevation is not associated with a later command`() {
+    fun `expired elevation is not associated with a later command`() = runTest {
         val uuid = UUID.randomUUID()
         val player = mock(Player::class.java)
         val event = mock(PlayerCommandPreprocessEvent::class.java)

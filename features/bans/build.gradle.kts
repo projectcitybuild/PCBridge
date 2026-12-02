@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":core:outbox"))
     implementation(project(":core:http"))
     implementation(project(":core:permissions"))
     implementation(project(":core:support:component"))

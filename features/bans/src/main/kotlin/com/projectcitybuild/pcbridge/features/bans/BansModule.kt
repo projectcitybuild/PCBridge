@@ -1,16 +1,21 @@
 package com.projectcitybuild.pcbridge.features.bans
 
+import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.features.bans.domain.actions.CheckBan
 import com.projectcitybuild.pcbridge.features.bans.domain.actions.CreateUuidBan
-import com.projectcitybuild.pcbridge.features.bans.domain.repositories.UuidBanRepository
+import com.projectcitybuild.pcbridge.features.bans.domain.services.BanOutboxHandler
 import com.projectcitybuild.pcbridge.features.bans.hooks.commands.BanCommand
-import com.projectcitybuild.pcbridge.features.bans.hooks.listeners.BanWebhookListener
 import com.projectcitybuild.pcbridge.features.bans.hooks.listeners.BanDialogListener
+import com.projectcitybuild.pcbridge.features.bans.hooks.listeners.BanWebhookListener
 import com.projectcitybuild.pcbridge.features.bans.hooks.middleware.BanConnectionMiddleware
+import com.projectcitybuild.pcbridge.features.bans.hooks.middleware.LocalBanPreAuthorizationCheck
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionPreAuthorizationCheck
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
+import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val bansModule =
@@ -25,6 +30,16 @@ val bansModule =
         }
 
         factoryOf(::CheckBan)
+        single {
+            BanOutboxHandler(
+                uuidBanHttpService = get<PCBHttp>().uuidBans,
+                localBanStore = get(),
+                logger = get<JavaPlugin>().logger,
+            )
+        } bind OutboxEventHandler::class
+        single {
+            LocalBanPreAuthorizationCheck(localBanStore = get())
+        } bind ConnectionPreAuthorizationCheck::class
         factoryOf(::BanConnectionMiddleware)
         factoryOf(::BanWebhookListener)
         factoryOf(::BanDialogListener)
@@ -33,12 +48,6 @@ val bansModule =
                 plugin = get(),
                 server = get(),
                 taskExecutor = get<CommandTaskExecutor>(),
-            )
-        }
-
-        single {
-            UuidBanRepository(
-                uuidBanHttpService = get<PCBHttp>().uuidBans,
             )
         }
 

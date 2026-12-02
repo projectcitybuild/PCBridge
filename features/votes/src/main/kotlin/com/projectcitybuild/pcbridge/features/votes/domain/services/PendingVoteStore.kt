@@ -1,29 +1,18 @@
-package com.projectcitybuild.pcbridge.features.votes
+package com.projectcitybuild.pcbridge.features.votes.domain.services
 
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.reflect.TypeToken
 import com.projectcitybuild.pcbridge.core.filestorage.JsonFileStorage
+import com.projectcitybuild.pcbridge.features.votes.domain.data.PendingVoteRecord
+import com.projectcitybuild.pcbridge.features.votes.domain.data.PendingVoteStatus
+import com.projectcitybuild.pcbridge.features.votes.domain.data.Vote
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermission
 import java.util.UUID
-
-internal enum class PendingVoteStatus {
-    PENDING,
-    FAILED,
-}
-
-internal data class PendingVoteRecord(
-    val eventId: String,
-    val vote: Vote,
-    val attempts: Int = 0,
-    val nextAttemptAtMillis: Long = 0,
-    val status: PendingVoteStatus = PendingVoteStatus.PENDING,
-    val failure: String? = null,
-)
 
 internal class PendingVoteStore(
     private val file: Path,
@@ -59,6 +48,10 @@ internal class PendingVoteStore(
 
     fun get(eventId: String): PendingVoteRecord? = synchronized(lock) {
         records[eventId]
+    }
+
+    fun all(): List<PendingVoteRecord> = synchronized(lock) {
+        records.values.toList()
     }
 
     fun due(nowMillis: Long): List<PendingVoteRecord> = synchronized(lock) {

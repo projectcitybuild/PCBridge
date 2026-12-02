@@ -1,14 +1,16 @@
 package com.projectcitybuild.pcbridge.features.stats.domain
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonNull
+import com.google.gson.JsonObject
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
+import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerKill
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerStats
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.WorldTimeIncrement
-import com.projectcitybuild.pcbridge.features.stats.domain.repositories.StatsRepository
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
-import org.bukkit.GameMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +22,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.bukkit.GameMode
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -36,14 +39,15 @@ data class CollectedStats(
 )
 
 class StatsCollector(
-    private val statsRepository: StatsRepository,
+    private val outbox: ReliableEventOutbox,
     private val remoteConfig: RemoteConfig,
     private val errorTracker: ErrorTracker,
+    nanoTime: () -> Long = System::nanoTime,
 ) {
     private val statsLock = Any()
     private val stats = mutableMapOf<UUID, CollectedStats>()
     private val playerKills = mutableListOf<PlayerKill>()
-    internal val worldTimeTracker = PlayerWorldTimeTracker()
+    internal val worldTimeTracker = PlayerWorldTimeTracker(nanoTime)
     private val flushMutex = Mutex()
     private val scopeJob = SupervisorJob()
     private val scope = CoroutineScope(Dispatchers.IO + scopeJob)
@@ -152,16 +156,6 @@ class StatsCollector(
         }
     }
 
-    suspend fun stop() {
-        stopCollection()
-        flush()
-        logSync.info { "Stats collector stopped" }
-    }
-
-    /**
-     * Detached batches are restored on failure. A request may have reached the server
-     * before a transport failure, so retries can duplicate delivery on non-idempotent endpoints.
-     */
     suspend fun flush() {
         flushMutex.withLock {
             val batch = synchronized(statsLock) {
@@ -193,56 +187,132 @@ class StatsCollector(
                 batch
             }
             if (batch.isNotEmpty()) {
-                log.trace { "Sending stats ($batch)" }
-
+                log.trace { "Queuing stats ($batch)" }
                 try {
-                    statsRepository.increment(batch.mapKeys { it.key.toString() }.mapValues { it.value.toPlayerStats() })
-                } catch (e: Throwable) {
+                    outbox.enqueue(batch.toOutboxEvent())
+                } catch (failure: Throwable) {
                     synchronized(statsLock) {
                         batch.forEach { (playerUuid, detached) ->
                             val current = stats[playerUuid] ?: CollectedStats()
                             stats[playerUuid] = current + detached
                         }
                     }
-                    reportFlushFailure(e)
-                    throw e
+                    reportFlushFailure(failure)
+                    throw failure
                 }
             }
 
             val detachedKills = synchronized(statsLock) {
                 playerKills.toList().also { playerKills.clear() }
             }
-            sendPlayerKills(detachedKills)
+            enqueuePlayerKills(detachedKills)
 
             val detachedWorldTimes = worldTimeTracker.takeWholeSeconds()
-            sendWorldTimes(detachedWorldTimes)
+            enqueueWorldTimes(detachedWorldTimes)
         }
     }
 
-    private suspend fun sendPlayerKills(kills: List<PlayerKill>) {
-        kills.chunked(MAX_BATCH_SIZE).forEachIndexed { index, batch ->
+    private suspend fun enqueuePlayerKills(kills: List<PlayerKill>) {
+        kills.forEachIndexed { index, kill ->
             try {
-                statsRepository.recordPlayerKills(batch)
-            } catch (e: Throwable) {
+                outbox.enqueue(kill.toOutboxEvent())
+            } catch (failure: Throwable) {
                 synchronized(statsLock) {
-                    playerKills.addAll(kills.drop(index * MAX_BATCH_SIZE))
+                    playerKills.addAll(0, kills.drop(index))
                 }
-                reportFlushFailure(e)
-                throw e
+                reportFlushFailure(failure)
+                throw failure
             }
         }
     }
 
-    private suspend fun sendWorldTimes(increments: List<WorldTimeIncrement>) {
+    private suspend fun enqueueWorldTimes(increments: List<WorldTimeIncrement>) {
         increments.chunked(MAX_BATCH_SIZE).forEachIndexed { index, batch ->
             try {
-                statsRepository.incrementWorldTimes(batch)
-            } catch (e: Throwable) {
+                outbox.enqueue(batch.toOutboxEvent())
+            } catch (failure: Throwable) {
                 worldTimeTracker.restore(increments.drop(index * MAX_BATCH_SIZE))
-                reportFlushFailure(e)
-                throw e
+                reportFlushFailure(failure)
+                throw failure
             }
         }
+    }
+
+    private fun Map<UUID, CollectedStats>.toOutboxEvent(): OutboxEvent {
+        val eventId = UUID.randomUUID()
+        val players = JsonObject()
+        forEach { (playerUuid, collected) ->
+            players.add(
+                playerUuid.toString(),
+                JsonObject().apply {
+                    addProperty("blocks_placed", collected.blocksPlaced)
+                    addProperty("blocks_destroyed", collected.blocksDestroyed)
+                    addProperty("afk_time", collected.afkTime)
+                    addProperty("blocks_travelled", collected.blocksTravelled.toLong())
+                    addProperty("deaths", collected.deaths)
+                    addProperty("mob_kills", collected.mobKills)
+                    addProperty("player_kills", collected.playerKills)
+                },
+            )
+        }
+        return outboxEvent(
+            id = eventId,
+            eventType = PLAYER_STATS_EVENT_TYPE,
+            payload = JsonObject().apply { add("players", players) },
+        )
+    }
+
+    private fun PlayerKill.toOutboxEvent(): OutboxEvent = outboxEvent(
+        id = UUID.fromString(eventId),
+        eventType = PLAYER_KILL_EVENT_TYPE,
+        payload = JsonObject().apply {
+            addProperty("attacker_uuid", attackerUuid)
+            addProperty("victim_uuid", victimUuid)
+            if (weapon == null) add("weapon", JsonNull.INSTANCE) else addProperty("weapon", weapon)
+            addProperty("killed_at", killedAt.toString())
+        },
+    )
+
+    private fun List<WorldTimeIncrement>.toOutboxEvent(): OutboxEvent {
+        val eventId = UUID.randomUUID()
+        val increments = JsonArray().apply {
+            this@toOutboxEvent.forEach { increment ->
+                add(
+                    JsonObject().apply {
+                        addProperty("player_uuid", increment.playerUuid)
+                        addProperty("world_uuid", increment.worldUuid)
+                        addProperty("game_mode", increment.gameMode)
+                        addProperty("duration_seconds", increment.durationSeconds)
+                    },
+                )
+            }
+        }
+        return outboxEvent(
+            id = eventId,
+            eventType = WORLD_TIME_EVENT_TYPE,
+            payload = JsonObject().apply { add("increments", increments) },
+        )
+    }
+
+    private fun outboxEvent(
+        id: UUID,
+        eventType: String,
+        payload: JsonObject,
+    ): OutboxEvent {
+        val now = Instant.now()
+        val envelope = JsonObject().apply {
+            addProperty("event_id", id.toString())
+            addProperty("event_type", eventType)
+            add("payload", payload)
+        }
+        return OutboxEvent(
+            id = id,
+            eventType = eventType,
+            payload = envelope.toString(),
+            payloadVersion = PAYLOAD_VERSION,
+            createdAt = now,
+            nextAttemptAt = now,
+        )
     }
 
     private fun reportFlushFailure(failure: Throwable) {
@@ -253,6 +323,10 @@ class StatsCollector(
 
     private companion object {
         const val MAX_BATCH_SIZE = 100
+        const val PAYLOAD_VERSION = 1
+        const val PLAYER_STATS_EVENT_TYPE = "minecraft.player_stats"
+        const val PLAYER_KILL_EVENT_TYPE = "minecraft.player_kill"
+        const val WORLD_TIME_EVENT_TYPE = "minecraft.player_world_time"
     }
 }
 
@@ -273,13 +347,3 @@ private fun CollectedStats.isEmpty() = blocksPlaced == 0L &&
     deaths == 0L &&
     mobKills == 0L &&
     playerKills == 0L
-
-private fun CollectedStats.toPlayerStats() = PlayerStats(
-    blocksPlaced = blocksPlaced,
-    blocksDestroyed = blocksDestroyed,
-    afkTime = afkTime,
-    blocksTravelled = blocksTravelled.toLong(),
-    deaths = deaths,
-    mobKills = mobKills,
-    playerKills = playerKills,
-)

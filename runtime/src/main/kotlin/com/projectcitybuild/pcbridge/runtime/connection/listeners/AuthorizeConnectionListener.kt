@@ -4,6 +4,7 @@ import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionPreAuthorizationCheck
 import com.projectcitybuild.pcbridge.runtime.connection.connectionTracer
 import com.projectcitybuild.pcbridge.runtime.connection.events.ConnectionPermittedEvent
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMiddlewareChain
@@ -22,6 +23,7 @@ class AuthorizeConnectionListener(
     private val connectionRepository: ConnectionRepository,
     private val eventBroadcaster: SpigotEventBroadcaster,
     private val errorTracker: ErrorTracker,
+    private val preAuthorizationChecks: List<ConnectionPreAuthorizationCheck> = emptyList(),
 ) : Listener {
     @EventHandler(
         priority = EventPriority.HIGHEST,
@@ -41,7 +43,18 @@ class AuthorizeConnectionListener(
                  * See https://github.com/Shynixn/MCCoroutine/issues/43
                  */
                 runBlocking {
-                    val authorization = connectionRepository.auth(
+                     val preAuthorization = preAuthorizationChecks.firstNotNullOfOrNull { check ->
+                         check.check(event.uniqueId, event.address)
+                     }
+                     if (preAuthorization is ConnectionResult.Denied) {
+                         event.disallow(
+                             AsyncPlayerPreLoginEvent.Result.KICK_BANNED,
+                             preAuthorization.reason,
+                         )
+                         return@runBlocking
+                     }
+
+                     val authorization = connectionRepository.auth(
                         uuid = event.uniqueId,
                         ip = event.address,
                     )

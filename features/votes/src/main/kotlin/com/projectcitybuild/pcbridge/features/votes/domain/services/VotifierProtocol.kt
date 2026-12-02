@@ -1,14 +1,17 @@
-package com.projectcitybuild.pcbridge.features.votes
+package com.projectcitybuild.pcbridge.features.votes.domain.services
 
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.projectcitybuild.pcbridge.features.votes.domain.data.Vote
 import java.io.DataInputStream
+import java.math.BigInteger
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.SecureRandom
 import java.util.Base64
@@ -28,7 +31,7 @@ internal object VotifierProtocol {
     private const val PLACEHOLDER_TOKEN = "REPLACE_WITH_A_RANDOM_SECRET"
     private val random = SecureRandom()
 
-    fun newChallenge(): String = java.math.BigInteger(130, random).toString(32)
+    fun newChallenge(): String = BigInteger(130, random).toString(32)
 
     // NuVotifier sends this greeting for both protocols; the incoming packet selects v1 or v2.
     fun greeting(challenge: String): ByteArray = "VOTIFIER 2 $challenge\n".toByteArray(StandardCharsets.UTF_8)
@@ -118,7 +121,7 @@ internal object VotifierProtocol {
         mac.init(SecretKeySpec(configuredToken.toByteArray(StandardCharsets.UTF_8), "HmacSHA256"))
 
         val expectedSignature = mac.doFinal(payload.toByteArray(StandardCharsets.UTF_8))
-        require(signature.size == expectedSignature.size && java.security.MessageDigest.isEqual(signature, expectedSignature)) {
+        require(signature.size == expectedSignature.size && MessageDigest.isEqual(signature, expectedSignature)) {
             "Invalid Votifier v2 signature"
         }
 

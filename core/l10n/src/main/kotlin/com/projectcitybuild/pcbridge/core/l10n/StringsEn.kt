@@ -397,6 +397,28 @@ class StringsEn {
     }
 
     inner class Bans {
+        val errorPlayerNameCannotBeEmpty =
+            mm("<${Hex.ERROR}>Error: Player name cannot be empty</${Hex.ERROR}>")
+
+        val errorBanReasonCannotBeEmpty =
+            mm("<${Hex.ERROR}>Error: Reason cannot be empty</${Hex.ERROR}>")
+
+        val errorPlayerNotFound =
+            mm("<${Hex.ERROR}>Error: Player not found</${Hex.ERROR}>")
+
+        fun errorPlayerAlreadyBanned(name: String) = mm(
+            "<${Hex.ERROR}>Error: <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> is already banned</${Hex.ERROR}>",
+            Placeholder.unparsed("name", name),
+        )
+
+        val errorBanCouldNotBeSavedLocally =
+            mm("<${Hex.ERROR}>Error: The ban could not be saved locally</${Hex.ERROR}>")
+
+        fun banSavedLocallyRemoteSyncPending(name: String) = mm(
+            "<${Hex.SUCCESS}>Ban for <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> was saved locally; remote synchronization is pending.</${Hex.SUCCESS}>",
+            Placeholder.unparsed("name", name),
+        )
+
         fun playerBannedAnnouncement(name: String) = mm(
             "<${Hex.SECONDARY}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> has been banned</${Hex.SECONDARY}>",
             Placeholder.unparsed("name", name),

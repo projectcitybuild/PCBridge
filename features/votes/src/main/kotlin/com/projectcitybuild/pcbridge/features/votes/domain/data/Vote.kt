@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.features.votes
+package com.projectcitybuild.pcbridge.features.votes.domain.data
 
 data class Vote(
     val serviceName: String,

@@ -39,6 +39,8 @@ dependencies {
     implementation(project(":core:support:java"))
     implementation(project(":core:l10n"))
     implementation(project(":core:permissions"))
+    implementation(project(":core:outbox"))
+    implementation(project(":core:persistence-sqlite"))
 
     // Platform
     implementation(project(":platform:paper"))

@@ -2,10 +2,13 @@ package com.projectcitybuild.pcbridge.features.audit
 
 import com.google.gson.reflect.TypeToken
 import com.projectcitybuild.pcbridge.core.filestorage.JsonFileStorage
+import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
+import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
 import com.projectcitybuild.pcbridge.features.audit.commands.hooks.CommandExecutionAuditListener
 import com.projectcitybuild.pcbridge.features.audit.domain.services.CommandExecutionAuditService
+import com.projectcitybuild.pcbridge.features.audit.domain.services.CommandExecutionOutboxHandler
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import org.bukkit.plugin.java.JavaPlugin
@@ -20,6 +23,12 @@ val auditModule =
         }
 
         single {
+            CommandExecutionOutboxHandler(
+                sendBatch = get<PCBHttp>().commandExecutionAudit::record,
+            )
+        } bind OutboxEventHandler::class
+
+        single {
             val plugin = get<JavaPlugin>()
             val storage = JsonFileStorage(
                 typeToken = object : TypeToken<List<CommandExecutionEvent>>() {},
@@ -27,7 +36,7 @@ val auditModule =
             CommandExecutionAuditService(
                 outboxFile = plugin.dataFolder.resolve("command-execution-outbox.json"),
                 storage = storage,
-                sendBatch = get<PCBHttp>().commandExecutionAudit::record,
+                outbox = get<ReliableEventOutbox>(),
             )
         } bind ShutdownAction::class
 

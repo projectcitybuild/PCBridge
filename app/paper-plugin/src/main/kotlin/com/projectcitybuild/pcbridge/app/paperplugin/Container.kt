@@ -1,9 +1,9 @@
 package com.projectcitybuild.pcbridge.app.paperplugin
 
 import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
-import com.google.gson.InstanceCreator
 import com.google.gson.JsonElement
 import com.google.gson.reflect.TypeToken
+import com.projectcitybuild.pcbridge.app.paperplugin.assembly.SqliteOutboxStore
 import com.projectcitybuild.pcbridge.app.paperplugin.assembly.WorldBorderRandomTeleportConstraintProvider
 import com.projectcitybuild.pcbridge.core.datetime.services.DateTimeFormatter
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
@@ -18,17 +18,22 @@ import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.observability.tracing.OpenTelemetryProvider
+import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
+import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxStore
+import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.discord.DiscordHttp
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.playerdb.PlayerDbHttp
+import com.projectcitybuild.pcbridge.core.persistence.sqlite.SqlitePersistenceStore
 import com.projectcitybuild.pcbridge.core.utils.PeriodicRunner
 import com.projectcitybuild.pcbridge.features.announcements.announcementsModule
+import com.projectcitybuild.pcbridge.features.audit.auditModule
 import com.projectcitybuild.pcbridge.features.bans.bansModule
+import com.projectcitybuild.pcbridge.features.bans.domain.LocalBanStore
 import com.projectcitybuild.pcbridge.features.building.buildingModule
 import com.projectcitybuild.pcbridge.features.builds.buildsModule
 import com.projectcitybuild.pcbridge.features.chatbadge.chatBadgeModule
-import com.projectcitybuild.pcbridge.features.audit.auditModule
 import com.projectcitybuild.pcbridge.features.chatformatting.chatFormattingModule
 import com.projectcitybuild.pcbridge.features.config.configModule
 import com.projectcitybuild.pcbridge.features.gameplay.gameplayModule
@@ -121,6 +126,8 @@ private class ApplicationCompositionRoot(
         integrations = { koin.getAll<PaperIntegration>() },
         discordBridgeLifecycle = get<DiscordBridgeLifecycle>(),
         statsCollector = get(),
+        reliableEventOutbox = get(),
+        closePersistenceStore = { get<SqlitePersistenceStore>().close() },
         discordSend = get(),
         httpServer = get(),
         voteServer = get(),
@@ -134,6 +141,23 @@ private fun mainModule(
 ) = module {
     platform(plugin)
     core(openTelemetryProvider)
+    single {
+        SqlitePersistenceStore(
+            databasePath = plugin.dataFolder.toPath().resolve("outbox.db"),
+        )
+    }
+    single { SqliteOutboxStore(get()) }
+    single<OutboxStore> { get<SqliteOutboxStore>() }
+    single<LocalBanStore> { get<SqliteOutboxStore>() }
+    single {
+        ReliableEventOutbox(
+            store = get(),
+            handlers = getAll<OutboxEventHandler>()
+                .flatMap { handler -> handler.eventTypes.map { eventType -> eventType to handler } }
+                .toMap(),
+            logger = plugin.logger,
+        )
+    }
     http()
     webServer()
     single<RandomTeleportConstraintProvider> {

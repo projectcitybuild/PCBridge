@@ -1,17 +1,20 @@
-package com.projectcitybuild.pcbridge.features.votes
+package com.projectcitybuild.pcbridge.features.votes.domain.services
 
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfigKeyValues
+import com.projectcitybuild.pcbridge.features.votes.domain.data.Vote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.DataInputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.nio.charset.StandardCharsets
+import java.security.KeyPair
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.RejectedExecutionException
@@ -170,7 +173,7 @@ class VoteServer(
 
     private fun acceptConnections(
         server: ServerSocket,
-        keyPair: java.security.KeyPair,
+        keyPair: KeyPair,
     ) {
         while (!server.isClosed) {
             val client = try {
@@ -220,13 +223,13 @@ class VoteServer(
 
     private fun handleConnection(
         client: Socket,
-        keyPair: java.security.KeyPair,
+        keyPair: KeyPair,
     ) {
         val challenge = VotifierProtocol.newChallenge()
         var isV2 = false
         var protocolDetected = false
         var voteParsed = false
-        var output: java.io.OutputStream? = null
+        var output: OutputStream? = null
         try {
             val connectionOutput = client.getOutputStream()
             output = connectionOutput
@@ -266,7 +269,10 @@ class VoteServer(
                 } else {
                     "unknown protocol"
                 }
-                val detail = failure.message?.takeIf(String::isNotBlank)?.let { ": $it" }.orEmpty()
+                val detail = failure.message
+                    ?.takeIf(String::isNotBlank)
+                    ?.let { ": $it" }
+                    .orEmpty()
                 logger.warning(
                     "Rejected a Votifier $protocol connection from ${client.inetAddress.hostAddress} " +
                         "(${failure.javaClass.simpleName}$detail)",

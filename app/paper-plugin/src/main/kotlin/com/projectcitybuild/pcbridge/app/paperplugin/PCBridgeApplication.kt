@@ -3,8 +3,9 @@ package com.projectcitybuild.pcbridge.app.paperplugin
 import com.projectcitybuild.pcbridge.core.discord.DiscordSend
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
+import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
-import com.projectcitybuild.pcbridge.features.votes.VoteServer
+import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteServer
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
 import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeLifecycle
@@ -46,6 +47,8 @@ class PCBridgeApplication(
     private val integrations: () -> List<PaperIntegration>,
     private val discordBridgeLifecycle: DiscordBridgeLifecycle,
     private val statsCollector: StatsCollector,
+    private val reliableEventOutbox: ReliableEventOutbox,
+    private val closePersistenceStore: () -> Unit,
     private val discordSend: DiscordSend,
     private val httpServer: HttpServer,
     private val voteServer: VoteServer,
@@ -111,6 +114,7 @@ class PCBridgeApplication(
         remoteConfig.initialize()
         store.hydrate()
         storeHydrated = true
+        reliableEventOutbox.start()
 
         featureRegistrationAttempted = true // Registration can fail after partial setup.
         featureRegistrar.register(featureRegistrations())
@@ -153,10 +157,12 @@ class PCBridgeApplication(
                 runShutdownActions(failures)
                 stopVoteServer(failures)
                 stopHttpServer(failures)
+                stopOutbox(failures)
                 stopBackgroundServices(failures)
                 disableIntegrations(failures)
                 unregisterFeatures(failures)
                 persistState(failures)
+                closePersistenceStore(failures)
                 reportCleanupFailures(failures)
                 closeSentry(failures)
             }
@@ -201,6 +207,14 @@ class PCBridgeApplication(
         attemptCleanupStep(failures) { statsCollector.shutdown() }
         attemptCleanupStep(failures) { discordSend.shutdown() }
         attemptCleanupStep(failures) { timer.shutdownAndJoin() }
+    }
+
+    private suspend fun stopOutbox(failures: MutableList<Throwable>) {
+        attemptCleanupStep(failures) { reliableEventOutbox.stop() }
+    }
+
+    private suspend fun closePersistenceStore(failures: MutableList<Throwable>) {
+        attemptCleanupStep(failures) { closePersistenceStore.invoke() }
     }
 
     private suspend fun disableIntegrations(failures: MutableList<Throwable>) {

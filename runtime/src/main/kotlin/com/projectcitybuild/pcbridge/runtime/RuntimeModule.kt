@@ -3,6 +3,7 @@ package com.projectcitybuild.pcbridge.runtime
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.chat.listeners.AsyncChatListener
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionLifecycleService
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionPreAuthorizationCheck
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.AuthorizeConnectionListener
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.EndConnectionListener
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.PlayerStateListener
@@ -48,7 +49,15 @@ val runtimeModule =
         factoryOf(::PlayerStateListener)
         singleOf(::ConnectionLifecycleService) bind ShutdownAction::class
         factoryOf(::CoroutineExceptionListener)
-        factoryOf(::AuthorizeConnectionListener)
+        factory {
+            AuthorizeConnectionListener(
+                middlewareChain = get(),
+                connectionRepository = get(),
+                eventBroadcaster = get(),
+                errorTracker = get(),
+                preAuthorizationChecks = getAll<ConnectionPreAuthorizationCheck>(),
+            )
+        }
         factoryOf(::EndConnectionListener)
         factoryOf(::AsyncChatListener)
         factoryOf(::DiscordPlayerEventListener)

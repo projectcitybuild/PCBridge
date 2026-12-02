@@ -13,6 +13,8 @@ include(
     "core:support:java",
     "core:l10n",
     "core:pcbridge-api",
+    "core:outbox",
+    "core:persistence-sqlite",
     "core:permissions",
     "core:support:tests",
     "core:validation",

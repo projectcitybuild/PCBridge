@@ -2,18 +2,32 @@ package com.projectcitybuild.pcbridge.features.votes
 
 import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
+import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
+import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
-import com.projectcitybuild.pcbridge.runtime.playerlookup.PlayerLookup
+import com.projectcitybuild.pcbridge.features.votes.domain.services.PendingVoteStore
+import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteOutboxHandler
+import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteProcessor
+import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteServer
+import com.projectcitybuild.pcbridge.features.votes.domain.services.VotifierKeyStore
 import org.bukkit.plugin.java.JavaPlugin
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val votesModule = module {
     single {
-        VoteProcessor(
-            playerLookup = get<PlayerLookup>(),
+        VoteOutboxHandler(
             voteHttpService = get<PCBHttp>().votes,
+            playerLookup = get(),
             server = get(),
             minecraftDispatcher = { get<JavaPlugin>().minecraftDispatcher },
+            logger = get<JavaPlugin>().logger,
+        )
+    } bind OutboxEventHandler::class
+
+    single {
+        VoteProcessor(
+            outbox = get<ReliableEventOutbox>(),
             logger = get<JavaPlugin>().logger,
             pendingVotes = PendingVoteStore(
                 get<JavaPlugin>()

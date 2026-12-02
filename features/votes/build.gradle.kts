@@ -5,6 +5,8 @@ plugins {
 dependencies {
     implementation(project(":core:file-storage"))
     implementation(project(":core:local-config"))
+    implementation(project(":core:outbox"))
+    implementation(project(":core:pcbridge-api"))
     implementation(project(":platform:paper"))
     implementation(project(":runtime"))
 

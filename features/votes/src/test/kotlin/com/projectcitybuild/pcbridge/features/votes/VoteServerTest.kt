@@ -3,6 +3,10 @@ package com.projectcitybuild.pcbridge.features.votes
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfigKeyValues
+import com.projectcitybuild.pcbridge.features.votes.domain.data.Vote
+import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteServer
+import com.projectcitybuild.pcbridge.features.votes.domain.services.VotifierKeyStore
+import com.projectcitybuild.pcbridge.features.votes.domain.services.VotifierProtocol
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -151,7 +155,11 @@ class VoteServerTest {
         logRecords.clear()
         try {
             connect(server).use { socket ->
-                val challenge = socket.reader().readLine().split(' ').last()
+                val challenge = socket
+                    .reader()
+                    .readLine()
+                    .split(' ')
+                    .last()
                 socket.outputStream.write(encodeV2(challenge, "incorrect-token"))
                 socket.outputStream.flush()
 
@@ -165,10 +173,21 @@ class VoteServerTest {
             assertNull(receivedVotes.poll(100, TimeUnit.MILLISECONDS))
 
             connect(server).use { socket ->
-                val challenge = socket.reader().readLine().split(' ').last()
+                val challenge = socket
+                    .reader()
+                    .readLine()
+                    .split(' ')
+                    .last()
                 socket.outputStream.write(encodeV2(challenge, token))
                 socket.outputStream.flush()
-                assertEquals("ok", JsonParser.parseString(socket.reader().readLine()).asJsonObject.get("status").asString)
+                assertEquals(
+                    "ok",
+                    JsonParser
+                        .parseString(socket.reader().readLine())
+                        .asJsonObject
+                        .get("status")
+                        .asString,
+                )
             }
             assertEquals("ExamplePlayer", receivedVotes.poll(2, TimeUnit.SECONDS)?.username)
         } finally {
@@ -183,18 +202,27 @@ class VoteServerTest {
         val (server, receivedVotes) = createStartedServer(temporaryDirectory.resolve("invalid-v2-challenge"), token)
         try {
             connect(server).use { socket ->
-                val challenge = socket.reader().readLine().split(' ').last()
+                val challenge = socket
+                    .reader()
+                    .readLine()
+                    .split(' ')
+                    .last()
                 socket.outputStream.write(encodeV2(challenge, token, payloadChallenge = "incorrect"))
                 socket.outputStream.flush()
                 assertEquals(
                     "error",
-                    JsonParser.parseString(socket.reader().readLine()).asJsonObject.get("status").asString,
+                    JsonParser
+                        .parseString(socket.reader().readLine())
+                        .asJsonObject
+                        .get("status")
+                        .asString,
                 )
             }
             connect(server).use { socket ->
                 socket.reader().readLine()
                 socket.outputStream.write(
-                    ByteBuffer.allocate(4)
+                    ByteBuffer
+                        .allocate(4)
                         .putShort(VotifierProtocol.V2_MAGIC.toShort())
                         .putShort(0)
                         .array(),
@@ -202,7 +230,11 @@ class VoteServerTest {
                 socket.outputStream.flush()
                 assertEquals(
                     "error",
-                    JsonParser.parseString(socket.reader().readLine()).asJsonObject.get("status").asString,
+                    JsonParser
+                        .parseString(socket.reader().readLine())
+                        .asJsonObject
+                        .get("status")
+                        .asString,
                 )
             }
             assertNull(receivedVotes.poll(100, TimeUnit.MILLISECONDS))
@@ -224,13 +256,21 @@ class VoteServerTest {
         server.start()
         try {
             connect(server).use { socket ->
-                val challenge = socket.reader().readLine().split(' ').last()
+                val challenge = socket
+                    .reader()
+                    .readLine()
+                    .split(' ')
+                    .last()
                 socket.outputStream.write(encodeV2(challenge, "shared-vote-token"))
                 socket.outputStream.flush()
 
                 assertEquals(
                     "error",
-                    JsonParser.parseString(socket.reader().readLine()).asJsonObject.get("status").asString,
+                    JsonParser
+                        .parseString(socket.reader().readLine())
+                        .asJsonObject
+                        .get("status")
+                        .asString,
                 )
             }
         } finally {
@@ -337,22 +377,26 @@ class VoteServerTest {
         payloadChallenge: String = challenge,
     ): ByteArray {
         val payload =
-            JsonObject().apply {
-                addProperty("serviceName", "ExampleVoteSite")
-                addProperty("username", "ExamplePlayer")
-                addProperty("address", "203.0.113.10")
-                addProperty("timestamp", "1735689600")
-                addProperty("challenge", payloadChallenge)
-            }.toString()
+            JsonObject()
+                .apply {
+                    addProperty("serviceName", "ExampleVoteSite")
+                    addProperty("username", "ExamplePlayer")
+                    addProperty("address", "203.0.113.10")
+                    addProperty("timestamp", "1735689600")
+                    addProperty("challenge", payloadChallenge)
+                }.toString()
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(token.toByteArray(StandardCharsets.UTF_8), "HmacSHA256"))
         val signature = Base64.getEncoder().encodeToString(mac.doFinal(payload.toByteArray(StandardCharsets.UTF_8)))
         val message =
-            JsonObject().apply {
-                addProperty("payload", payload)
-                addProperty("signature", signature)
-            }.toString().toByteArray(StandardCharsets.UTF_8)
-        return ByteBuffer.allocate(4 + message.size)
+            JsonObject()
+                .apply {
+                    addProperty("payload", payload)
+                    addProperty("signature", signature)
+                }.toString()
+                .toByteArray(StandardCharsets.UTF_8)
+        return ByteBuffer
+            .allocate(4 + message.size)
             .putShort(VotifierProtocol.V2_MAGIC.toShort())
             .putShort(message.size.toShort())
             .put(message)

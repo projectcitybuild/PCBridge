@@ -1,29 +1,33 @@
 package com.projectcitybuild.pcbridge.features.bans.domain.actions
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerBan
-import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParserError
+import com.google.gson.JsonObject
+import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.features.bans.bansTracer
-import com.projectcitybuild.pcbridge.features.bans.domain.repositories.UuidBanRepository
+import com.projectcitybuild.pcbridge.features.bans.domain.LocalBanStore
+import com.projectcitybuild.pcbridge.features.bans.domain.data.LocalBan
+import com.projectcitybuild.pcbridge.features.bans.domain.data.LocalBanAlreadyExists
 import com.projectcitybuild.pcbridge.runtime.playerlookup.PlayerLookup
-import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
+import java.time.Clock
 import java.util.UUID
 
 class CreateUuidBan(
     private val playerLookup: PlayerLookup,
-    private val uuidBanRepository: UuidBanRepository,
-    private val remoteConfig: RemoteConfig,
+    private val localBanStore: LocalBanStore,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
     data class Creation(
-        val ban: PlayerBan,
+        val ban: LocalBan,
         val bannedUuid: UUID,
-        val editUrl: String,
+        val eventId: UUID,
     )
 
     class PlayerNotFound : Exception()
 
     class PlayerAlreadyBanned : Exception()
 
-    class InvalidBanInput(message: String?) : Exception(message)
+    class InvalidBanInput(
+        message: String?,
+    ) : Exception(message)
 
     suspend fun create(
         bannedAlias: String,
@@ -31,35 +35,66 @@ class CreateUuidBan(
         bannerAlias: String?,
         reason: String,
         additionalInfo: String?,
-    ): Creation =
-        bansTracer.trace("CreateUuidBan.create") {
-            val uuid =
-                playerLookup.findUuid(alias = bannedAlias)
-                    ?: throw PlayerNotFound()
+    ): Creation = bansTracer.trace("CreateUuidBan.create") {
+        val uuid = playerLookup.findUuid(alias = bannedAlias)
+            ?: throw PlayerNotFound()
 
-            val ban =
-                try {
-                    uuidBanRepository.create(
-                        bannedUUID = uuid,
-                        bannedAlias = bannedAlias,
-                        bannerUUID = bannerUuid,
-                        bannerAlias = bannerAlias,
-                        reason = reason,
-                        additionalInfo = additionalInfo,
-                    )
-                } catch (_: ResponseParserError.Conflict) {
-                    throw PlayerAlreadyBanned()
-                } catch (e: ResponseParserError.Validation) {
-                    throw InvalidBanInput(e.message)
-                }
-
-            val manageBaseUrl = remoteConfig.latest.config.manageBaseUrl
-            val editUrl = manageBaseUrl + "player-bans/${ban.id}/edit"
-
-            return@trace Creation(
-                ban = ban,
-                bannedUuid = uuid,
-                editUrl = editUrl,
-            )
+        val createdAt = clock.instant()
+        localBanStore.findActiveByUuid(uuid, createdAt)?.let {
+            throw PlayerAlreadyBanned()
         }
+        val eventId = UUID.randomUUID()
+        val ban = LocalBan(
+            eventId = eventId,
+            playerUuid = uuid,
+            playerAlias = bannedAlias,
+            bannerUuid = bannerUuid,
+            bannerAlias = bannerAlias,
+            reason = reason,
+            additionalInfo = additionalInfo,
+            createdAt = createdAt,
+        )
+        val event = OutboxEvent(
+            id = eventId,
+            eventType = BAN_EVENT_TYPE,
+            payload = banEventPayload(ban),
+            payloadVersion = 1,
+            createdAt = createdAt,
+            nextAttemptAt = createdAt,
+        )
+        try {
+            localBanStore.createBanAndOutboxEvent(ban, event)
+        } catch (_: LocalBanAlreadyExists) {
+            throw PlayerAlreadyBanned()
+        }
+
+        return@trace Creation(
+            ban = ban,
+            bannedUuid = uuid,
+            eventId = eventId,
+        )
+    }
+
+    private fun banEventPayload(ban: LocalBan): String {
+        val payload = JsonObject().apply {
+            addProperty("banned_uuid", ban.playerUuid.toString())
+            addProperty("banned_alias", ban.playerAlias)
+            addProperty("banner_uuid", ban.bannerUuid?.toString())
+            addProperty("banner_alias", ban.bannerAlias)
+            addProperty("reason", ban.reason)
+            addProperty("additional_info", ban.additionalInfo)
+            addProperty("created_at", ban.createdAt.toString())
+            add("expires_at", null)
+        }
+        return JsonObject()
+            .apply {
+                addProperty("event_id", ban.eventId.toString())
+                addProperty("event_type", BAN_EVENT_TYPE)
+                add("payload", payload)
+            }.toString()
+    }
+
+    private companion object {
+        const val BAN_EVENT_TYPE = "ban.create"
+    }
 }

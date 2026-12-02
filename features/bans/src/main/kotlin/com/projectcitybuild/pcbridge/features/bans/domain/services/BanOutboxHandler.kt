@@ -1,0 +1,144 @@
+package com.projectcitybuild.pcbridge.features.bans.domain.services
+
+import com.google.gson.JsonNull
+import com.google.gson.JsonObject
+import com.google.gson.JsonParseException
+import com.google.gson.JsonParser
+import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParserError
+import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
+import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
+import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
+import com.projectcitybuild.pcbridge.features.bans.domain.LocalBanStore
+import kotlinx.coroutines.CancellationException
+import okhttp3.Headers
+import retrofit2.HttpException
+import java.io.IOException
+import java.time.Clock
+import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.util.logging.Level
+import java.util.logging.Logger
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toKotlinDuration
+
+class BanOutboxHandler(
+    private val uuidBanHttpService: UuidBanHttpService,
+    private val localBanStore: LocalBanStore,
+    private val logger: Logger,
+    private val clock: Clock = Clock.systemUTC(),
+) : OutboxEventHandler {
+    override val eventType = EVENT_TYPE
+
+    override suspend fun deliver(event: OutboxEvent): OutboxDelivery {
+        val parsed = try {
+            val element = JsonParser.parseString(event.payload)
+            if (!element.isJsonObject) {
+                return OutboxDelivery.PermanentFailure("Stored ban event payload must be a JSON object")
+            }
+            val envelope = element.asJsonObject
+            if (envelope.requiredString("event_id") != event.id.toString() ||
+                envelope.requiredString("event_type") != eventType
+            ) {
+                return OutboxDelivery.PermanentFailure("Stored ban event envelope does not match its outbox record")
+            }
+            val payloadElement = envelope.get("payload")
+            if (payloadElement == null || !payloadElement.isJsonObject) {
+                return OutboxDelivery.PermanentFailure("Stored ban event has no object payload")
+            }
+
+            val expiresAt = when (val expiration = payloadElement.asJsonObject.get("expires_at")) {
+                null, is JsonNull -> {
+                    null
+                }
+                else -> {
+                    if (!expiration.isJsonPrimitive || !expiration.asJsonPrimitive.isString) {
+                        return OutboxDelivery.PermanentFailure("Stored ban expiry must be an ISO-8601 string")
+                    }
+                    try {
+                        Instant.parse(expiration.asString)
+                    } catch (_: DateTimeParseException) {
+                        return OutboxDelivery.PermanentFailure("Stored ban expiry is not a valid ISO-8601 timestamp")
+                    }
+                }
+            }
+            envelope to expiresAt
+        } catch (_: JsonParseException) {
+            return OutboxDelivery.PermanentFailure("Stored ban event payload is not valid JSON")
+        }
+        val (_, expiresAt) = parsed
+        if (expiresAt != null && !expiresAt.isAfter(clock.instant())) {
+            return OutboxDelivery.PermanentFailure("Ban expired before it could be synchronized")
+        }
+
+        return try {
+            val canonicalBan = uuidBanHttpService.createEvent(event.payload)
+            if (canonicalBan.id <= 0) {
+                return OutboxDelivery.PermanentFailure("Ban API response did not contain a canonical ban ID")
+            }
+            localBanStore.removeAfterRemoteConfirmation(event.id)
+            OutboxDelivery.Delivered
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (failure: ResponseParserError) {
+            OutboxDelivery.PermanentFailure(failure.message ?: failure.javaClass.simpleName)
+        } catch (_: IOException) {
+            OutboxDelivery.Retryable("Network failure while synchronizing ban")
+        } catch (failure: HttpException) {
+            val code = failure.code()
+            if (code == 408 || code == 429 || code >= 500) {
+                OutboxDelivery.Retryable(
+                    error = "HTTP $code while synchronizing ban",
+                    retryAfter = failure.response()?.headers()?.retryAfter(clock),
+                )
+            } else {
+                OutboxDelivery.PermanentFailure("HTTP $code while synchronizing ban")
+            }
+        } catch (failure: Exception) {
+            OutboxDelivery.Retryable(
+                error = failure.message ?: failure.javaClass.simpleName,
+            )
+        }
+    }
+
+    override suspend fun onPermanentFailure(
+        event: OutboxEvent,
+        error: String,
+    ) {
+        val playerUuid = runCatching {
+            JsonParser
+                .parseString(event.payload)
+                .asJsonObject
+                .getAsJsonObject("payload")
+                .get("banned_uuid")
+                .asString
+        }.getOrDefault("unknown")
+        localBanStore.markSyncFailed(event.id, error)
+        logger.log(
+            Level.SEVERE,
+            "Ban synchronization permanently failed for event ${event.id}, player $playerUuid: $error",
+        )
+    }
+
+    private fun Headers.retryAfter(clock: Clock): Duration? {
+        val value = get("Retry-After") ?: return null
+        value.toLongOrNull()?.let { return it.coerceAtLeast(0).seconds }
+        return runCatching {
+            val retryAt = ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant()
+            java.time.Duration
+                .between(clock.instant(), retryAt)
+                .coerceAtLeast(java.time.Duration.ZERO)
+                .toKotlinDuration()
+        }.getOrNull()
+    }
+
+    private fun JsonObject.requiredString(name: String): String? =
+        get(name)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+
+    private companion object {
+        const val EVENT_TYPE = "ban.create"
+    }
+}

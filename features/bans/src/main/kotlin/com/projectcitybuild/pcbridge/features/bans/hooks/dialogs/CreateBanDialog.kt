@@ -11,7 +11,6 @@ import io.papermc.paper.registry.data.dialog.input.TextDialogInput.MultilineOpti
 import io.papermc.paper.registry.data.dialog.type.DialogType
 import net.kyori.adventure.key.Key
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
 
 class CreateBanDialog {
@@ -25,7 +24,7 @@ class CreateBanDialog {
             playerName: String?,
             reason: String? = null,
             additionalInfo: String? = null,
-            error: String? = null,
+            error: Component? = null,
         ) = Dialog.create { builder ->
             builder.empty()
                 .base(
@@ -49,11 +48,9 @@ class CreateBanDialog {
                 )
         }
 
-        private fun errorText(error: String) =
+        private fun errorText(error: Component) =
             DialogBody.plainMessage(
-                Component.text(error)
-                    .color(NamedTextColor.RED)
-                    .decorate(TextDecoration.BOLD),
+                error.decorate(TextDecoration.BOLD),
             )
 
         private fun playerNameInput(initial: String?) =

@@ -1,6 +1,8 @@
 package com.projectcitybuild.pcbridge.features.votes
 
 import com.google.gson.JsonObject
+import com.projectcitybuild.pcbridge.features.votes.domain.data.Vote
+import com.projectcitybuild.pcbridge.features.votes.domain.services.VotifierProtocol
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -120,7 +122,8 @@ class VotifierProtocolTest {
     @Test
     fun `rejects invalid v2 framing before reading a payload`() {
         val packet =
-            ByteBuffer.allocate(4)
+            ByteBuffer
+                .allocate(4)
                 .putShort(VotifierProtocol.V2_MAGIC.toShort())
                 .putShort((VotifierProtocol.V2_MAX_FRAME_SIZE - 3).toShort())
                 .array()
@@ -172,15 +175,17 @@ class VotifierProtocolTest {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(token.toByteArray(StandardCharsets.UTF_8), "HmacSHA256"))
         val signature = Base64.getEncoder().encodeToString(mac.doFinal(rawPayload.toByteArray(StandardCharsets.UTF_8)))
-        return JsonObject().apply {
-            addProperty("payload", rawPayload)
-            addProperty("signature", signature)
-        }.toString()
+        return JsonObject()
+            .apply {
+                addProperty("payload", rawPayload)
+                addProperty("signature", signature)
+            }.toString()
     }
 
     private fun framed(payloadJson: String): ByteArray {
         val bytes = payloadJson.toByteArray(StandardCharsets.UTF_8)
-        return ByteBuffer.allocate(4 + bytes.size)
+        return ByteBuffer
+            .allocate(4 + bytes.size)
             .putShort(VotifierProtocol.V2_MAGIC.toShort())
             .putShort(bytes.size.toShort())
             .put(bytes)
