@@ -255,6 +255,7 @@ private fun Module.core(openTelemetryProvider: OpenTelemetryProvider) {
     }
 
     single { openTelemetryProvider }
+    single<Clock> { Clock.systemUTC() }
 
     single {
         val localConfig = get<LocalConfig>()

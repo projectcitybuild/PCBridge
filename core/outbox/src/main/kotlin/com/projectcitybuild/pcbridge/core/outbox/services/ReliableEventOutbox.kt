@@ -199,14 +199,23 @@ class ReliableEventOutbox(
     private suspend fun logMetricsIfDue() {
         val now = clock.instant()
         if (now.isBefore(nextMetricsLogAt)) return
+
         nextMetricsLogAt = now.plus(METRICS_LOG_INTERVAL)
+
         val metrics: OutboxMetrics = store.getMetrics()
-        val oldestAge = metrics.oldestPendingAt
-            ?.let { java.time.Duration.between(it, now).seconds.coerceAtLeast(0) }
+
+        val oldestAge = metrics.oldestPendingAt?.let {
+            java.time.Duration
+                .between(it, now)
+                .seconds
+                .coerceAtLeast(0)
+        }
         val warning = metrics.permanentlyFailedCount > 0 ||
             metrics.pendingCount >= PENDING_WARNING_THRESHOLD ||
             (oldestAge ?: 0) >= OLDEST_PENDING_WARNING_SECONDS
-        val level = if (warning) Level.WARNING else Level.INFO
+
+        val level = if (warning) Level.WARNING else Level.FINE
+
         logger.log(
             level,
             "Outbox metrics: pending=${metrics.pendingCount}, oldest_pending_age_seconds=${oldestAge ?: 0}, " +
@@ -225,6 +234,7 @@ class ReliableEventOutbox(
             .toLong()
             .coerceAtLeast(1)
         val requested = retryAfter?.inWholeMilliseconds?.coerceAtLeast(0) ?: 0
+
         return if (retryAfter != null) {
             maxOf(jittered, requested).milliseconds
         } else {
