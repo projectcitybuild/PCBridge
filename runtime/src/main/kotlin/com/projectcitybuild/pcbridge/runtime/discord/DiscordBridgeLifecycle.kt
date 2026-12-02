@@ -15,6 +15,7 @@ class DiscordBridgeLifecycle internal constructor(
     suspend fun start() {
         logSync.info { "Starting native Discord bridge lifecycle" }
         discordBridge.start()
+        discordBridge.announceStarted()
         if (discordBridge.playerEventsEnabled) {
             plugin.server.pluginManager.registerEvents(playerEventListener, plugin)
             listenerRegistered = true
@@ -27,7 +28,11 @@ class DiscordBridgeLifecycle internal constructor(
 
     override suspend fun onShutdown() {
         unregisterPlayerEvents()
-        discordBridge.shutdown()
+        try {
+            discordBridge.announceStopped()
+        } finally {
+            discordBridge.shutdown()
+        }
     }
 
     private fun unregisterPlayerEvents() {

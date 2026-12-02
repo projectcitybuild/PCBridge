@@ -285,7 +285,7 @@ internal class RollingDiscordWriter(
     }
 }
 
-private suspend fun <T> RestAction<T>.await(): T = suspendCancellableCoroutine { continuation ->
+internal suspend fun <T> RestAction<T>.await(): T = suspendCancellableCoroutine { continuation ->
     queue(
         { result ->
             if (continuation.isActive) continuation.resume(result)

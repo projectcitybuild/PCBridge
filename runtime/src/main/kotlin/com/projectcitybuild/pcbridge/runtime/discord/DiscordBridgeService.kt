@@ -32,9 +32,11 @@ class DiscordBridgeService(
         private set
 
     private var jda: JDA? = null
+    private var chatChannel: TextChannel? = null
     private var chatWriter: RollingDiscordWriter? = null
     private var consoleWriter: RollingDiscordWriter? = null
     private var consoleAppender: DiscordConsoleAppender? = null
+    private var serverStarted = false
 
     suspend fun start() {
         val config = localConfig.get().discord
@@ -62,6 +64,7 @@ class DiscordBridgeService(
             val chatChannel = resolveChannel(client, config.channels.chat, "chat")
             val consoleChannel = resolveChannel(client, config.channels.console, "console")
             if (chatChannel != null) {
+                this.chatChannel = chatChannel
                 chatWriter = RollingDiscordWriter(chatChannel, CHAT_FLUSH_INTERVAL_MILLIS)
                     .also(RollingDiscordWriter::start)
                 logSync.info { "Discord chat forwarding is active" }
@@ -98,6 +101,20 @@ class DiscordBridgeService(
                     "(${failure.javaClass.simpleName}); Discord forwarding is disabled"
             }
         }
+    }
+
+    suspend fun announceStarted() {
+        val channel = chatChannel ?: return
+        if (stopped || serverStarted) return
+
+        sendLifecycleMessage(channel, l10n.discord.serverStarted)
+        serverStarted = true
+    }
+
+    suspend fun announceStopped() {
+        if (!serverStarted) return
+        serverStarted = false
+        chatChannel?.let { sendLifecycleMessage(it, l10n.discord.serverStopped) }
     }
 
     fun forwardChat(
@@ -147,6 +164,7 @@ class DiscordBridgeService(
     suspend fun shutdown() {
         if (stopped) return
         stopped = true
+
         consoleAppender?.detachFromRootLogger()
         consoleAppender = null
 
@@ -166,6 +184,7 @@ class DiscordBridgeService(
                 }
             }
         } finally {
+            chatChannel = null
             chatWriter = null
             consoleWriter = null
             jda?.shutdown()
@@ -179,13 +198,33 @@ class DiscordBridgeService(
         stopped = true
         consoleAppender?.detachFromRootLogger()
         consoleAppender = null
+        chatChannel = null
         chatWriter?.stopImmediately()
         consoleWriter?.stopImmediately()
         chatWriter = null
         consoleWriter = null
         jda?.shutdownNow()
         jda = null
+        serverStarted = false
         playerEventsEnabled = false
+    }
+
+    private suspend fun sendLifecycleMessage(
+        channel: TextChannel,
+        message: String,
+    ) {
+        try {
+            withTimeout(LIFECYCLE_MESSAGE_TIMEOUT_SECONDS.seconds) {
+                channel.sendMessage(message).await()
+            }
+        } catch (failure: CancellationException) {
+            if (failure !is TimeoutCancellationException) throw failure
+            logSync.warn { "Timed out sending a PCBridge Discord lifecycle message" }
+        } catch (failure: Exception) {
+            logSync.error {
+                "Could not send a PCBridge Discord lifecycle message (${failure.javaClass.simpleName})"
+            }
+        }
     }
 
     private fun resolveChannel(
@@ -254,6 +293,7 @@ class DiscordBridgeService(
 
     private companion object {
         const val CONNECTION_TIMEOUT = 30L
+        const val LIFECYCLE_MESSAGE_TIMEOUT_SECONDS = 5L
         const val WRITER_SHUTDOWN_TIMEOUT_SECONDS = 5L
         const val CHAT_FLUSH_INTERVAL_MILLIS = 1_500L
         const val MAX_AUTHOR_LENGTH = 256

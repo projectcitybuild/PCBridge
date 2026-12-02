@@ -82,6 +82,12 @@ class StringsEnTest {
     }
 
     @Test
+    fun `discord server lifecycle messages state when the server starts and stops`() {
+        assertEquals("PCBridge connected", strings.discord.serverStarted)
+        assertEquals("PCBridge disconnected", strings.discord.serverStopped)
+    }
+
+    @Test
     fun `gameplay messages accept hyphenated parameter names`() {
         val gameMode = strings.gameplay.playerGameModeChanged("Andy", "survival")
         val experienceAdded = strings.gameplay.playerExperienceAdded("Andy", 1000, 3000)

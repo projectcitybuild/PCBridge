@@ -593,6 +593,10 @@ class StringsEn {
 
         val playerLeaveColor = 0xFF0000
 
+        val serverStarted = "PCBridge connected"
+
+        val serverStopped = "PCBridge disconnected"
+
         fun chatMessage(
             displayName: String,
             message: String,
