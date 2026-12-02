@@ -1,10 +1,15 @@
 package com.projectcitybuild.pcbridge.persistence.sqlite
 
+import com.google.gson.JsonParser
+import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxMetrics
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxStatus
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
 import com.projectcitybuild.pcbridge.core.persistence.sqlite.SqlitePersistenceStore
+import com.projectcitybuild.pcbridge.features.bans.domain.data.BanSyncStatus
 import com.projectcitybuild.pcbridge.features.bans.domain.data.LocalBan
+import com.projectcitybuild.pcbridge.features.bans.domain.services.BanOutboxHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -17,9 +22,15 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 import java.nio.file.Path
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
+import java.util.logging.Logger
 
 class SqliteFeatureStoreTest {
     @TempDir
@@ -357,6 +368,107 @@ class SqliteFeatureStoreTest {
                     "\"state_version\":${clientVersion(now.plusSeconds(1))}",
                 ) == true,
             )
+        }
+    }
+
+    @Test
+    fun `stale ban after web unban clears the matching local ban`() = runTest {
+        val now = Instant.parse("2026-01-01T00:00:00Z")
+        val reconciliationTime = now.plusSeconds(10)
+
+        SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            val store = SqliteOutboxStore(database)
+            val ban = LocalBan(
+                eventId = UUID.randomUUID(),
+                playerUuid = UUID.randomUUID(),
+                playerAlias = "Player",
+                bannerUuid = null,
+                bannerAlias = null,
+                reason = "Test",
+                additionalInfo = null,
+                createdAt = now,
+            )
+            val storedBan = store.createBanAndOutboxEvent(ban) { banEvent(it) }
+            val api = mock<UuidBanHttpService>()
+            whenever(api.createEvent(any())).thenReturn(
+                JsonParser.parseString(
+                    """{"status":"stale","state_version":${storedBan.stateVersion + 1},"is_banned":false}""",
+                ),
+            )
+            val handler = BanOutboxHandler(
+                api,
+                store,
+                Logger.getLogger("SqliteFeatureStoreTest"),
+                Clock.fixed(reconciliationTime, ZoneOffset.UTC),
+            )
+
+            assertEquals(OutboxDelivery.Delivered, handler.deliver(store.findById(ban.eventId)!!))
+            assertNull(store.findActiveByUuid(ban.playerUuid, reconciliationTime))
+            val syncStatus = database.connection.prepareStatement(
+                "SELECT sync_status FROM local_bans WHERE event_id = ?",
+            ).use { statement ->
+                statement.setString(1, ban.eventId.toString())
+                statement.executeQuery().use { result ->
+                    check(result.next())
+                    result.getString("sync_status")
+                }
+            }
+            assertEquals(BanSyncStatus.SYNCED.name, syncStatus)
+        }
+    }
+
+    @Test
+    fun `stale ban after newer local ban leaves the newer state pending and active`() = runTest {
+        val now = Instant.parse("2026-01-01T00:00:00Z")
+
+        SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            val store = SqliteOutboxStore(database)
+            val originalBan = LocalBan(
+                eventId = UUID.randomUUID(),
+                playerUuid = UUID.randomUUID(),
+                playerAlias = "Player",
+                bannerUuid = null,
+                bannerAlias = null,
+                reason = "Original",
+                additionalInfo = null,
+                createdAt = now,
+            )
+            val storedOriginalBan = store.createBanAndOutboxEvent(originalBan) { banEvent(it) }
+            val unbanEventId = UUID.randomUUID()
+            store.unbanAndCreateOutboxEvent(
+                eventId = unbanEventId,
+                playerUuid = originalBan.playerUuid,
+                playerAlias = originalBan.playerAlias,
+                unbannedAt = now.plusSeconds(1),
+            ) { banEvent(it, "ban.unban", unbanEventId) }
+            val newerBan = store.createBanAndOutboxEvent(
+                originalBan.copy(
+                    eventId = UUID.randomUUID(),
+                    reason = "Newer",
+                    createdAt = now.plusSeconds(2),
+                ),
+            ) { banEvent(it) }
+            val api = mock<UuidBanHttpService>()
+            whenever(api.createEvent(any())).thenReturn(
+                JsonParser.parseString(
+                    """{"status":"stale","state_version":${newerBan.stateVersion},"is_banned":true}""",
+                ),
+            )
+            val handler = BanOutboxHandler(
+                api,
+                store,
+                Logger.getLogger("SqliteFeatureStoreTest"),
+                Clock.fixed(now.plusSeconds(3), ZoneOffset.UTC),
+            )
+
+            assertEquals(
+                OutboxDelivery.Delivered,
+                handler.deliver(store.findById(storedOriginalBan.eventId)!!),
+            )
+            val activeBan = store.findActiveByUuid(originalBan.playerUuid, now.plusSeconds(3))
+            assertNotNull(activeBan)
+            assertEquals(newerBan.stateVersion, activeBan?.stateVersion)
+            assertEquals(BanSyncStatus.PENDING_SYNC, activeBan?.syncStatus)
         }
     }
 

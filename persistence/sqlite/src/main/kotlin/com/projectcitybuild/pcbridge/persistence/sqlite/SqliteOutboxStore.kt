@@ -483,6 +483,33 @@ class SqliteOutboxStore(
         Unit
     }
 
+    override suspend fun reconcileStaleState(
+        eventId: UUID,
+        stateVersion: Long,
+        isBanned: Boolean,
+        reconciledAt: Instant,
+    ) = withDatabase {
+        database.transaction {
+            val state = eventState(eventId) ?: return@transaction
+            if (state.second != stateVersion) return@transaction
+
+            connection.prepareStatement(
+                """
+                UPDATE local_bans
+                SET unbanned_at = ?, sync_status = ?, last_error = NULL
+                WHERE player_uuid = ? AND state_version = ?
+                """.trimIndent(),
+            ).use { statement ->
+                statement.setNullableLong(1, if (isBanned) null else reconciledAt.toEpochMilli())
+                statement.setString(2, BanSyncStatus.SYNCED.name)
+                statement.setString(3, state.first)
+                statement.setLong(4, stateVersion)
+                statement.executeUpdate()
+            }
+            Unit
+        }
+    }
+
     private suspend fun <T> withDatabase(block: () -> T): T = database.withConnection {
         try {
             block()

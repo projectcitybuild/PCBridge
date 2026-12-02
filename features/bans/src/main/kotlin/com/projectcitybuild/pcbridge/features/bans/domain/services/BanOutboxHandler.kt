@@ -118,6 +118,16 @@ class BanOutboxHandler(
                             "Ban API stale response did not report a newer state version",
                         )
                     }
+                    val isBanned = responseObject.get("is_banned").booleanValue()
+                        ?: return OutboxDelivery.PermanentFailure(
+                            "Ban API stale response did not report the current ban state",
+                        )
+                    localBanStore.reconcileStaleState(
+                        eventId = event.id,
+                        stateVersion = eventStateVersion,
+                        isBanned = isBanned,
+                        reconciledAt = clock.instant(),
+                    )
                     return OutboxDelivery.Delivered
                 }
                 if (responseVersion != eventStateVersion ||
@@ -191,6 +201,8 @@ class BanOutboxHandler(
             .getOrNull()
             ?.takeIf { it >= 0 }
     }
+
+    private fun JsonElement?.booleanValue(): Boolean? = this?.takeIf { isJsonPrimitive && asJsonPrimitive.isBoolean }?.asBoolean
 
     private companion object {
         const val EVENT_TYPE = "ban.create"

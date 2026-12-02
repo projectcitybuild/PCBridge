@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -61,24 +62,26 @@ class BanOutboxHandlerTest {
     }
 
     @Test
-    fun `superseded ban is delivered without confirming the current local state`() = runTest {
+    fun `superseded ban is delivered after reconciling authoritative state`() = runTest {
         val event = versionedEvent(version = 1)
         whenever(api.createEvent(any())).thenReturn(
-            JsonParser.parseString("""{"status":"stale","state_version":2}"""),
+            JsonParser.parseString("""{"status":"stale","state_version":2,"is_banned":false}"""),
         )
 
         assertEquals(OutboxDelivery.Delivered, handler.deliver(event))
+        verify(banStore).reconcileStaleState(eq(event.id), eq(1L), eq(false), any())
         verify(banStore, never()).removeAfterRemoteConfirmation(any())
     }
 
     @Test
-    fun `superseded unban is delivered without confirming the current local state`() = runTest {
+    fun `superseded unban is delivered after reconciling authoritative state`() = runTest {
         val event = versionedEvent(eventType = "ban.unban", version = 2)
         whenever(api.createEvent(any())).thenReturn(
-            JsonParser.parseString("""{"status":"stale","state_version":3}"""),
+            JsonParser.parseString("""{"status":"stale","state_version":3,"is_banned":false}"""),
         )
 
         assertEquals(OutboxDelivery.Delivered, handler.deliver(event))
+        verify(banStore).reconcileStaleState(eq(event.id), eq(2L), eq(false), any())
         verify(banStore, never()).removeAfterRemoteConfirmation(any())
     }
 

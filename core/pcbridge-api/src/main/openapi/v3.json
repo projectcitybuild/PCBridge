@@ -3302,6 +3302,10 @@
                                             "type": "integer",
                                             "minimum": 0
                                         },
+                                        "is_banned": {
+                                            "type": "boolean",
+                                            "description": "Current ban state when the response status is stale."
+                                        },
                                         "id": {
                                             "type": "integer",
                                             "minimum": 1

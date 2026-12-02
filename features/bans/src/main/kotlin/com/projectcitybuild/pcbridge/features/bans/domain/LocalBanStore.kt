@@ -38,4 +38,11 @@ interface LocalBanStore {
     )
 
     suspend fun removeAfterRemoteConfirmation(eventId: UUID)
+
+    suspend fun reconcileStaleState(
+        eventId: UUID,
+        stateVersion: Long,
+        isBanned: Boolean,
+        reconciledAt: Instant,
+    )
 }
