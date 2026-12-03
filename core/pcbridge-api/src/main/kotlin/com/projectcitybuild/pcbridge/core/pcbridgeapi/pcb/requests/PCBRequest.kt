@@ -72,6 +72,11 @@ internal interface PCBRequest {
         @Body event: RequestBody,
     )
 
+    @POST("v3/server/alerts")
+    suspend fun createServerAlert(
+        @Body event: RequestBody,
+    )
+
     @POST("v3/server/players/nickname-changes")
     suspend fun recordNicknameChange(
         @Body change: MinecraftPlayerNicknameChangeStoreRequest,

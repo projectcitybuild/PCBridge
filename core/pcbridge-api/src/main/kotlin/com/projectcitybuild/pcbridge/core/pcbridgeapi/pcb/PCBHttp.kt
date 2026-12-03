@@ -10,6 +10,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.HomeHttpServi
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.MinecraftPlayerNicknameChangeHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.OpElevateHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.RegisterHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ServerAlertHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.StatsHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.VoteHttpService
@@ -60,6 +61,9 @@ class PCBHttp(
 
     val stats
         get() = StatsHttpService(client, responseParser)
+
+    val alerts
+        get() = ServerAlertHttpService(client)
 
     val votes
         get() = VoteHttpService(client, responseParser)

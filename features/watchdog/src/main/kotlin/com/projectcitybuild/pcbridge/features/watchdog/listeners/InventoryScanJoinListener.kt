@@ -1,0 +1,53 @@
+package com.projectcitybuild.pcbridge.features.watchdog.listeners
+
+import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
+import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
+import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertProducer
+import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryIntegrityScanner
+import com.projectcitybuild.pcbridge.features.watchdog.watchDogTracer
+import io.opentelemetry.api.trace.Span
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.bukkit.event.EventHandler
+import org.bukkit.event.Listener
+import org.bukkit.event.player.PlayerJoinEvent
+import org.bukkit.plugin.java.JavaPlugin
+import java.util.logging.Level
+import kotlin.time.Duration.Companion.milliseconds
+
+class InventoryScanJoinListener(
+    private val scanner: InventoryIntegrityScanner,
+    private val alertProducer: InventoryAlertProducer,
+    private val plugin: JavaPlugin,
+    private val errorTracker: ErrorTracker,
+) : Listener {
+    @EventHandler
+    suspend fun onPlayerJoin(event: PlayerJoinEvent) {
+        delay(50.milliseconds)
+
+        if (!event.player.isOnline) return
+
+        try {
+            val result = watchDogTracer.trace("inventory.scan") {
+                val scanResult = withContext(plugin.minecraftDispatcher) {
+                    scanner.scan(event.player)
+                }
+                Span.current()
+                    .setAttribute("inventory.scan.inspected_items", scanResult.inspectedItems.toLong())
+                    .setAttribute("inventory.scan.failed_items", scanResult.failedItems.toLong())
+                    .setAttribute("inventory.scan.findings", scanResult.findings.size.toLong())
+                    .setAttribute("inventory.scan.truncated", scanResult.truncated)
+                scanResult
+            }
+            if (result.findings.isNotEmpty()) {
+                alertProducer.report(event.player, result)
+            }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (failure: Exception) {
+            plugin.logger.log(Level.SEVERE, "Failed to scan inventory after player join", failure)
+            errorTracker.reportSafely(failure)
+        }
+    }
+}

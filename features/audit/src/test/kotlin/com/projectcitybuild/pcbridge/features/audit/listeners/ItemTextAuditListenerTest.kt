@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.features.watchdog.listeners
+package com.projectcitybuild.pcbridge.features.audit.listeners
 
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
 import com.projectcitybuild.pcbridge.core.discord.DiscordSend
@@ -29,10 +29,10 @@ import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
 import java.util.UUID
 
-class ItemTextListenerTest {
+class ItemTextAuditListenerTest {
     private val discordSend = mock(DiscordSend::class.java)
     private val localizedTime = mock(LocalizedTime::class.java)
-    private val listener = ItemTextListener(discordSend, localizedTime)
+    private val listener = ItemTextAuditListener(discordSend, localizedTime)
 
     @Test
     fun `sends a discord embed for a non-empty sign edit`() {
@@ -76,67 +76,64 @@ class ItemTextListenerTest {
     }
 
     @Test
-    fun `sends changed book pages and non-empty book metadata`() =
-        runTest {
-            val player = mockPlayer()
-            val previous = mock(BookMeta::class.java)
-            val next = mock(BookMeta::class.java)
-            whenever(previous.pages()).thenReturn(listOf(Component.text("Before")))
-            whenever(next.pages()).thenReturn(listOf(Component.text("After")))
-            whenever(next.title).thenReturn("A title")
-            whenever(next.author).thenReturn("An author")
-            val event = mock(PlayerEditBookEvent::class.java)
-            whenever(event.previousBookMeta).thenReturn(previous)
-            whenever(event.newBookMeta).thenReturn(next)
-            whenever(event.player).thenReturn(player)
-            whenever(localizedTime.now()).thenReturn(LocalDateTime.of(2025, 1, 2, 3, 4))
+    fun `sends changed book pages and non-empty book metadata`() = runTest {
+        val player = mockPlayer()
+        val previous = mock(BookMeta::class.java)
+        val next = mock(BookMeta::class.java)
+        whenever(previous.pages()).thenReturn(listOf(Component.text("Before")))
+        whenever(next.pages()).thenReturn(listOf(Component.text("After")))
+        whenever(next.title).thenReturn("A title")
+        whenever(next.author).thenReturn("An author")
+        val event = mock(PlayerEditBookEvent::class.java)
+        whenever(event.previousBookMeta).thenReturn(previous)
+        whenever(event.newBookMeta).thenReturn(next)
+        whenever(event.player).thenReturn(player)
+        whenever(localizedTime.now()).thenReturn(LocalDateTime.of(2025, 1, 2, 3, 4))
 
-            listener.onBookChange(event)
+        listener.onBookChange(event)
 
-            val embed = argumentCaptor<DiscordEmbed>()
-            verify(discordSend).send(embed.capture())
-            assertEquals("Book Edited", embed.firstValue.title)
-            assertTrue(requireNotNull(embed.firstValue.description).contains("Before"))
-            assertTrue(requireNotNull(embed.firstValue.description).contains("After"))
-            assertEquals(
-                listOf("A title", "An author"),
-                requireNotNull(embed.firstValue.fields).map { it.value },
-            )
-        }
-
-    @Test
-    fun `does not send a book embed when the metadata is unchanged`() =
-        runTest {
-            val metadata = mock(BookMeta::class.java)
-            val event = mock(PlayerEditBookEvent::class.java)
-            whenever(event.previousBookMeta).thenReturn(metadata)
-            whenever(event.newBookMeta).thenReturn(metadata)
-
-            listener.onBookChange(event)
-
-            verify(discordSend, never()).send(org.mockito.kotlin.any())
-        }
+        val embed = argumentCaptor<DiscordEmbed>()
+        verify(discordSend).send(embed.capture())
+        assertEquals("Book Edited", embed.firstValue.title)
+        assertTrue(requireNotNull(embed.firstValue.description).contains("Before"))
+        assertTrue(requireNotNull(embed.firstValue.description).contains("After"))
+        assertEquals(
+            listOf("A title", "An author"),
+            requireNotNull(embed.firstValue.fields).map { it.value },
+        )
+    }
 
     @Test
-    fun `sends a changed book without metadata fields when title and author are absent`() =
-        runTest {
-            val previous = mock(BookMeta::class.java)
-            val next = mock(BookMeta::class.java)
-            whenever(previous.pages()).thenReturn(listOf(Component.text("Old page")))
-            whenever(next.pages()).thenReturn(listOf(Component.text("New page")))
-            val player = mockPlayer()
-            whenever(localizedTime.now()).thenReturn(LocalDateTime.of(2025, 1, 2, 3, 4))
-            val event = mock(PlayerEditBookEvent::class.java)
-            whenever(event.previousBookMeta).thenReturn(previous)
-            whenever(event.newBookMeta).thenReturn(next)
-            whenever(event.player).thenReturn(player)
+    fun `does not send a book embed when the metadata is unchanged`() = runTest {
+        val metadata = mock(BookMeta::class.java)
+        val event = mock(PlayerEditBookEvent::class.java)
+        whenever(event.previousBookMeta).thenReturn(metadata)
+        whenever(event.newBookMeta).thenReturn(metadata)
 
-            listener.onBookChange(event)
+        listener.onBookChange(event)
 
-            val embed = argumentCaptor<DiscordEmbed>()
-            verify(discordSend).send(embed.capture())
-            assertTrue(requireNotNull(embed.firstValue.fields).isEmpty())
-        }
+        verify(discordSend, never()).send(org.mockito.kotlin.any())
+    }
+
+    @Test
+    fun `sends a changed book without metadata fields when title and author are absent`() = runTest {
+        val previous = mock(BookMeta::class.java)
+        val next = mock(BookMeta::class.java)
+        whenever(previous.pages()).thenReturn(listOf(Component.text("Old page")))
+        whenever(next.pages()).thenReturn(listOf(Component.text("New page")))
+        val player = mockPlayer()
+        whenever(localizedTime.now()).thenReturn(LocalDateTime.of(2025, 1, 2, 3, 4))
+        val event = mock(PlayerEditBookEvent::class.java)
+        whenever(event.previousBookMeta).thenReturn(previous)
+        whenever(event.newBookMeta).thenReturn(next)
+        whenever(event.player).thenReturn(player)
+
+        listener.onBookChange(event)
+
+        val embed = argumentCaptor<DiscordEmbed>()
+        verify(discordSend).send(embed.capture())
+        assertTrue(requireNotNull(embed.firstValue.fields).isEmpty())
+    }
 
     @Test
     fun `only reports an item name when taken from an anvil result slot`() {

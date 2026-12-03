@@ -1,13 +1,13 @@
-package com.projectcitybuild.pcbridge.features.watchdog.listeners
+package com.projectcitybuild.pcbridge.features.audit.listeners
 
+import com.projectcitybuild.pcbridge.core.datetime.extensions.toISO8601
+import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
+import com.projectcitybuild.pcbridge.core.discord.DiscordSend
+import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.discord.models.DiscordAuthorEmbed
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.discord.models.DiscordEmbed
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.discord.models.DiscordFieldEmbed
-import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
-import com.projectcitybuild.pcbridge.core.datetime.extensions.toISO8601
-import com.projectcitybuild.pcbridge.core.discord.DiscordSend
 import com.projectcitybuild.pcbridge.features.building.domain.data.ItemRenamedEvent
-import com.projectcitybuild.pcbridge.core.l10n.l10n
 import io.github.petertrr.diffutils.text.DiffRow
 import io.github.petertrr.diffutils.text.DiffRowGenerator
 import io.github.petertrr.diffutils.text.DiffTagGenerator
@@ -23,7 +23,7 @@ import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.player.PlayerEditBookEvent
 import org.bukkit.inventory.AnvilInventory
 
-class ItemTextListener(
+class ItemTextAuditListener(
     private val discordSend: DiscordSend,
     private val time: LocalizedTime,
 ) : Listener {
@@ -44,10 +44,10 @@ class ItemTextListener(
             description = description,
             timestamp = time.now().toISO8601(),
             fields = listOf(
-              DiscordFieldEmbed(
-                  name = l10n.discord.discordLocationField,
-                  value = event.block.location.toString(),
-              ),
+                DiscordFieldEmbed(
+                    name = l10n.discord.discordLocationField,
+                    value = event.block.location.toString(),
+                ),
             ),
         )
         discordSend.send(embed)
@@ -68,10 +68,12 @@ class ItemTextListener(
             val diff = DiffRowGenerator(
                 oldTag = object : DiffTagGenerator {
                     override fun generateOpen(tag: DiffRow.Tag) = "~"
+
                     override fun generateClose(tag: DiffRow.Tag) = "~"
                 },
                 newTag = object : DiffTagGenerator {
                     override fun generateOpen(tag: DiffRow.Tag) = "**"
+
                     override fun generateClose(tag: DiffRow.Tag) = "**"
                 },
             ).generateDiffRows(
@@ -92,7 +94,7 @@ class ItemTextListener(
                             DiscordFieldEmbed(
                                 name = l10n.discord.discordTitleField,
                                 value = nextMeta.title,
-                            )
+                            ),
                         )
                     }
                     if (nextMeta.author != null) {
@@ -100,7 +102,7 @@ class ItemTextListener(
                             DiscordFieldEmbed(
                                 name = l10n.discord.discordBookAuthorField,
                                 value = nextMeta.author,
-                            )
+                            ),
                         )
                     }
                 },
@@ -108,7 +110,6 @@ class ItemTextListener(
             discordSend.send(embed)
         }
     }
-
 
     @EventHandler(
         priority = EventPriority.HIGHEST,
@@ -126,7 +127,7 @@ class ItemTextListener(
             ?: return
 
         onItemRenamed(
-            ItemRenamedEvent(displayName, event.currentItem!!, sender)
+            ItemRenamedEvent(displayName, event.currentItem!!, sender),
         )
     }
 
@@ -158,5 +159,5 @@ class ItemTextListener(
 
 private fun Player.toDiscordEmbed() = DiscordAuthorEmbed(
     name = name,
-    iconUrl = "https://minotar.net/avatar/${uniqueId}",
+    iconUrl = "https://minotar.net/avatar/$uniqueId",
 )

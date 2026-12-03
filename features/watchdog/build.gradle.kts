@@ -3,8 +3,8 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":core:date-time"))
-    implementation(project(":core:discord"))
-    implementation(project(":features:building"))
+    implementation(project(":core:local-config"))
+    implementation(project(":core:outbox"))
+    implementation(project(":platform:paper"))
     implementation(project(":runtime"))
 }
