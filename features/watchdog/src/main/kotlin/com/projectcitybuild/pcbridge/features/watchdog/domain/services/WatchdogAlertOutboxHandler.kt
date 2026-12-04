@@ -63,12 +63,21 @@ class WatchdogAlertOutboxHandler(
                 json.string("type") == ALERT_TYPE &&
                 json.string("detector") == DETECTOR &&
                 json.string("severity") == "high" &&
-                json.get("evidence")?.isJsonArray == true
+                hasValidEvidence(json)
         }
     } catch (_: JsonParseException) {
         false
     } catch (_: IllegalStateException) {
         false
+    }
+
+    private fun hasValidEvidence(json: JsonObject): Boolean {
+        val evidence = json.get("evidence")
+            ?.takeIf { it.isJsonObject }
+            ?.asJsonObject
+            ?: return false
+
+        return evidence.get("findings")?.isJsonArray == true
     }
 
     private fun JsonObject.string(name: String): String? = get(name)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString

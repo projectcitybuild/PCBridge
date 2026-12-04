@@ -89,7 +89,22 @@ class WatchdogAlertOutboxHandlerTest {
         assertEquals(OutboxDelivery.Delivered, handler.deliver(alertEvent()))
     }
 
-    private fun alertEvent(): OutboxEvent {
+    @Test
+    fun `rejects evidence that is not an object containing a findings array`() = runTest {
+        val service = mock<ServerAlertHttpService>()
+        val handler = WatchdogAlertOutboxHandler(service, Logger.getLogger("WatchdogAlertOutboxHandlerTest"))
+
+        listOf("[]", "{}", """{"findings":{}}""").forEach { evidence ->
+            assertEquals(
+                OutboxDelivery.PermanentFailure("Stored inventory alert is invalid"),
+                handler.deliver(alertEvent(evidence)),
+            )
+        }
+
+        verify(service, never()).createAlert(any())
+    }
+
+    private fun alertEvent(evidence: String = """{"findings":[]}"""): OutboxEvent {
         val eventId = UUID.randomUUID()
         return OutboxEvent(
             id = eventId,
@@ -100,7 +115,7 @@ class WatchdogAlertOutboxHandlerTest {
                   "type":"inventory.invalid_item",
                   "detector":"watchdog.invalid_item",
                   "severity":"high",
-                  "evidence":[]
+                  "evidence":$evidence
                 }
             """.trimIndent(),
             payloadVersion = 1,
