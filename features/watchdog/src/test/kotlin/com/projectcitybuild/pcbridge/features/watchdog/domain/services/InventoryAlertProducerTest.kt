@@ -31,7 +31,7 @@ class InventoryAlertProducerTest {
         whenever(it.uniqueId).thenReturn(playerId)
         whenever(it.name).thenReturn("Player")
     }
-    private val clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC)
+    private val clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00.123456789Z"), ZoneOffset.UTC)
     private val logger = Logger.getLogger("InventoryAlertProducerTest")
 
     @Test
@@ -68,7 +68,7 @@ class InventoryAlertProducerTest {
         assertEquals("inventory.invalid_item", firstJson.get("type").asString)
         assertEquals("watchdog.invalid_item", firstJson.get("detector").asString)
         assertEquals("high", firstJson.get("severity").asString)
-        assertEquals("2026-12-01T00:00:00Z", firstJson.get("occurred_at").asString)
+        assertEquals("2026-12-01T00:00:00.123456789Z", firstJson.get("occurred_at").asString)
         assertEquals(playerId.toString(), firstJson.getAsJsonObject("player").get("uuid").asString)
         assertTrue(firstJson.has("title"))
         assertTrue(firstJson.has("description"))
@@ -77,13 +77,22 @@ class InventoryAlertProducerTest {
         assertTrue(evidence.get("findings").isJsonArray)
         assertEquals(contractFixture.getAsJsonObject("evidence").keySet(), evidence.keySet())
         assertEquals(2, findingsJson.size())
+        assertFalse(evidence.get("truncated").asBoolean)
+        assertEquals(2, evidence.get("included_findings").asInt)
+        assertEquals(2, evidence.get("total_findings").asInt)
+        assertEquals(0, evidence.get("omitted_findings").asInt)
         assertEquals(
             contractFixture.getAsJsonObject("evidence")
                 .getAsJsonArray("findings")[0].asJsonObject.keySet(),
             firstFindingJson.keySet(),
         )
         assertEquals("item.stack_size_out_of_range", firstFindingJson.get("rule_identifier").asString)
+        assertEquals(
+            "minecraft:stone",
+            firstFindingJson.getAsJsonObject("item_metadata").get("material").asString,
+        )
         assertFalse(firstJson.has("server_id"))
+        assertTrue(firstEvent.firstValue.payload.toByteArray(Charsets.UTF_8).size <= 48 * 1024)
 
         producer.report(
             player,
@@ -102,6 +111,54 @@ class InventoryAlertProducerTest {
             secondJson.get("deduplication_key").asString,
         )
         assertNotEquals(firstJson.get("event_id").asString, secondJson.get("event_id").asString)
+    }
+
+    @Test
+    fun `truncates oversized multibyte metadata to fit evidence and request budgets`() = runTest {
+        val outbox = mock<ReliableEventOutbox>()
+        val producer = InventoryAlertProducer(outbox, logger, clock)
+        val metadata = (0 until 8).associate { "field_$it" to "界".repeat(256) }
+        val findings = (0 until 10).map { index ->
+            finding(rule = "item.test_$index").copy(itemMetadata = metadata)
+        }
+
+        producer.report(player, InventoryScanResult(findings, 1, 0, false))
+
+        val event = argumentCaptor<OutboxEvent>()
+        verify(outbox).enqueue(event.capture())
+        val payload = JsonParser.parseString(event.firstValue.payload).asJsonObject
+        val evidence = payload.getAsJsonObject("evidence")
+        val evidenceBytes = evidence.toString().toByteArray(Charsets.UTF_8).size
+        val payloadBytes = event.firstValue.payload.toByteArray(Charsets.UTF_8).size
+        val firstMetadata = evidence.getAsJsonArray("findings")[0].asJsonObject
+            .getAsJsonObject("item_metadata")
+
+        assertTrue(evidence.get("truncated").asBoolean)
+        assertEquals(10, evidence.get("included_findings").asInt)
+        assertEquals(10, evidence.get("total_findings").asInt)
+        assertEquals(0, evidence.get("omitted_findings").asInt)
+        assertTrue(firstMetadata.size() < metadata.size)
+        assertTrue(evidenceBytes <= 32 * 1024)
+        assertTrue(payloadBytes <= 48 * 1024)
+    }
+
+    @Test
+    fun `reports findings omitted by the existing finding count cap`() = runTest {
+        val outbox = mock<ReliableEventOutbox>()
+        val producer = InventoryAlertProducer(outbox, logger, clock)
+        val findings = (0 until 25).map { finding(rule = "item.test_$it") }
+
+        producer.report(player, InventoryScanResult(findings, 1, 0, false))
+
+        val event = argumentCaptor<OutboxEvent>()
+        verify(outbox).enqueue(event.capture())
+        val evidence = JsonParser.parseString(event.firstValue.payload)
+            .asJsonObject.getAsJsonObject("evidence")
+
+        assertTrue(evidence.get("truncated").asBoolean)
+        assertEquals(20, evidence.get("included_findings").asInt)
+        assertEquals(25, evidence.get("total_findings").asInt)
+        assertEquals(5, evidence.get("omitted_findings").asInt)
     }
 
     private fun finding(rule: String = "item.stack_size_out_of_range") = InventoryIntegrityFinding(

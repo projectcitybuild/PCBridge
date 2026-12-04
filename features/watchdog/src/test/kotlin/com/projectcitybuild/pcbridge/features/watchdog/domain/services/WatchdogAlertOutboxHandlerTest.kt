@@ -57,6 +57,29 @@ class WatchdogAlertOutboxHandlerTest {
     }
 
     @Test
+    fun `retries timeout and rate limit responses`() = runTest {
+        val service = mock<ServerAlertHttpService>()
+        val handler = WatchdogAlertOutboxHandler(service, Logger.getLogger("WatchdogAlertOutboxHandlerTest"))
+        var responseCode = 408
+        whenever(service.createAlert(any())).thenAnswer {
+            throw HttpException(
+                Response.error<Any>(
+                    responseCode,
+                    """{}""".toResponseBody("application/json".toMediaType()),
+                ),
+            )
+        }
+
+        listOf(408, 429).forEach { code ->
+            responseCode = code
+            assertEquals(
+                OutboxDelivery.Retryable("HTTP $code while delivering inventory alert"),
+                handler.deliver(alertEvent()),
+            )
+        }
+    }
+
+    @Test
     fun `retries server errors and rejects malformed persisted payloads`() = runTest {
         val service = mock<ServerAlertHttpService>()
         val handler = WatchdogAlertOutboxHandler(service, Logger.getLogger("WatchdogAlertOutboxHandlerTest"))

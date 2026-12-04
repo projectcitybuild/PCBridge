@@ -3,7 +3,7 @@
   "type": "inventory.invalid_item",
   "detector": "watchdog.invalid_item",
   "severity": "high",
-  "occurred_at": "2026-12-01T00:00:00Z",
+  "occurred_at": "2026-12-01T00:00:00.123456789Z",
   "player": {
     "uuid": "123e4567-e89b-12d3-a456-426614174000",
     "name": "Player"
@@ -12,6 +12,10 @@
   "description": "1 invalid inventory finding(s) were detected.",
   "deduplication_key": "contract-fixture-deduplication-key",
   "evidence": {
+    "truncated": false,
+    "included_findings": 1,
+    "total_findings": 1,
+    "omitted_findings": 0,
     "findings": [
       {
         "rule_identifier": "item.stack_size_out_of_range",
