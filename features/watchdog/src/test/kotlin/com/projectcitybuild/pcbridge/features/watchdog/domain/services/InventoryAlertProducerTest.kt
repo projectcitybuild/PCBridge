@@ -56,7 +56,14 @@ class InventoryAlertProducerTest {
         val firstEvent = argumentCaptor<OutboxEvent>()
         verify(outbox).enqueue(firstEvent.capture())
         val firstJson = JsonParser.parseString(firstEvent.firstValue.payload).asJsonObject
+        val contractFixture = JsonParser.parseString(
+            javaClass.getResource("/security-alert-payload-contract.json")!!.readText(),
+        ).asJsonObject
+        val evidence = firstJson.getAsJsonObject("evidence")
+        val findingsJson = evidence.getAsJsonArray("findings")
+        val firstFindingJson = findingsJson[0].asJsonObject
 
+        assertEquals(contractFixture.keySet(), firstJson.keySet())
         assertEquals(firstId.toString(), firstJson.get("event_id").asString)
         assertEquals("inventory.invalid_item", firstJson.get("type").asString)
         assertEquals("watchdog.invalid_item", firstJson.get("detector").asString)
@@ -66,7 +73,16 @@ class InventoryAlertProducerTest {
         assertTrue(firstJson.has("title"))
         assertTrue(firstJson.has("description"))
         assertTrue(firstJson.has("deduplication_key"))
-        assertEquals(2, firstJson.getAsJsonArray("evidence").size())
+        assertTrue(evidence.isJsonObject)
+        assertTrue(evidence.get("findings").isJsonArray)
+        assertEquals(contractFixture.getAsJsonObject("evidence").keySet(), evidence.keySet())
+        assertEquals(2, findingsJson.size())
+        assertEquals(
+            contractFixture.getAsJsonObject("evidence")
+                .getAsJsonArray("findings")[0].asJsonObject.keySet(),
+            firstFindingJson.keySet(),
+        )
+        assertEquals("item.stack_size_out_of_range", firstFindingJson.get("rule_identifier").asString)
         assertFalse(firstJson.has("server_id"))
 
         producer.report(

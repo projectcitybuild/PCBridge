@@ -40,20 +40,22 @@ class InventoryAlertProducer(
             description = "${findings.size} invalid inventory finding(s) were detected."
                 .take(MAX_TEXT_LENGTH),
             deduplicationKey = deduplicationKey(player.uniqueId, findings),
-            evidence = findings.map { finding ->
-                AlertEvidence(
-                    ruleIdentifier = finding.ruleIdentifier.take(MAX_TEXT_LENGTH),
-                    explanation = finding.explanation.take(MAX_TEXT_LENGTH),
-                    location = finding.location.take(MAX_LOCATION_LENGTH),
-                    itemFingerprint = finding.itemFingerprint,
-                    itemMetadata = finding.itemMetadata.entries
-                        .take(MAX_METADATA_FIELDS)
-                        .associate { (key, value) ->
-                            key.take(MAX_TEXT_LENGTH) to value.take(MAX_TEXT_LENGTH)
-                        },
-                    evidence = finding.evidence.take(MAX_TEXT_LENGTH),
-                )
-            },
+            evidence = AlertEvidencePayload(
+                findings = findings.map { finding ->
+                    AlertEvidence(
+                        ruleIdentifier = finding.ruleIdentifier.take(MAX_TEXT_LENGTH),
+                        explanation = finding.explanation.take(MAX_TEXT_LENGTH),
+                        location = finding.location.take(MAX_LOCATION_LENGTH),
+                        itemFingerprint = finding.itemFingerprint,
+                        itemMetadata = finding.itemMetadata.entries
+                            .take(MAX_METADATA_FIELDS)
+                            .associate { (key, value) ->
+                                key.take(MAX_TEXT_LENGTH) to value.take(MAX_TEXT_LENGTH)
+                            },
+                        evidence = finding.evidence.take(MAX_TEXT_LENGTH),
+                    )
+                },
+            ),
         )
         outbox.enqueue(
             OutboxEvent(
@@ -90,7 +92,11 @@ class InventoryAlertProducer(
         val title: String,
         val description: String,
         val deduplicationKey: String,
-        val evidence: List<AlertEvidence>,
+        val evidence: AlertEvidencePayload,
+    )
+
+    private data class AlertEvidencePayload(
+        val findings: List<AlertEvidence>,
     )
 
     private data class AlertPlayer(
