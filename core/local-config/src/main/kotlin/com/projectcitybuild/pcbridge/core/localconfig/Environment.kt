@@ -10,8 +10,14 @@ enum class Environment(val rawValue: String) {
 
     @SerialName("production")
     PRODUCTION("production"),
+
+    @SerialName("e2e")
+    E2E("e2e"),
     ;
 
     val isProduction: Boolean
         get() = this == PRODUCTION
+
+    val isE2e: Boolean
+        get() = this == E2E
 }

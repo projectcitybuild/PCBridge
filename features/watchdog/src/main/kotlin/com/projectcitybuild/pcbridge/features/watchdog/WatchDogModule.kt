@@ -1,8 +1,11 @@
 package com.projectcitybuild.pcbridge.features.watchdog
 
+import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
+import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertChatReporter
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertProducer
+import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertReporter
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryIntegrityScanner
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.WatchdogAlertOutboxHandler
 import com.projectcitybuild.pcbridge.features.watchdog.listeners.InventoryScanJoinListener
@@ -24,11 +27,21 @@ val watchDogModule =
             )
         }
 
-        single {
-            InventoryAlertProducer(
-                outbox = get(),
-                logger = get<JavaPlugin>().logger,
-            )
+        single<InventoryAlertReporter> {
+            val localConfig = get<LocalConfig>().get()
+            val plugin = get<JavaPlugin>()
+
+            if (localConfig.environment.isE2e) {
+                InventoryAlertChatReporter(
+                    server = plugin.server,
+                    environment = localConfig.environment,
+                )
+            } else {
+                InventoryAlertProducer(
+                    outbox = get(),
+                    logger = plugin.logger,
+                )
+            }
         }
 
         single {

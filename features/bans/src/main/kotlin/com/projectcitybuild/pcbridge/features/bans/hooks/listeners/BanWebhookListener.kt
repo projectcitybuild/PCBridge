@@ -7,9 +7,9 @@ import com.projectcitybuild.pcbridge.features.bans.bansTracer
 import com.projectcitybuild.pcbridge.features.bans.domain.utilities.toMiniMessage
 import com.projectcitybuild.pcbridge.platform.paper.extensions.onlinePlayer
 import com.projectcitybuild.pcbridge.platform.paper.utilities.SpigotSanitizer
+import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
 import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
-import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
 import org.bukkit.Server
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
@@ -23,55 +23,52 @@ class BanWebhookListener(
     private val server: Server,
 ) : Listener {
     @EventHandler
-    fun onIpBanned(event: WebhookReceivedEvent) =
-        event.tracedSync(bansTracer, this::class.java) {
-            val webhook = event.webhook
-            if (webhook !is WebhookEvent.IPBanRequested) return@tracedSync
+    fun onIpBanned(event: WebhookReceivedEvent) = event.tracedSync(bansTracer, this::class.java) {
+        val webhook = event.webhook
+        if (webhook !is WebhookEvent.IPBanRequested) return@tracedSync
 
-            val ban = webhook.ban
-            val matchingPlayer =
-                server.onlinePlayers.firstOrNull {
-                    SpigotSanitizer.ipAddress(it.address?.address.toString()) == SpigotSanitizer.ipAddress(ban.ipAddress)
-                }
-            if (matchingPlayer == null) {
-                logSync.info { "Skipping ban fulfillment, ip address (${ban.ipAddress}) not found" }
-                return@tracedSync
-            }
-
-            logSync.info { "Player found matching ip address (${ban.ipAddress}), banning ${matchingPlayer.name}" }
-
-            matchingPlayer.kick(
-                ban.toMiniMessage(),
-                PlayerKickEvent.Cause.IP_BANNED,
-            )
-            server.broadcast(l10n.bans.playerBannedAnnouncement(matchingPlayer.name))
+        val ban = webhook.ban
+        val matchingPlayer = server.onlinePlayers.firstOrNull {
+            it.address?.address?.hostAddress == SpigotSanitizer.ipAddress(ban.ipAddress)
         }
+        if (matchingPlayer == null) {
+            logSync.info { "Skipping ban fulfillment, ip address (${ban.ipAddress}) not found" }
+            return@tracedSync
+        }
+
+        logSync.info { "Player found matching ip address (${ban.ipAddress}), banning ${matchingPlayer.name}" }
+
+        matchingPlayer.kick(
+            ban.toMiniMessage(),
+            PlayerKickEvent.Cause.IP_BANNED,
+        )
+        server.broadcast(l10n.bans.playerBannedAnnouncement(matchingPlayer.name))
+    }
 
     @EventHandler
-    fun onUuidBanned(event: WebhookReceivedEvent) =
-        event.tracedSync(bansTracer, this::class.java) {
-            val webhook = event.webhook
-            if (webhook !is WebhookEvent.UUIDBanRequested) return@tracedSync
+    fun onUuidBanned(event: WebhookReceivedEvent) = event.tracedSync(bansTracer, this::class.java) {
+        val webhook = event.webhook
+        if (webhook !is WebhookEvent.UUIDBanRequested) return@tracedSync
 
-            val ban = webhook.ban
-            val bannedPlayer = ban.bannedPlayer
-            if (bannedPlayer == null) {
-                logSync.info { "Skipping ban fulfillment, ban had no player data" }
-                return@tracedSync
-            }
-            val bannedUuid = uuidFromUnsanitizedString(bannedPlayer.uuid)
-            val matchingPlayer = server.onlinePlayer(uuid = bannedUuid)
-            if (matchingPlayer == null) {
-                logSync.info { "Skipping ban fulfillment, player (${bannedPlayer.uuid}) not found" }
-                return@tracedSync
-            }
-
-            logSync.info { "Player found, banning ${matchingPlayer.uniqueId}" }
-
-            matchingPlayer.kick(
-                ban.toMiniMessage(),
-                PlayerKickEvent.Cause.BANNED,
-            )
-            server.broadcast(l10n.bans.playerBannedAnnouncement(matchingPlayer.name))
+        val ban = webhook.ban
+        val bannedPlayer = ban.bannedPlayer
+        if (bannedPlayer == null) {
+            logSync.info { "Skipping ban fulfillment, ban had no player data" }
+            return@tracedSync
         }
+        val bannedUuid = uuidFromUnsanitizedString(bannedPlayer.uuid)
+        val matchingPlayer = server.onlinePlayer(uuid = bannedUuid)
+        if (matchingPlayer == null) {
+            logSync.info { "Skipping ban fulfillment, player (${bannedPlayer.uuid}) not found" }
+            return@tracedSync
+        }
+
+        logSync.info { "Player found, banning ${matchingPlayer.uniqueId}" }
+
+        matchingPlayer.kick(
+            ban.toMiniMessage(),
+            PlayerKickEvent.Cause.BANNED,
+        )
+        server.broadcast(l10n.bans.playerBannedAnnouncement(matchingPlayer.name))
+    }
 }

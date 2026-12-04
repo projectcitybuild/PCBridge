@@ -158,8 +158,11 @@ class LocalConfigKeyValuesTest {
     fun `environment serializes using its configured names`() {
         assertEquals("\"dev\"", Json.encodeToString(Environment.DEV))
         assertEquals("\"production\"", Json.encodeToString(Environment.PRODUCTION))
+        assertEquals("\"e2e\"", Json.encodeToString(Environment.E2E))
         assertFalse(Environment.DEV.isProduction)
         assertTrue(Environment.PRODUCTION.isProduction)
+        assertFalse(Environment.PRODUCTION.isE2e)
+        assertTrue(Environment.E2E.isE2e)
     }
 
     @Test

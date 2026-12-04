@@ -1,7 +1,5 @@
 package com.projectcitybuild.pcbridge.platform.paper.utilities
 
-import java.net.InetAddress
-
 class SpigotSanitizer private constructor() {
     companion object {
         private val ipPortPattern = Regex("^.*:[0-9]+$")
@@ -21,8 +19,4 @@ class SpigotSanitizer private constructor() {
             return sanitized
         }
     }
-}
-
-fun InetAddress.sanitized(): String {
-    return SpigotSanitizer.ipAddress(toString())
 }

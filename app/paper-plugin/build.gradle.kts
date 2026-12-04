@@ -155,7 +155,7 @@ plugwright {
                     "plugins/PCBridge/config.json",
                     """
                     {
-                      "environment": "DEV",
+                      "environment": "E2E",
                       "api": {
                         "token": "pcbridge_local",
                         "base_url": "http://api.localhost/",

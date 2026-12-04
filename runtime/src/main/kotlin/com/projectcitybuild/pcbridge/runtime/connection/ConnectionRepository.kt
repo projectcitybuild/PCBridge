@@ -2,7 +2,6 @@ package com.projectcitybuild.pcbridge.runtime.connection
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ConnectionHttpService
-import com.projectcitybuild.pcbridge.platform.paper.utilities.sanitized
 import org.bukkit.Location
 import java.net.InetAddress
 import java.util.UUID
@@ -15,7 +14,7 @@ class ConnectionRepository(
         ip: InetAddress?,
     ): Authorization = httpService.auth(
         playerUUID = uuid,
-        ip = ip?.sanitized(),
+        ip = ip?.hostAddress,
     )
 
     suspend fun end(

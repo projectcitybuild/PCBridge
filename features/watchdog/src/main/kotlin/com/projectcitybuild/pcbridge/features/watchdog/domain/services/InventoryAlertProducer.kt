@@ -15,8 +15,8 @@ class InventoryAlertProducer(
     private val outbox: ReliableEventOutbox,
     private val logger: Logger,
     private val clock: Clock = Clock.systemUTC(),
-) {
-    suspend fun report(
+) : InventoryAlertReporter {
+    override suspend fun report(
         player: Player,
         result: InventoryScanResult,
     ): UUID? {

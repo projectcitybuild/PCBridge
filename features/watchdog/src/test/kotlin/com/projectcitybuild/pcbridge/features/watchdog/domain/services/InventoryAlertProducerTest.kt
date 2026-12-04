@@ -37,7 +37,7 @@ class InventoryAlertProducerTest {
     @Test
     fun `does not queue an alert when the scan has no findings`() = runTest {
         val outbox = mock<ReliableEventOutbox>()
-        val producer = InventoryAlertProducer(outbox, logger, clock = clock)
+        val producer = InventoryAlertProducer(outbox, logger, clock)
 
         assertEquals(null, producer.report(player, InventoryScanResult(emptyList(), 10, 0, false)))
         verify(outbox, never()).enqueue(any())
@@ -46,7 +46,7 @@ class InventoryAlertProducerTest {
     @Test
     fun `queues one grouped alert with the agreed payload and stable deduplication key`() = runTest {
         val outbox = mock<ReliableEventOutbox>()
-        val producer = InventoryAlertProducer(outbox, logger, clock = clock)
+        val producer = InventoryAlertProducer(outbox, logger, clock)
         val findings = listOf(
             finding(rule = "item.stack_size_out_of_range"),
             finding(rule = "item.enchantment_level_out_of_range"),

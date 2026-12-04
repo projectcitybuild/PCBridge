@@ -2,7 +2,7 @@ package com.projectcitybuild.pcbridge.features.watchdog.listeners
 
 import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
-import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertProducer
+import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertReporter
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryIntegrityScanner
 import com.projectcitybuild.pcbridge.features.watchdog.watchDogTracer
 import io.opentelemetry.api.trace.Span
@@ -18,7 +18,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class InventoryScanJoinListener(
     private val scanner: InventoryIntegrityScanner,
-    private val alertProducer: InventoryAlertProducer,
+    private val alertProducer: InventoryAlertReporter,
     private val plugin: JavaPlugin,
     private val errorTracker: ErrorTracker,
 ) : Listener {
