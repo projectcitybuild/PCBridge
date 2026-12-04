@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.services
 
 import com.projectcitybuild.pcbridge.core.localconfig.Environment
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.InventoryScanResult
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityScanResult
 import net.kyori.adventure.text.Component
 import org.bukkit.Server
 import org.bukkit.entity.Player
@@ -19,7 +19,7 @@ class InventoryAlertChatReporter(
 
     override suspend fun report(
         player: Player,
-        result: InventoryScanResult,
+        result: IntegrityScanResult,
     ): UUID? {
         val findingCount = result.findings.size.coerceAtMost(MAX_EVIDENCE_FINDINGS)
         if (findingCount == 0) return null

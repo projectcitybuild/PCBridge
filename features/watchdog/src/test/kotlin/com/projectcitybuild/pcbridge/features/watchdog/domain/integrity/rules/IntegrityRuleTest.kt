@@ -1,0 +1,151 @@
+package com.projectcitybuild.pcbridge.features.watchdog.domain.integrity.rules
+
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.AttributeModifierIntegrityData
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemInspectionContext
+import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidAttributeModifierRule
+import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidDurabilityRule
+import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidMaterialRule
+import org.bukkit.Material
+import org.bukkit.inventory.ItemStack
+import org.bukkit.inventory.meta.Damageable
+import org.bukkit.inventory.meta.ItemMeta
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
+
+class IntegrityRuleTest {
+    @Test
+    fun `item material rule ignores valid items and empty air`() {
+        assertTrue(InvalidMaterialRule.inspect("STONE", isItem = true, amount = 1).isEmpty())
+        assertTrue(InvalidMaterialRule.inspect("AIR", isItem = null, amount = 0).isEmpty())
+    }
+
+    @Test
+    fun `item material rule flags non-item and positive air stacks`() {
+        assertEquals(1, InvalidMaterialRule.inspect("FURNACE", isItem = false, amount = 1).size)
+        assertEquals(
+            "material=AIR,amount=1",
+            InvalidMaterialRule.inspect("AIR", isItem = null, amount = 1).single().evidence,
+        )
+    }
+
+    @Test
+    fun `non-finite attribute modifier is reported with bounded evidence`() {
+        val findings = InvalidAttributeModifierRule.inspect(
+            listOf(
+                AttributeModifierIntegrityData(
+                    attributeKey = "minecraft:generic.attack_damage",
+                    modifierKey = "pcbridge:test_modifier",
+                    operation = "ADD_NUMBER",
+                    value = Double.NaN,
+                ),
+            ),
+        )
+
+        assertEquals(1, findings.size)
+        assertTrue(findings.single().evidence.contains("value=NaN"))
+        assertTrue(findings.single().evidence.contains("generic.attack_damage"))
+    }
+
+    @Test
+    fun `valid finite attribute modifier is ignored`() {
+        val findings = InvalidAttributeModifierRule.inspect(
+            listOf(
+                AttributeModifierIntegrityData(
+                    attributeKey = "minecraft:generic.attack_damage",
+                    modifierKey = "pcbridge:test_modifier",
+                    operation = "ADD_NUMBER",
+                    value = 10.0,
+                ),
+            ),
+        )
+
+        assertTrue(findings.isEmpty())
+    }
+
+    @Test
+    fun `malformed attribute and operation identifiers are reported`() {
+        val findings = InvalidAttributeModifierRule.inspect(
+            listOf(
+                AttributeModifierIntegrityData(
+                    attributeKey = "invalid key",
+                    modifierKey = "pcbridge:test_modifier",
+                    operation = "UNKNOWN",
+                    value = 1.0,
+                ),
+            ),
+        )
+
+        assertEquals(1, findings.size)
+        assertTrue(findings.single().evidence.contains("operation=UNKNOWN"))
+    }
+
+    @Test
+    fun `durability metadata on a non-damageable item is not treated as corruption`() {
+        val meta = mock<ItemMeta>()
+        val item = mock<ItemStack>()
+        whenever(item.itemMeta).thenReturn(meta)
+
+        assertTrue(
+            InvalidDurabilityRule
+                .inspect(
+                    item,
+                    context(item, material = Material.STONE, maxDurability = 0),
+                ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun `damage at the maximum durability boundary is valid`() {
+        val meta = mock<Damageable>()
+        whenever(meta.damage).thenReturn(1561)
+        whenever(meta.hasDamage()).thenReturn(true)
+        val item = mock<ItemStack>()
+        whenever(item.itemMeta).thenReturn(meta)
+
+        assertTrue(
+            InvalidDurabilityRule
+                .inspect(
+                    item,
+                    context(item, material = Material.DIAMOND_SWORD, maxDurability = 1561),
+                ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun `damage above the material maximum is invalid`() {
+        val meta = mock<Damageable>()
+        whenever(meta.damage).thenReturn(1562)
+        whenever(meta.hasDamage()).thenReturn(true)
+        val item = mock<ItemStack>()
+        whenever(item.itemMeta).thenReturn(meta)
+
+        assertEquals(
+            "damage=1562,max_durability=1561",
+            InvalidDurabilityRule
+                .inspect(
+                    item,
+                    context(item, material = Material.DIAMOND_SWORD, maxDurability = 1561),
+                ).single()
+                .evidence,
+        )
+    }
+
+    private fun context(
+        item: ItemStack,
+        material: Material,
+        maxDurability: Int,
+    ) = ItemInspectionContext(
+        location = "inventory[0]",
+        isNested = false,
+        nestingDepth = 0,
+        remainingInspectionBudget = 8,
+        material = material,
+        amount = 1,
+        maxStackSize = 64,
+        maxDurability = maxDurability,
+        item = item,
+    )
+}

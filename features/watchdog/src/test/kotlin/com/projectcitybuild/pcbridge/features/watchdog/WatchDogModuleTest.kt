@@ -7,8 +7,9 @@ import com.projectcitybuild.pcbridge.core.localconfig.LocalConfigKeyValues
 import com.projectcitybuild.pcbridge.core.localconfig.default
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.InventoryIntegrityFinding
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.InventoryScanResult
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityFinding
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityScanResult
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertChatReporter
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertProducer
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertReporter
@@ -37,10 +38,11 @@ class WatchDogModuleTest {
         whenever(it.uniqueId).thenReturn(UUID.fromString("123e4567-e89b-12d3-a456-426614174000"))
         whenever(it.name).thenReturn("Player")
     }
-    private val result = InventoryScanResult(
+    private val result = IntegrityScanResult(
         findings = listOf(
-            InventoryIntegrityFinding(
+            IntegrityFinding(
                 ruleIdentifier = "item.stack_size_out_of_range",
+                severity = IntegritySeverity.HIGH,
                 explanation = "Invalid item property",
                 location = "inventory[0]",
                 itemFingerprint = "fingerprint-1",
@@ -51,6 +53,7 @@ class WatchDogModuleTest {
         inspectedItems = 1,
         failedItems = 0,
         truncated = false,
+        durationNanos = 0,
     )
     private val logger = Logger.getLogger("WatchDogModuleTest")
 

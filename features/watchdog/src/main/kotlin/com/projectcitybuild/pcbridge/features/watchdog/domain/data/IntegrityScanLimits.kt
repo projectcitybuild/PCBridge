@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.data
 
-data class InventoryScanLimits(
-    val maxDepth: Int = 4,
+data class IntegrityScanLimits(
+    val maxDepth: Int = 0,
     val maxItems: Int = 512,
     val maxFindings: Int = 20,
     val maxDurationNanos: Long = 10_000_000,

@@ -33,11 +33,13 @@ class InventoryScanJoinListener(
                 val scanResult = withContext(plugin.minecraftDispatcher) {
                     scanner.scan(event.player)
                 }
-                Span.current()
+                Span
+                    .current()
                     .setAttribute("inventory.scan.inspected_items", scanResult.inspectedItems.toLong())
                     .setAttribute("inventory.scan.failed_items", scanResult.failedItems.toLong())
                     .setAttribute("inventory.scan.findings", scanResult.findings.size.toLong())
                     .setAttribute("inventory.scan.truncated", scanResult.truncated)
+                    .setAttribute("inventory.scan.duration_nanos", scanResult.durationNanos)
                 scanResult
             }
             if (result.findings.isNotEmpty()) {

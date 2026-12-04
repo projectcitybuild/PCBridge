@@ -1,18 +1,24 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.rules
 
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.InventoryRuleFinding
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemIntegrityData
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityRuleFinding
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemInspectionContext
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemIntegrityRule
+import org.bukkit.inventory.ItemStack
 
-object OutOfRangeStackSizeRule : InventoryIntegrityRule {
-    override fun inspect(item: ItemIntegrityData): List<InventoryRuleFinding> {
-        if (item.maxStackSize >= 1 && item.amount in 1..item.maxStackSize) {
-            return emptyList()
-        }
+object OutOfRangeStackSizeRule : ItemIntegrityRule {
+    override val identifier = "item.stack_size_out_of_range"
+    override val severity = IntegritySeverity.HIGH
+
+    override fun inspect(
+        item: ItemStack,
+        context: ItemInspectionContext,
+    ): List<IntegrityRuleFinding> {
+        if (context.maxStackSize >= 1 && context.amount in 1..context.maxStackSize) return emptyList()
         return listOf(
-            InventoryRuleFinding(
-                identifier = "item.stack_size_out_of_range",
+            IntegrityRuleFinding(
                 explanation = "Item amount is outside its supported stack size.",
-                evidence = "amount=${item.amount},max_stack_size=${item.maxStackSize}",
+                evidence = "amount=${context.amount},max_stack_size=${context.maxStackSize}",
             ),
         )
     }

@@ -19,6 +19,7 @@
     "findings": [
       {
         "rule_identifier": "item.stack_size_out_of_range",
+        "severity": "high",
         "explanation": "Invalid item property",
         "location": "inventory[0]",
         "item_fingerprint": "fingerprint-1",

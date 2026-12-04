@@ -4,10 +4,11 @@ import com.google.gson.FieldNamingPolicy
 import com.google.gson.GsonBuilder
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.InventoryIntegrityFinding
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.InventoryScanResult
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityFinding
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityScanResult
 import org.bukkit.entity.Player
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.time.Clock
 import java.util.UUID
 import java.util.logging.Logger
@@ -19,7 +20,7 @@ class InventoryAlertProducer(
 ) : InventoryAlertReporter {
     override suspend fun report(
         player: Player,
-        result: InventoryScanResult,
+        result: IntegrityScanResult,
     ): UUID? {
         val findings = result.findings.take(MAX_EVIDENCE_FINDINGS)
         if (findings.isEmpty()) return null
@@ -64,11 +65,12 @@ class InventoryAlertProducer(
 
     private fun deduplicationKey(
         playerId: UUID,
-        findings: List<InventoryIntegrityFinding>,
+        findings: List<IntegrityFinding>,
     ): String {
         val identities = findings
-            .map { "${it.itemFingerprint}|${it.ruleIdentifier}" }
-            .distinct()
+            .map {
+                "${it.itemFingerprint}|${it.ruleIdentifier}|${it.location}|${it.evidence}|${it.severity.wireValue()}"
+            }.distinct()
             .sorted()
             .joinToString("|")
         val canonical = "$ALERT_TYPE|$playerId|$identities"
@@ -77,8 +79,8 @@ class InventoryAlertProducer(
 
     private fun serializeWithinBudgets(
         payload: AlertPayload,
-        findings: List<InventoryIntegrityFinding>,
-        result: InventoryScanResult,
+        findings: List<IntegrityFinding>,
+        result: IntegrityScanResult,
     ): String {
         val wasAlreadyTruncated = result.truncated ||
             result.findings.size > findings.size ||
@@ -139,7 +141,7 @@ class InventoryAlertProducer(
     }
 
     private fun evidencePayload(
-        findings: List<InventoryIntegrityFinding>,
+        findings: List<IntegrityFinding>,
         totalFindings: Int,
         metadataBudget: MetadataBudget,
         truncated: Boolean,
@@ -147,6 +149,7 @@ class InventoryAlertProducer(
         val alertFindings = findings.map { finding ->
             AlertEvidence(
                 ruleIdentifier = finding.ruleIdentifier.take(MAX_TEXT_LENGTH),
+                severity = finding.severity.wireValue(),
                 explanation = finding.explanation.take(MAX_TEXT_LENGTH),
                 location = finding.location.take(MAX_LOCATION_LENGTH),
                 itemFingerprint = finding.itemFingerprint.take(MAX_FINGERPRINT_LENGTH),
@@ -168,25 +171,21 @@ class InventoryAlertProducer(
         )
     }
 
-    private fun hasBoundedFindingFields(finding: InventoryIntegrityFinding): Boolean {
-        return finding.ruleIdentifier.length > MAX_TEXT_LENGTH ||
-            finding.explanation.length > MAX_TEXT_LENGTH ||
-            finding.location.length > MAX_LOCATION_LENGTH ||
-            finding.itemFingerprint.length > MAX_FINGERPRINT_LENGTH ||
-            finding.itemMetadata.size > MAX_METADATA_FIELDS ||
-            finding.itemMetadata.any { (key, value) ->
-                key.length > MAX_TEXT_LENGTH || value.length > MAX_TEXT_LENGTH
-            } ||
-            finding.evidence.length > MAX_TEXT_LENGTH
-    }
+    private fun hasBoundedFindingFields(finding: IntegrityFinding): Boolean = finding.ruleIdentifier.length > MAX_TEXT_LENGTH ||
+        finding.explanation.length > MAX_TEXT_LENGTH ||
+        finding.location.length > MAX_LOCATION_LENGTH ||
+        finding.itemFingerprint.length > MAX_FINGERPRINT_LENGTH ||
+        finding.itemMetadata.size > MAX_METADATA_FIELDS ||
+        finding.itemMetadata.any { (key, value) ->
+            key.length > MAX_TEXT_LENGTH || value.length > MAX_TEXT_LENGTH
+        } ||
+        finding.evidence.length > MAX_TEXT_LENGTH
 
     private fun fitsBudgets(
         serializedPayload: String,
         evidence: AlertEvidencePayload,
-    ): Boolean {
-        return GSON.toJson(evidence).toByteArray(StandardCharsets.UTF_8).size <= MAX_EVIDENCE_BYTES &&
-            serializedPayload.toByteArray(StandardCharsets.UTF_8).size <= MAX_REQUEST_BYTES
-    }
+    ): Boolean = GSON.toJson(evidence).toByteArray(StandardCharsets.UTF_8).size <= MAX_EVIDENCE_BYTES &&
+        serializedPayload.toByteArray(StandardCharsets.UTF_8).size <= MAX_REQUEST_BYTES
 
     private fun logEvidenceTruncation(evidence: AlertEvidencePayload) {
         if (evidence.truncated) {
@@ -230,6 +229,7 @@ class InventoryAlertProducer(
 
     private data class AlertEvidence(
         val ruleIdentifier: String,
+        val severity: String,
         val explanation: String,
         val location: String,
         val itemFingerprint: String,
@@ -254,4 +254,11 @@ class InventoryAlertProducer(
             .disableHtmlEscaping()
             .create()
     }
+}
+
+private fun sha256Hex(value: String): String {
+    val digest = MessageDigest
+        .getInstance("SHA-256")
+        .digest(value.toByteArray(Charsets.UTF_8))
+    return digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
