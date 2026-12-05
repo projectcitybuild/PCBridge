@@ -106,10 +106,10 @@ data class RemoteConfigKeyValues(
     data class ItemIntegrity(
         @SerialName("invalid_potion_base_type")
         @SerializedName("invalid_potion_base_type")
-        val invalidPotionBaseType: PotionRule = PotionRule(),
+        val invalidPotionBaseType: RuleSettings = RuleSettings(),
         @SerialName("invalid_potion_effect")
         @SerializedName("invalid_potion_effect")
-        val invalidPotionEffect: PotionRule = PotionRule(),
+        val invalidPotionEffect: RuleSettings = RuleSettings(),
         @SerialName("excessive_potion_effect")
         @SerializedName("excessive_potion_effect")
         val excessivePotionEffect: ExcessivePotionEffect = ExcessivePotionEffect(),
@@ -118,11 +118,26 @@ data class RemoteConfigKeyValues(
         val incompatiblePotionEffects: IncompatiblePotionEffects = IncompatiblePotionEffects(),
         @SerialName("invalid_potion_material")
         @SerializedName("invalid_potion_material")
-        val invalidPotionMaterial: PotionRule = PotionRule(),
+        val invalidPotionMaterial: RuleSettings = RuleSettings(),
+        @SerialName("invalid_material")
+        @SerializedName("invalid_material")
+        val invalidMaterial: RuleSettings = RuleSettings(),
+        @SerialName("invalid_durability")
+        @SerializedName("invalid_durability")
+        val invalidDurability: RuleSettings = RuleSettings(),
+        @SerialName("invalid_attribute_modifier")
+        @SerializedName("invalid_attribute_modifier")
+        val invalidAttributeModifier: RuleSettings = RuleSettings(),
+        @SerialName("stack_size_out_of_range")
+        @SerializedName("stack_size_out_of_range")
+        val stackSizeOutOfRange: RuleSettings = RuleSettings(),
+        @SerialName("enchantment_level_out_of_range")
+        @SerializedName("enchantment_level_out_of_range")
+        val enchantmentLevelOutOfRange: RuleSettings = RuleSettings(),
     )
 
     @Serializable
-    data class PotionRule(
+    data class RuleSettings(
         val enabled: Boolean = true,
         val severity: String = "high",
     )

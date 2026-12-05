@@ -264,7 +264,7 @@ internal fun potionIntegrityRules(
         ?.let {
             add(
                 InvalidPotionBaseTypeRule(
-                    severity = parseSeverity(it.severity, IntegritySeverity.HIGH, logger),
+                    severity = parseIntegritySeverity(it.severity, IntegritySeverity.HIGH, logger),
                 ),
             )
         }
@@ -273,7 +273,7 @@ internal fun potionIntegrityRules(
         ?.let {
             add(
                 InvalidPotionEffectRule(
-                    severity = parseSeverity(it.severity, IntegritySeverity.HIGH, logger),
+                    severity = parseIntegritySeverity(it.severity, IntegritySeverity.HIGH, logger),
                 ),
             )
         }
@@ -307,7 +307,7 @@ internal fun potionIntegrityRules(
                     maximumDurationTicks = maximumDuration,
                     maximumCustomEffects = maximumCustomEffects,
                     maximumTotalEffects = maximumTotalEffects,
-                    severity = parseSeverity(policy.severity, IntegritySeverity.HIGH, logger),
+                    severity = parseIntegritySeverity(policy.severity, IntegritySeverity.HIGH, logger),
                 ),
             )
         }
@@ -317,7 +317,7 @@ internal fun potionIntegrityRules(
             add(
                 IncompatiblePotionEffectsRule(
                     configuredPairs = it.forbiddenPairs,
-                    severity = parseSeverity(it.severity, IntegritySeverity.MEDIUM, logger),
+                    severity = parseIntegritySeverity(it.severity, IntegritySeverity.MEDIUM, logger),
                 ),
             )
         }
@@ -326,21 +326,10 @@ internal fun potionIntegrityRules(
         ?.let {
             add(
                 InvalidPotionMaterialRule(
-                    severity = parseSeverity(it.severity, IntegritySeverity.HIGH, logger),
+                    severity = parseIntegritySeverity(it.severity, IntegritySeverity.HIGH, logger),
                 ),
             )
         }
-}
-
-private fun parseSeverity(
-    value: String,
-    default: IntegritySeverity,
-    logger: Logger,
-): IntegritySeverity = try {
-    IntegritySeverity.valueOf(value.uppercase())
-} catch (_: IllegalArgumentException) {
-    logger.warning("Ignoring unknown watchdog potion rule severity '$value'; using ${default.wireValue()}.")
-    default
 }
 
 private fun nonNegative(

@@ -33,6 +33,7 @@ class InventoryIntegrityScanner(
     private val itemIntegrityRules: List<ItemIntegrityRule> = DEFAULT_RULES,
     private val nanoTime: () -> Long = System::nanoTime,
     private val potionRules: () -> List<ItemIntegrityRule> = { DEFAULT_POTION_RULES },
+    private val configuredRules: () -> List<ItemIntegrityRule> = { emptyList() },
 ) {
     /**
      * Scans storage, armor, offhand, and ender-chest slots. Nested contents are bounded and
@@ -59,7 +60,13 @@ class InventoryIntegrityScanner(
 
     fun scan(items: Iterable<InventoryItemReference>): IntegrityScanResult {
         val startedAt = nanoTime()
-        val activeRules = itemIntegrityRules + potionRules()
+
+        val configured = configuredRules()
+        val configuredIdentifiers = configured.mapTo(mutableSetOf()) { it.identifier }
+        val activeRules = itemIntegrityRules.filterNot { it.identifier in configuredIdentifiers } +
+            configured +
+            potionRules().filterNot { it.identifier in configuredIdentifiers }
+
         val pending = ArrayDeque<PendingItem>()
         val roots = items.iterator()
         var truncated = false

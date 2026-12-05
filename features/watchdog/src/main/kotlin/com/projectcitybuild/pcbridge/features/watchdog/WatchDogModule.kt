@@ -3,7 +3,7 @@ package com.projectcitybuild.pcbridge.features.watchdog
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
-import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.potionIntegrityRules
+import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.watchdogItemIntegrityRules
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertChatReporter
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertProducer
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertReporter
@@ -29,7 +29,10 @@ val watchDogModule =
             InventoryIntegrityScanner(
                 logger = plugin.logger,
                 potionRules = {
-                    potionIntegrityRules(
+                    emptyList()
+                },
+                configuredRules = {
+                    watchdogItemIntegrityRules(
                         config = remoteConfig.latest.config.watchdog.itemIntegrity,
                         logger = plugin.logger,
                     )

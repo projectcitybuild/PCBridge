@@ -202,7 +202,7 @@ class PotionIntegrityRuleTest {
     fun `remote config controls potion rule enablement severity and limits`() {
         val configured = potionIntegrityRules(
             RemoteConfigKeyValues.ItemIntegrity(
-                invalidPotionEffect = RemoteConfigKeyValues.PotionRule(enabled = false),
+                invalidPotionEffect = RemoteConfigKeyValues.RuleSettings(enabled = false),
                 excessivePotionEffect = RemoteConfigKeyValues.ExcessivePotionEffect(
                     severity = "medium",
                     maxAmplifier = 3,
