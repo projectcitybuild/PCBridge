@@ -4850,6 +4850,9 @@
                     },
                     "player_kills": {
                         "type": "integer"
+                    },
+                    "connection_flagged": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -5083,6 +5086,9 @@
                     },
                     "player_kills": {
                         "type": "integer"
+                    },
+                    "connection_flagged": {
+                        "type": "boolean"
                     },
                     "account_id": {
                         "type": [

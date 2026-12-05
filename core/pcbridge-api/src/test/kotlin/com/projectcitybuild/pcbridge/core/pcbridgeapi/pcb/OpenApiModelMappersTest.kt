@@ -1,13 +1,42 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb
 
+import com.google.gson.Gson
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftHomeData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBanData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.toDomain
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class OpenApiModelMappersTest {
+    @Test
+    fun `maps authorization response`() {
+        val authorization = Gson()
+            .fromJson(
+                """
+                {
+                  "bans": null,
+                  "player": {
+                    "roles": [],
+                    "badges": [],
+                    "account": null,
+                    "player": {
+                      "id": 7,
+                      "uuid": "123e4567-e89b-12d3-a456-426614174000",
+                      "connection_flagged": true
+                    },
+                    "elevation": null
+                  }
+                }
+                """.trimIndent(),
+                MinecraftConnectionAuthData::class.java,
+            ).toDomain()
+
+        assertTrue(authorization.player?.player?.connectionFlagged == true)
+    }
+
     @Test
     fun `maps generated home fields into the domain model`() {
         val home = MinecraftHomeData(

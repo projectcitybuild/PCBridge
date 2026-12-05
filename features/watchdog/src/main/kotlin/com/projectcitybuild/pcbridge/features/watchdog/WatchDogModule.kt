@@ -4,11 +4,13 @@ import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.watchdogItemIntegrityRules
-import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertChatReporter
-import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertProducer
-import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryAlertReporter
+import com.projectcitybuild.pcbridge.features.watchdog.domain.services.AlertReporter
+import com.projectcitybuild.pcbridge.features.watchdog.domain.services.ChatAlerter
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryIntegrityScanner
+import com.projectcitybuild.pcbridge.features.watchdog.domain.services.OnlineStaffAlertReporter
+import com.projectcitybuild.pcbridge.features.watchdog.domain.services.OutboxAlerter
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.WatchdogAlertOutboxHandler
+import com.projectcitybuild.pcbridge.features.watchdog.listeners.FlaggedConnectionJoinListener
 import com.projectcitybuild.pcbridge.features.watchdog.listeners.InventoryScanJoinListener
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
@@ -20,7 +22,10 @@ import org.koin.dsl.module
 val watchDogModule =
     module {
         paperFeature("watchdog") {
-            listeners(get<InventoryScanJoinListener>())
+            listeners(
+                get<InventoryScanJoinListener>(),
+                get<FlaggedConnectionJoinListener>(),
+            )
         }
 
         single {
@@ -40,21 +45,26 @@ val watchDogModule =
             )
         }
 
-        single<InventoryAlertReporter> {
+        single<AlertReporter> {
             val localConfig = get<LocalConfig>().get()
             val plugin = get<JavaPlugin>()
 
-            if (localConfig.environment.isE2e) {
-                InventoryAlertChatReporter(
+            val destination: AlertReporter = if (localConfig.environment.isE2e) {
+                ChatAlerter(
                     server = plugin.server,
                     environment = localConfig.environment,
                 )
             } else {
-                InventoryAlertProducer(
+                OutboxAlerter(
                     outbox = get(),
                     logger = plugin.logger,
                 )
             }
+
+            OnlineStaffAlertReporter(
+                server = plugin.server,
+                destination = destination,
+            )
         }
 
         single {
@@ -65,4 +75,5 @@ val watchDogModule =
         } bind OutboxEventHandler::class
 
         factoryOf(::InventoryScanJoinListener)
+        factoryOf(::FlaggedConnectionJoinListener)
     }

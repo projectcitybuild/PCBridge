@@ -13,6 +13,7 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.requireP
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatMessage
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
+import com.projectcitybuild.pcbridge.runtime.permissions.hasPermission
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
@@ -50,7 +51,7 @@ class StaffChatCommand(
         )
 
         server.onlinePlayers
-            .filter { it.hasPermission(StaffChatPermissions.CHANNEL.node) }
+            .filter { it.hasPermission(StaffChatPermissions.CHANNEL) }
             .forEach { it.sendMessage(message) }
     }
 }

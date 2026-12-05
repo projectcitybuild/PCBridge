@@ -65,6 +65,19 @@ class StringsEnTest {
     }
 
     @Test
+    fun `flagged player connection alert safely highlights player name`() {
+        val playerName = "<red>ExamplePlayer</red>"
+        val message = strings.connection.flaggedPlayerJoined(playerName)
+
+        assertEquals(
+            "Flagged player $playerName joined the server",
+            plainText.serialize(message),
+        )
+        assertEquals(TextColor.color(0x64D8FF), textNode(message, playerName).style().color())
+        assertEquals(TextColor.color(0xFFD166), message.style().color())
+    }
+
+    @Test
     fun `discord messages are localized and keep player input literal`() {
         val username = "<red>ExamplePlayer</red>"
         val chatMessage = strings.discord.chatMessage(username, "Hello everyone")

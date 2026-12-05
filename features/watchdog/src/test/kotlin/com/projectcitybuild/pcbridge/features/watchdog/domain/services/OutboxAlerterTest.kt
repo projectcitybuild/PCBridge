@@ -4,8 +4,8 @@ import com.google.gson.JsonParser
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityFinding
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityScanResult
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.WatchdogAlert
 import kotlinx.coroutines.test.runTest
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -13,10 +13,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -26,34 +24,61 @@ import java.time.ZoneOffset
 import java.util.UUID
 import java.util.logging.Logger
 
-class InventoryAlertProducerTest {
+class OutboxAlerterTest {
     private val playerId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
     private val player = mock<Player>().also {
         whenever(it.uniqueId).thenReturn(playerId)
         whenever(it.name).thenReturn("Player")
     }
     private val clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00.123456789Z"), ZoneOffset.UTC)
-    private val logger = Logger.getLogger("InventoryAlertProducerTest")
+    private val logger = Logger.getLogger("OutboxAlerterTest")
 
     @Test
-    fun `does not queue an alert when the scan has no findings`() = runTest {
+    fun `queues a distinct high severity alert for each flagged connection`() = runTest {
         val outbox = mock<ReliableEventOutbox>()
-        val producer = InventoryAlertProducer(outbox, logger, clock)
+        val producer = OutboxAlerter(outbox, logger, clock)
 
-        assertEquals(null, producer.report(player, IntegrityScanResult(emptyList(), 10, 0, false, 0)))
-        verify(outbox, never()).enqueue(any())
+        val firstId = producer.alert(player, flaggedConnectionAlert())
+        val secondId = producer.alert(player, flaggedConnectionAlert())
+        val events = argumentCaptor<OutboxEvent>()
+        verify(outbox, times(2)).enqueue(events.capture())
+
+        val first = events.allValues[0]
+        val second = events.allValues[1]
+        val firstPayload = JsonParser.parseString(first.payload).asJsonObject
+        val secondPayload = JsonParser.parseString(second.payload).asJsonObject
+        val evidence = firstPayload.getAsJsonObject("evidence")
+
+        assertEquals(firstId, first.id)
+        assertEquals(secondId, second.id)
+        assertNotEquals(first.id, second.id)
+        assertEquals("player.connection_flagged", first.eventType)
+        assertEquals("player.connection_flagged", firstPayload.get("type").asString)
+        assertEquals("watchdog.connection_flagged", firstPayload.get("detector").asString)
+        assertEquals("high", firstPayload.get("severity").asString)
+        assertEquals(playerId.toString(), firstPayload.getAsJsonObject("player").get("uuid").asString)
+        assertTrue(evidence.get("connection_flagged").asBoolean)
+        assertTrue(evidence.get("findings").asJsonArray.isEmpty)
+        assertNotEquals(
+            firstPayload.get("event_id").asString,
+            secondPayload.get("event_id").asString,
+        )
+        assertNotEquals(
+            firstPayload.get("deduplication_key").asString,
+            secondPayload.get("deduplication_key").asString,
+        )
     }
 
     @Test
     fun `queues one grouped alert with the agreed payload and stable deduplication key`() = runTest {
         val outbox = mock<ReliableEventOutbox>()
-        val producer = InventoryAlertProducer(outbox, logger, clock)
+        val producer = OutboxAlerter(outbox, logger, clock)
         val findings = listOf(
             finding(rule = "item.stack_size_out_of_range"),
             finding(rule = "item.enchantment_level_out_of_range"),
         )
 
-        val firstId = producer.report(player, IntegrityScanResult(findings, 1, 0, false, 0))
+        val firstId = producer.alert(player, inventoryAlert(findings))
         val firstEvent = argumentCaptor<OutboxEvent>()
         verify(outbox).enqueue(firstEvent.capture())
         val firstJson = JsonParser.parseString(firstEvent.firstValue.payload).asJsonObject
@@ -104,16 +129,7 @@ class InventoryAlertProducerTest {
                 .size <= 48 * 1024,
         )
 
-        producer.report(
-            player,
-            IntegrityScanResult(
-                findings.map { it.copy(location = "armor[1]") },
-                1,
-                0,
-                false,
-                0,
-            ),
-        )
+        producer.alert(player, inventoryAlert(findings.map { it.copy(location = "armor[1]") }))
         val secondEvent = argumentCaptor<OutboxEvent>()
         verify(outbox, times(2)).enqueue(secondEvent.capture())
         val secondJson = JsonParser.parseString(secondEvent.allValues[1].payload).asJsonObject
@@ -127,13 +143,13 @@ class InventoryAlertProducerTest {
     @Test
     fun `truncates oversized multibyte metadata to fit evidence and request budgets`() = runTest {
         val outbox = mock<ReliableEventOutbox>()
-        val producer = InventoryAlertProducer(outbox, logger, clock)
+        val producer = OutboxAlerter(outbox, logger, clock)
         val metadata = (0 until 8).associate { "field_$it" to "界".repeat(256) }
         val findings = (0 until 10).map { index ->
             finding(rule = "item.test_$index").copy(itemMetadata = metadata)
         }
 
-        producer.report(player, IntegrityScanResult(findings, 1, 0, false, 0))
+        producer.alert(player, inventoryAlert(findings))
 
         val event = argumentCaptor<OutboxEvent>()
         verify(outbox).enqueue(event.capture())
@@ -163,10 +179,10 @@ class InventoryAlertProducerTest {
     @Test
     fun `reports findings omitted by the existing finding count cap`() = runTest {
         val outbox = mock<ReliableEventOutbox>()
-        val producer = InventoryAlertProducer(outbox, logger, clock)
+        val producer = OutboxAlerter(outbox, logger, clock)
         val findings = (0 until 25).map { finding(rule = "item.test_$it") }
 
-        producer.report(player, IntegrityScanResult(findings, 1, 0, false, 0))
+        producer.alert(player, inventoryAlert(findings))
 
         val event = argumentCaptor<OutboxEvent>()
         verify(outbox).enqueue(event.capture())
@@ -189,5 +205,23 @@ class InventoryAlertProducerTest {
         itemFingerprint = "fingerprint-1",
         itemMetadata = mapOf("material" to "minecraft:stone"),
         evidence = "amount=65,max_stack_size=64",
+    )
+
+    private fun inventoryAlert(findings: List<IntegrityFinding>) = WatchdogAlert(
+        type = "inventory.invalid_item",
+        detector = "watchdog.invalid_item",
+        title = "Invalid inventory item detected",
+        description = "${findings.size} invalid inventory finding(s) were detected.",
+        chatMessage = "Invalid inventory item detected for Player: ${findings.size} invalid finding(s).",
+        findings = findings,
+    )
+
+    private fun flaggedConnectionAlert() = WatchdogAlert(
+        type = "player.connection_flagged",
+        detector = "watchdog.connection_flagged",
+        title = "Flagged player connected",
+        description = "A flagged player connected to the server.",
+        chatMessage = "Flagged player connected: Player.",
+        connectionFlagged = true,
     )
 }

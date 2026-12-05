@@ -48,6 +48,7 @@ private fun OpenApiPlayer.toDomain() = Player(
     id = id,
     uuid = uuid,
     alias = alias,
+    connectionFlagged = connectionFlagged ?: false,
     lastSeenAt = lastSeenAt?.toLocalDateTime(),
 )
 
@@ -55,6 +56,7 @@ private fun OpenApiPlayerData.toDomain() = Player(
     id = id,
     uuid = uuid,
     alias = alias,
+    connectionFlagged = connectionFlagged ?: false,
     lastSeenAt = lastSeenAt?.toLocalDateTime(),
 )
 

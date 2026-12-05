@@ -5,7 +5,7 @@ import com.google.gson.GsonBuilder
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityFinding
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityScanResult
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.WatchdogAlert
 import org.bukkit.entity.Player
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -13,51 +13,59 @@ import java.time.Clock
 import java.util.UUID
 import java.util.logging.Logger
 
-class InventoryAlertProducer(
+class OutboxAlerter(
     private val outbox: ReliableEventOutbox,
     private val logger: Logger,
     private val clock: Clock = Clock.systemUTC(),
-) : InventoryAlertReporter {
-    override suspend fun report(
+) : AlertReporter {
+    override suspend fun alert(
         player: Player,
-        result: IntegrityScanResult,
+        alert: WatchdogAlert,
     ): UUID? {
-        val findings = result.findings.take(MAX_EVIDENCE_FINDINGS)
-        if (findings.isEmpty()) return null
-
-        logger.info("Watchdog found ${result.findings.size} invalid inventory finding(s)")
-
         val eventId = UUID.randomUUID()
+        val occurredAt = clock.instant()
+        val findings = alert.findings.take(MAX_EVIDENCE_FINDINGS)
         val payload = AlertPayload(
             eventId = eventId.toString(),
-            type = ALERT_TYPE,
-            detector = DETECTOR,
-            severity = "high",
-            occurredAt = clock.instant().toString(),
+            type = alert.type,
+            detector = alert.detector,
+            severity = alert.severity,
+            occurredAt = occurredAt.toString(),
             player = AlertPlayer(
                 uuid = player.uniqueId.toString(),
                 name = player.name.take(MAX_TEXT_LENGTH),
             ),
-            title = "Invalid inventory item detected",
-            description = "${result.findings.size} invalid inventory finding(s) were detected."
+            title = alert.title.take(MAX_TEXT_LENGTH),
+            description = alert.description
                 .take(MAX_TEXT_LENGTH),
-            deduplicationKey = deduplicationKey(player.uniqueId, findings),
+            deduplicationKey = deduplicationKey(player.uniqueId, alert, findings, eventId),
             evidence = AlertEvidencePayload(
                 findings = emptyList(),
-                truncated = true,
+                truncated = alert.findingsTruncated || alert.findings.size > findings.size,
                 includedFindings = 0,
-                totalFindings = result.findings.size,
-                omittedFindings = result.findings.size,
+                totalFindings = alert.findings.size,
+                omittedFindings = alert.findings.size,
+                connectionFlagged = alert.connectionFlagged.takeIf { it },
             ),
         )
-        val payloadJson = serializeWithinBudgets(payload, findings, result)
+        val payloadJson = serializeWithinBudgets(
+            payload = payload,
+            findings = findings,
+            totalFindings = alert.findings.size,
+            findingsTruncated = alert.findingsTruncated,
+        )
+        if (!fitsBudgets(payloadJson, payload.evidence)) {
+            logger.severe("An alert exceeds the configured request size budget.")
+            throw IllegalStateException("Alert exceeds the configured request size budget.")
+        }
+
         outbox.enqueue(
             OutboxEvent(
                 id = eventId,
-                eventType = ALERT_TYPE,
+                eventType = alert.type,
                 payload = payloadJson,
                 payloadVersion = PAYLOAD_VERSION,
-                createdAt = clock.instant(),
+                createdAt = occurredAt,
             ),
         )
         return eventId
@@ -65,25 +73,29 @@ class InventoryAlertProducer(
 
     private fun deduplicationKey(
         playerId: UUID,
+        alert: WatchdogAlert,
         findings: List<IntegrityFinding>,
-    ): String {
+        eventId: UUID,
+    ): String = alert.deduplicationKey ?: if (findings.isEmpty()) {
+        sha256Hex("${alert.type}|$eventId")
+    } else {
         val identities = findings
             .map {
                 "${it.itemFingerprint}|${it.ruleIdentifier}|${it.location}|${it.evidence}|${it.severity.wireValue()}"
             }.distinct()
             .sorted()
             .joinToString("|")
-        val canonical = "$ALERT_TYPE|$playerId|$identities"
-        return sha256Hex(canonical)
+        sha256Hex("${alert.type}|$playerId|$identities")
     }
 
     private fun serializeWithinBudgets(
         payload: AlertPayload,
         findings: List<IntegrityFinding>,
-        result: IntegrityScanResult,
+        totalFindings: Int,
+        findingsTruncated: Boolean,
     ): String {
-        val wasAlreadyTruncated = result.truncated ||
-            result.findings.size > findings.size ||
+        val wasAlreadyTruncated = findingsTruncated ||
+            totalFindings > findings.size ||
             findings.any(::hasBoundedFindingFields)
         val metadataBudgets = listOf(
             MetadataBudget(MAX_METADATA_FIELDS, MAX_TEXT_LENGTH),
@@ -96,9 +108,10 @@ class InventoryAlertProducer(
         for ((index, metadataBudget) in metadataBudgets.withIndex()) {
             val evidence = evidencePayload(
                 findings = findings,
-                totalFindings = result.findings.size,
+                totalFindings = totalFindings,
                 metadataBudget = metadataBudget,
                 truncated = wasAlreadyTruncated || index > 0,
+                connectionFlagged = payload.evidence.connectionFlagged,
             )
             val candidate = payload.copy(evidence = evidence)
             val serialized = GSON.toJson(candidate)
@@ -112,9 +125,10 @@ class InventoryAlertProducer(
         for (includedCount in findings.size - 1 downTo 0) {
             val evidence = evidencePayload(
                 findings = findings.take(includedCount),
-                totalFindings = result.findings.size,
+                totalFindings = totalFindings,
                 metadataBudget = noMetadataBudget,
                 truncated = true,
+                connectionFlagged = payload.evidence.connectionFlagged,
             )
             val candidate = payload.copy(evidence = evidence)
             val serialized = GSON.toJson(candidate)
@@ -126,14 +140,15 @@ class InventoryAlertProducer(
 
         val summaryEvidence = evidencePayload(
             findings = emptyList(),
-            totalFindings = result.findings.size,
+            totalFindings = totalFindings,
             metadataBudget = noMetadataBudget,
             truncated = true,
+            connectionFlagged = payload.evidence.connectionFlagged,
         )
         val summaryPayload = GSON.toJson(payload.copy(evidence = summaryEvidence))
         if (!fitsBudgets(summaryPayload, summaryEvidence)) {
-            logger.severe("A minimal inventory alert exceeds the configured request size budget.")
-            throw IllegalStateException("Minimal inventory alert exceeds the request size budget.")
+            logger.severe("A minimal alert exceeds the configured request size budget.")
+            throw IllegalStateException("Minimal alert exceeds the request size budget.")
         }
 
         logEvidenceTruncation(summaryEvidence)
@@ -145,6 +160,7 @@ class InventoryAlertProducer(
         totalFindings: Int,
         metadataBudget: MetadataBudget,
         truncated: Boolean,
+        connectionFlagged: Boolean?,
     ): AlertEvidencePayload {
         val alertFindings = findings.map { finding ->
             AlertEvidence(
@@ -168,6 +184,7 @@ class InventoryAlertProducer(
             includedFindings = alertFindings.size,
             totalFindings = totalFindings,
             omittedFindings = (totalFindings - alertFindings.size).coerceAtLeast(0),
+            connectionFlagged = connectionFlagged,
         )
     }
 
@@ -190,7 +207,7 @@ class InventoryAlertProducer(
     private fun logEvidenceTruncation(evidence: AlertEvidencePayload) {
         if (evidence.truncated) {
             logger.warning(
-                "Inventory alert evidence was truncated: included ${evidence.includedFindings} of " +
+                "Alert evidence was truncated: included ${evidence.includedFindings} of " +
                     "${evidence.totalFindings} finding(s).",
             )
         }
@@ -215,6 +232,7 @@ class InventoryAlertProducer(
         val includedFindings: Int,
         val totalFindings: Int,
         val omittedFindings: Int,
+        val connectionFlagged: Boolean? = null,
     )
 
     private data class MetadataBudget(
@@ -238,8 +256,6 @@ class InventoryAlertProducer(
     )
 
     private companion object {
-        const val ALERT_TYPE = "inventory.invalid_item"
-        const val DETECTOR = "watchdog.invalid_item"
         const val PAYLOAD_VERSION = 1
         const val MAX_EVIDENCE_FINDINGS = 20
         const val MAX_METADATA_FIELDS = 8

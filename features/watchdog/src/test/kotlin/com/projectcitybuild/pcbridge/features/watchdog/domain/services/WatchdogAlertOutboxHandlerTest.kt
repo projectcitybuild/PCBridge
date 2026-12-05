@@ -113,6 +113,31 @@ class WatchdogAlertOutboxHandlerTest {
     }
 
     @Test
+    fun `delivers flagged connection alerts through the shared security alert service`() = runTest {
+        val service = mock<ServerAlertHttpService>()
+        val handler = WatchdogAlertOutboxHandler(service, Logger.getLogger("WatchdogAlertOutboxHandlerTest"))
+        val event = connectionAlertEvent()
+
+        assertEquals(setOf("inventory.invalid_item", "player.connection_flagged"), handler.eventTypes)
+        assertEquals(OutboxDelivery.Delivered, handler.deliver(event))
+        verify(service).createAlert(event.payload)
+    }
+
+    @Test
+    fun `retries transient failures for flagged connection alerts`() = runTest {
+        val service = mock<ServerAlertHttpService>()
+        val event = connectionAlertEvent()
+        whenever(service.createAlert(event.payload)).thenAnswer { throw IOException("offline") }
+        val handler = WatchdogAlertOutboxHandler(service, Logger.getLogger("WatchdogAlertOutboxHandlerTest"))
+
+        assertEquals(
+            OutboxDelivery.Retryable("Network failure while delivering flagged connection alert"),
+            handler.deliver(event),
+        )
+        verify(service).createAlert(event.payload)
+    }
+
+    @Test
     fun `rejects evidence that is not an object containing a findings array`() = runTest {
         val service = mock<ServerAlertHttpService>()
         val handler = WatchdogAlertOutboxHandler(service, Logger.getLogger("WatchdogAlertOutboxHandlerTest"))
@@ -139,6 +164,25 @@ class WatchdogAlertOutboxHandlerTest {
                   "detector":"watchdog.invalid_item",
                   "severity":"high",
                   "evidence":$evidence
+                }
+            """.trimIndent(),
+            payloadVersion = 1,
+            createdAt = Instant.EPOCH,
+        )
+    }
+
+    private fun connectionAlertEvent(): OutboxEvent {
+        val eventId = UUID.randomUUID()
+        return OutboxEvent(
+            id = eventId,
+            eventType = "player.connection_flagged",
+            payload = """
+                {
+                  "event_id":"$eventId",
+                  "type":"player.connection_flagged",
+                  "detector":"watchdog.connection_flagged",
+                  "severity":"high",
+                  "evidence":{"connection_flagged":true,"findings":[]}
                 }
             """.trimIndent(),
             payloadVersion = 1,

@@ -19,11 +19,15 @@ class WatchdogAlertOutboxHandler(
     private val logger: Logger,
 ) : OutboxEventHandler {
     override val eventType = ALERT_TYPE
+    override val eventTypes = setOf(ALERT_TYPE, CONNECTION_ALERT_TYPE)
     override val supportedPayloadVersions = setOf(1)
 
     override suspend fun deliver(event: OutboxEvent): OutboxDelivery {
-        if (event.eventType != ALERT_TYPE || !hasValidPayload(event)) {
-            return OutboxDelivery.PermanentFailure("Stored inventory alert is invalid")
+        val alertName = alertName(event.eventType)
+        if (alertName == null || !hasValidPayload(event)) {
+            return OutboxDelivery.PermanentFailure(
+                if (alertName == null) "Stored watchdog alert is invalid" else "Stored $alertName is invalid",
+            )
         }
         return try {
             alertHttpService.createAlert(event.payload)
@@ -33,13 +37,13 @@ class WatchdogAlertOutboxHandler(
         } catch (failure: ResponseParserError) {
             OutboxDelivery.PermanentFailure(failure.message ?: "Alerts API rejected the event")
         } catch (_: IOException) {
-            OutboxDelivery.Retryable("Network failure while delivering inventory alert")
+            OutboxDelivery.Retryable("Network failure while delivering $alertName")
         } catch (failure: HttpException) {
             val code = failure.code()
             if (code == 408 || code == 429 || code >= 500) {
-                OutboxDelivery.Retryable("HTTP $code while delivering inventory alert")
+                OutboxDelivery.Retryable("HTTP $code while delivering $alertName")
             } else {
-                OutboxDelivery.PermanentFailure("HTTP $code while delivering inventory alert")
+                OutboxDelivery.PermanentFailure("HTTP $code while delivering $alertName")
             }
         } catch (failure: Exception) {
             OutboxDelivery.Retryable(failure.message ?: failure.javaClass.simpleName)
@@ -50,7 +54,7 @@ class WatchdogAlertOutboxHandler(
         event: OutboxEvent,
         error: String,
     ) {
-        logger.log(Level.SEVERE, "Inventory alert delivery permanently failed for event ${event.id}: $error")
+        logger.log(Level.SEVERE, "Watchdog alert delivery permanently failed for event ${event.id}: $error")
     }
 
     private fun hasValidPayload(event: OutboxEvent): Boolean = try {
@@ -58,10 +62,15 @@ class WatchdogAlertOutboxHandler(
         if (!payload.isJsonObject) {
             false
         } else {
+            val expectedDetector = when (event.eventType) {
+                ALERT_TYPE -> DETECTOR
+                CONNECTION_ALERT_TYPE -> CONNECTION_DETECTOR
+                else -> return false
+            }
             val json = payload.asJsonObject
             json.string("event_id") == event.id.toString() &&
-                json.string("type") == ALERT_TYPE &&
-                json.string("detector") == DETECTOR &&
+                json.string("type") == event.eventType &&
+                json.string("detector") == expectedDetector &&
                 json.string("severity") == "high" &&
                 hasValidEvidence(json)
         }
@@ -82,8 +91,16 @@ class WatchdogAlertOutboxHandler(
 
     private fun JsonObject.string(name: String): String? = get(name)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
 
+    private fun alertName(eventType: String): String? = when (eventType) {
+        ALERT_TYPE -> "inventory alert"
+        CONNECTION_ALERT_TYPE -> "flagged connection alert"
+        else -> null
+    }
+
     private companion object {
         const val ALERT_TYPE = "inventory.invalid_item"
         const val DETECTOR = "watchdog.invalid_item"
+        const val CONNECTION_ALERT_TYPE = "player.connection_flagged"
+        const val CONNECTION_DETECTOR = "watchdog.connection_flagged"
     }
 }
