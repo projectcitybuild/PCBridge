@@ -41,7 +41,7 @@ class InventoryIntegrityScannerTest {
         whenever(inventory.armorContents).thenReturn(emptyArray())
         whenever(inventory.itemInOffHand).thenReturn(null)
 
-        val result = InventoryIntegrityScanner(logger, rules = scannerRules).scan(player)
+        val result = InventoryIntegrityScanner(logger, itemIntegrityRules = scannerRules).scan(player)
 
         assertTrue(result.findings.isEmpty())
         assertEquals(1, result.inspectedItems)
@@ -52,7 +52,7 @@ class InventoryIntegrityScannerTest {
     fun `empty air stacks are ignored but positive air stacks are reported`() {
         val result = InventoryIntegrityScanner(
             logger,
-            rules = listOf(InvalidMaterialRule),
+            itemIntegrityRules = listOf(InvalidMaterialRule),
         ).scan(
             listOf(
                 InventoryItemReference("inventory[0]", item(Material.AIR, amount = 0)),
@@ -67,7 +67,7 @@ class InventoryIntegrityScannerTest {
     @Test
     fun `existing stack size and enchantment checks remain active`() {
         val overstacked = item(Material.STONE, amount = 65)
-        val scanner = InventoryIntegrityScanner(logger, rules = scannerRules)
+        val scanner = InventoryIntegrityScanner(logger, itemIntegrityRules = scannerRules)
         val result = scanner.scan(listOf(InventoryItemReference("inventory[0]", overstacked)))
 
         val finding = result.findings.single()
@@ -125,7 +125,7 @@ class InventoryIntegrityScannerTest {
         val result = InventoryIntegrityScanner(
             logger,
             limits = IntegrityScanLimits(maxDurationNanos = 1_000_000_000),
-            rules = scannerRules,
+            itemIntegrityRules = scannerRules,
         ).scan(
             listOf(
                 InventoryItemReference("inventory[0]", broken),
@@ -157,7 +157,7 @@ class InventoryIntegrityScannerTest {
         }
         val scanner = InventoryIntegrityScanner(
             logger = logger,
-            rules = listOf(failingRule, OutOfRangeStackSizeRule),
+            itemIntegrityRules = listOf(failingRule, OutOfRangeStackSizeRule),
         )
 
         val result = scanner.scan(listOf(InventoryItemReference("inventory[0]", item(Material.STONE, amount = 65))))
@@ -184,7 +184,7 @@ class InventoryIntegrityScannerTest {
         val limitedScanner = InventoryIntegrityScanner(
             logger = logger,
             limits = IntegrityScanLimits(maxFindings = 1),
-            rules = listOf(duplicateRule),
+            itemIntegrityRules = listOf(duplicateRule),
         )
         val result = limitedScanner.scan(
             listOf(
@@ -216,7 +216,7 @@ class InventoryIntegrityScannerTest {
         whenever(bundleMeta.items).thenReturn(listOf(child))
         val bundle = item(Material.BUNDLE, amount = 1, meta = bundleMeta)
 
-        val result = InventoryIntegrityScanner(logger, rules = scannerRules).scan(
+        val result = InventoryIntegrityScanner(logger, itemIntegrityRules = scannerRules).scan(
             listOf(InventoryItemReference("inventory[0]", bundle)),
         )
 
@@ -230,7 +230,7 @@ class InventoryIntegrityScannerTest {
         val scanner = InventoryIntegrityScanner(
             logger = logger,
             limits = IntegrityScanLimits(maxItems = 1),
-            rules = scannerRules,
+            itemIntegrityRules = scannerRules,
         )
         val result = scanner.scan(
             listOf(

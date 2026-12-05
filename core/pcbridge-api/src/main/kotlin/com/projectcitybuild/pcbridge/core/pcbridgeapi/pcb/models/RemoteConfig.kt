@@ -30,6 +30,7 @@ data class RemoteConfigKeyValues(
     @SerialName("stat_collection_interval_seconds")
     @SerializedName("stat_collection_interval_seconds")
     val statCollectionIntervalSeconds: Int = 120,
+    val watchdog: Watchdog = Watchdog(),
 ) {
     @Serializable
     data class Localization(
@@ -92,6 +93,71 @@ data class RemoteConfigKeyValues(
         @SerialName("player_column_length")
         @SerializedName("player_column_length")
         val playerColumnLength: Int = 32,
+    )
+
+    @Serializable
+    data class Watchdog(
+        @SerialName("item_integrity")
+        @SerializedName("item_integrity")
+        val itemIntegrity: ItemIntegrity = ItemIntegrity(),
+    )
+
+    @Serializable
+    data class ItemIntegrity(
+        @SerialName("invalid_potion_base_type")
+        @SerializedName("invalid_potion_base_type")
+        val invalidPotionBaseType: PotionRule = PotionRule(),
+        @SerialName("invalid_potion_effect")
+        @SerializedName("invalid_potion_effect")
+        val invalidPotionEffect: PotionRule = PotionRule(),
+        @SerialName("excessive_potion_effect")
+        @SerializedName("excessive_potion_effect")
+        val excessivePotionEffect: ExcessivePotionEffect = ExcessivePotionEffect(),
+        @SerialName("incompatible_potion_effects")
+        @SerializedName("incompatible_potion_effects")
+        val incompatiblePotionEffects: IncompatiblePotionEffects = IncompatiblePotionEffects(),
+        @SerialName("invalid_potion_material")
+        @SerializedName("invalid_potion_material")
+        val invalidPotionMaterial: PotionRule = PotionRule(),
+    )
+
+    @Serializable
+    data class PotionRule(
+        val enabled: Boolean = true,
+        val severity: String = "high",
+    )
+
+    @Serializable
+    data class ExcessivePotionEffect(
+        val enabled: Boolean = true,
+        val severity: String = "high",
+        @SerialName("max_amplifier")
+        @SerializedName("max_amplifier")
+        val maxAmplifier: Int = 10,
+        @SerialName("max_duration_ticks")
+        @SerializedName("max_duration_ticks")
+        val maxDurationTicks: Int = 720_000,
+        @SerialName("max_custom_effects")
+        @SerializedName("max_custom_effects")
+        val maxCustomEffects: Int = 8,
+        @SerialName("max_total_effects")
+        @SerializedName("max_total_effects")
+        val maxTotalEffects: Int? = null,
+    )
+
+    @Serializable
+    data class IncompatiblePotionEffects(
+        val enabled: Boolean = false,
+        val severity: String = "medium",
+        @SerialName("forbidden_pairs")
+        @SerializedName("forbidden_pairs")
+        val forbiddenPairs: List<PotionEffectPair> = emptyList(),
+    )
+
+    @Serializable
+    data class PotionEffectPair(
+        val first: String?,
+        val second: String?,
     )
 
     @Serializable

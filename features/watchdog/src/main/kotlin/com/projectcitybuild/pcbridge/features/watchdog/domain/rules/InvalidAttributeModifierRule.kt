@@ -5,7 +5,6 @@ import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemInspectionContext
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemIntegrityRule
-import org.bukkit.attribute.Attribute
 import org.bukkit.inventory.ItemStack
 
 object InvalidAttributeModifierRule : ItemIntegrityRule {

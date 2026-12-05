@@ -6,9 +6,14 @@ import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityScan
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.InventoryItemReference
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemInspectionContext
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemIntegrityRule
+import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.ExcessivePotionEffectRule
+import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.IncompatiblePotionEffectsRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidAttributeModifierRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidDurabilityRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidMaterialRule
+import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidPotionBaseTypeRule
+import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidPotionEffectRule
+import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidPotionMaterialRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.MetadataParseFailureRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.OutOfRangeEnchantmentLevelRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.OutOfRangeStackSizeRule
@@ -25,8 +30,9 @@ import java.util.logging.Logger
 class InventoryIntegrityScanner(
     private val logger: Logger,
     private val limits: IntegrityScanLimits = IntegrityScanLimits(),
-    private val rules: List<ItemIntegrityRule> = DEFAULT_RULES,
+    private val itemIntegrityRules: List<ItemIntegrityRule> = DEFAULT_RULES,
     private val nanoTime: () -> Long = System::nanoTime,
+    private val potionRules: () -> List<ItemIntegrityRule> = { DEFAULT_POTION_RULES },
 ) {
     /**
      * Scans storage, armor, offhand, and ender-chest slots. Nested contents are bounded and
@@ -53,6 +59,7 @@ class InventoryIntegrityScanner(
 
     fun scan(items: Iterable<InventoryItemReference>): IntegrityScanResult {
         val startedAt = nanoTime()
+        val activeRules = itemIntegrityRules + potionRules()
         val pending = ArrayDeque<PendingItem>()
         val roots = items.iterator()
         var truncated = false
@@ -124,7 +131,7 @@ class InventoryIntegrityScanner(
                 maxStackSize = itemState.maxStackSize,
             )
 
-            for (rule in rules) {
+            for (rule in activeRules) {
                 val completeFindings = try {
                     rule.inspect(reference.item, context).map { finding ->
                         IntegrityFinding(
@@ -333,6 +340,13 @@ class InventoryIntegrityScanner(
             InvalidAttributeModifierRule,
             OutOfRangeStackSizeRule,
             OutOfRangeEnchantmentLevelRule,
+        )
+        val DEFAULT_POTION_RULES = listOf(
+            InvalidPotionBaseTypeRule(),
+            InvalidPotionEffectRule(),
+            ExcessivePotionEffectRule(),
+            IncompatiblePotionEffectsRule(emptyList()),
+            InvalidPotionMaterialRule(),
         )
     }
 }
