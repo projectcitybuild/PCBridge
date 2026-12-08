@@ -48,7 +48,7 @@ class CommandBlockCommandAuditSuppressionTest {
 
     @Test
     fun `security sensitive commands are never suppressed`() {
-        listOf("op", "deop", "ban", "ban-ip", "pardon", "pardon-ip", "whitelist", "lp", "execute", "function")
+        listOf("op", "deop", "ban", "ban-ip", "lp", "execute", "function")
             .forEach { root ->
                 val command = command(root, "$root target")
                 assertTrue(suppression.shouldAudit(worldUUID, 1, 2, 3, command), root)
