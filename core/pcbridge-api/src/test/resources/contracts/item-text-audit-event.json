@@ -7,6 +7,11 @@
   },
   "content_type": "book",
   "content": "Current page text",
+  "text_fields": {
+    "book.pages[0]": "Current page text",
+    "book.title": "Field notes",
+    "book.author": "Builder"
+  },
   "metadata": {
     "page_count": 1,
     "title": "Field notes",

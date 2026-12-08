@@ -35,6 +35,11 @@ class ItemTextAuditHttpServiceTest {
                 ),
                 contentType = "book",
                 content = "Current page text",
+                textFields = mapOf(
+                    "book.pages[0]" to "Current page text",
+                    "book.title" to "Field notes",
+                    "book.author" to "Builder",
+                ),
                 metadata = JsonParser.parseString(
                     """{"page_count":1,"title":"Field notes","author":"Builder"}""",
                 ).asJsonObject,

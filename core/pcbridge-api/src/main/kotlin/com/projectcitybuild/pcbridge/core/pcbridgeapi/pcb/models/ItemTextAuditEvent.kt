@@ -17,5 +17,7 @@ data class ItemTextAuditEvent(
     @SerializedName("content_type")
     val contentType: String,
     val content: String,
+    @SerializedName("text_fields")
+    val textFields: Map<String, String>,
     val metadata: JsonObject,
 )

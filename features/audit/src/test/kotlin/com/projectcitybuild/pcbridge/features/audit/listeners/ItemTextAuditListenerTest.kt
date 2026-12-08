@@ -48,6 +48,10 @@ class ItemTextAuditListenerTest {
             player.name,
             "sign",
             "Welcome\nBuilders",
+            mapOf(
+                "sign.lines[0]" to "Welcome",
+                "sign.lines[1]" to "Builders",
+            ),
             JsonObject().apply {
                 addProperty("x", 2.0)
                 addProperty("y", 64.0)
@@ -57,7 +61,7 @@ class ItemTextAuditListenerTest {
     }
 
     @Test
-    fun `submits only current book pages and available metadata`() = runTest {
+    fun `submits book pages title and author as separate text fields`() = runTest {
         val player = mockPlayer()
         val previous = mock(BookMeta::class.java)
         val current = mock(BookMeta::class.java)
@@ -77,6 +81,12 @@ class ItemTextAuditListenerTest {
             player.name,
             "book",
             "Current page\nSecond page",
+            mapOf(
+                "book.pages[0]" to "Current page",
+                "book.pages[1]" to "Second page",
+                "book.title" to "Field notes",
+                "book.author" to "Builder",
+            ),
             JsonObject().apply {
                 addProperty("page_count", 2)
                 addProperty("title", "Field notes")
@@ -99,6 +109,7 @@ class ItemTextAuditListenerTest {
             player.name,
             "item_rename",
             "Stone stack",
+            mapOf("item.custom_name" to "Stone stack"),
             JsonObject().apply {
                 addProperty("item_type", "STONE")
                 addProperty("quantity", 3)
@@ -123,6 +134,7 @@ class ItemTextAuditListenerTest {
             player.name,
             "sign",
             "",
+            mapOf("sign.lines[0]" to ""),
             JsonObject().apply {
                 addProperty("x", 2.0)
                 addProperty("y", 64.0)
@@ -139,7 +151,7 @@ class ItemTextAuditListenerTest {
         whenever(unchangedBook.newBookMeta).thenReturn(metadata)
         listener.onBookChange(unchangedBook)
 
-        verify(auditService, never()).record(any(), any(), any(), any(), any())
+        verify(auditService, never()).record(any(), any(), any(), any(), any(), any())
     }
 
     @Test
@@ -165,6 +177,7 @@ class ItemTextAuditListenerTest {
             player.name,
             "item_rename",
             "Named item",
+            mapOf("item.custom_name" to "Named item"),
             JsonObject().apply {
                 addProperty("item_type", "STONE")
                 addProperty("quantity", 1)

@@ -31,6 +31,7 @@ class ItemTextAuditServiceTest {
             playerName = "Builder",
             contentType = "sign",
             content = "Welcome",
+            textFields = mapOf("sign.lines[0]" to "Welcome"),
             metadata = JsonObject().apply { addProperty("x", 1) },
         )
 
@@ -43,6 +44,10 @@ class ItemTextAuditServiceTest {
         assertEquals(id.toString(), payload.get("event_id").asString)
         assertEquals("2026-12-01T00:00:00Z", payload.get("occurred_at").asString)
         assertEquals("sign", payload.get("content_type").asString)
+        assertEquals(
+            "Welcome",
+            payload.getAsJsonObject("text_fields").get("sign.lines[0]").asString,
+        )
         assertEquals(
             "652a2bc4-e8cd-405d-b7b6-98156ee2dc09",
             payload.getAsJsonObject("player").get("uuid").asString,

@@ -19,6 +19,7 @@ class ItemTextAuditService(
         playerName: String,
         contentType: String,
         content: String,
+        textFields: Map<String, String>,
         metadata: JsonObject,
     ) {
         require(contentType in CONTENT_TYPES)
@@ -34,6 +35,7 @@ class ItemTextAuditService(
             ),
             contentType = contentType,
             content = content,
+            textFields = textFields,
             metadata = metadata,
         )
         outbox.enqueue(

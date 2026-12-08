@@ -36,6 +36,10 @@ class ItemTextAuditListener(
             playerName = event.player.name,
             contentType = "sign",
             content = content,
+            textFields = lines
+                .mapIndexed { index, line ->
+                    "sign.lines[$index]" to line
+                }.toMap(),
             metadata = metadata,
         )
     }
@@ -61,6 +65,11 @@ class ItemTextAuditListener(
             playerName = event.player.name,
             contentType = "book",
             content = pages.joinToString(separator = "\n"),
+            textFields = buildMap {
+                pages.forEachIndexed { index, page -> put("book.pages[$index]", page) }
+                current.title?.let { put("book.title", it) }
+                current.author?.let { put("book.author", it) }
+            },
             metadata = metadata,
         )
     }
@@ -93,6 +102,9 @@ class ItemTextAuditListener(
             playerName = event.player.name,
             contentType = "item_rename",
             content = PlainTextComponentSerializer.plainText().serialize(event.displayName),
+            textFields = mapOf(
+                "item.custom_name" to PlainTextComponentSerializer.plainText().serialize(event.displayName),
+            ),
             metadata = metadata,
         )
     }

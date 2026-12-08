@@ -102,6 +102,7 @@ class ItemTextAuditOutboxHandlerTest {
             ),
             contentType = "item_rename",
             content = "Named item",
+            textFields = mapOf("item.custom_name" to "Named item"),
             metadata = JsonObject().apply { addProperty("item_type", "STONE") },
         )
         return OutboxEvent(
