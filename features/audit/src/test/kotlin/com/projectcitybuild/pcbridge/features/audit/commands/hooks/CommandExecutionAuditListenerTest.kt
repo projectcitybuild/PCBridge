@@ -212,12 +212,16 @@ class CommandExecutionAuditListenerTest {
     @Test
     fun `sanitizer normalizes root and removes sensitive command arguments`() {
         assertEquals(
-            SanitizedCommand("code", "code <redacted>"),
+            SanitizedCommand("code", "code <redacted>", wasRedacted = true),
             sanitizeCommandInput("/code A1B2C3"),
         )
         assertEquals(
-            SanitizedCommand("login", "login <redacted>"),
+            SanitizedCommand("login", "login <redacted>", wasRedacted = true),
             sanitizeCommandInput("login --******"),
+        )
+        assertEquals(
+            SanitizedCommand("say", "say password=<redacted>", wasRedacted = true),
+            sanitizeCommandInput("say password=secret"),
         )
     }
 }

@@ -21,8 +21,8 @@ import java.util.UUID
 class CommandExecutionAuditListener(
     private val session: SessionStore,
     private val auditService: CommandExecutionAuditService,
-    private val commandBlockSuppression: CommandBlockCommandAuditSuppression =
-        CommandBlockCommandAuditSuppression(),
+    private val commandBlockSuppression: CommandBlockAuditSuppression =
+        CommandBlockAuditSuppression(),
 ) : Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     suspend fun onPlayerCommand(event: PlayerCommandPreprocessEvent) {
@@ -101,6 +101,7 @@ class CommandExecutionAuditListener(
 internal data class SanitizedCommand(
     val root: String,
     val input: String,
+    val wasRedacted: Boolean = false,
 )
 
 internal fun sanitizeCommandInput(command: String): SanitizedCommand? {
@@ -111,15 +112,19 @@ internal fun sanitizeCommandInput(command: String): SanitizedCommand? {
         .substringAfterLast(':')
         .lowercase(Locale.ROOT)
         .takeIf(String::isNotBlank) ?: return null
-    val safeInput =
-        if (root in SENSITIVE_ARGUMENT_COMMANDS) {
-            "$root <redacted>"
-        } else {
-            SENSITIVE_ARGUMENT_PATTERN.replace(normalized) { match ->
-                "${match.groupValues[1]}<redacted>"
-            }
+    val commandRootIsSensitive = root in SENSITIVE_ARGUMENT_COMMANDS
+    val safeInput = if (commandRootIsSensitive) {
+        "$root <redacted>"
+    } else {
+        SENSITIVE_ARGUMENT_PATTERN.replace(normalized) { match ->
+            "${match.groupValues[1]}<redacted>"
         }
-    return SanitizedCommand(root = root, input = safeInput)
+    }
+    return SanitizedCommand(
+        root = root,
+        input = safeInput,
+        wasRedacted = commandRootIsSensitive || SENSITIVE_ARGUMENT_PATTERN.containsMatchIn(normalized),
+    )
 }
 
 private val SENSITIVE_ARGUMENT_COMMANDS = setOf(

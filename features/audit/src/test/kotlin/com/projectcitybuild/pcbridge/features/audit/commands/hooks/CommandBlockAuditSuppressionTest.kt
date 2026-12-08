@@ -11,10 +11,10 @@ import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
-class CommandBlockCommandAuditSuppressionTest {
+class CommandBlockAuditSuppressionTest {
     private val worldUUID = UUID.randomUUID()
     private val clock = MutableClock(Instant.parse("2026-12-01T00:00:00Z"))
-    private val suppression = CommandBlockCommandAuditSuppression(clock = clock)
+    private val suppression = CommandBlockAuditSuppression(clock = clock)
 
     @Test
     fun `first command execution is audited and identical executions are suppressed`() {
@@ -57,6 +57,15 @@ class CommandBlockCommandAuditSuppressionTest {
     }
 
     @Test
+    fun `commands with redacted input are never suppressed or cached`() {
+        val command = command("login", "login <redacted>", wasRedacted = true)
+
+        assertTrue(suppression.shouldAudit(worldUUID, 1, 2, 3, command))
+        assertTrue(suppression.shouldAudit(worldUUID, 1, 2, 3, command))
+        assertEquals(0, suppression.cacheSize())
+    }
+
+    @Test
     fun `expired entries are removed from the cache`() {
         assertTrue(suppression.shouldAudit(worldUUID, 1, 2, 3, command("say", "say hello")))
         assertEquals(1, suppression.cacheSize())
@@ -69,7 +78,7 @@ class CommandBlockCommandAuditSuppressionTest {
 
     @Test
     fun `cache evicts oldest entries when it reaches its size limit`() {
-        val boundedSuppression = CommandBlockCommandAuditSuppression(
+        val boundedSuppression = CommandBlockAuditSuppression(
             maxEntries = 2,
             clock = clock,
         )
@@ -86,7 +95,8 @@ class CommandBlockCommandAuditSuppressionTest {
     private fun command(
         root: String,
         input: String,
-    ) = SanitizedCommand(root, input)
+        wasRedacted: Boolean = false,
+    ) = SanitizedCommand(root, input, wasRedacted)
 
     private class MutableClock(
         var current: Instant,

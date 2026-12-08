@@ -9,7 +9,7 @@ import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-class CommandBlockCommandAuditSuppression(
+class CommandBlockAuditSuppression(
     private val window: Duration = DEFAULT_SUPPRESSION_WINDOW,
     private val maxEntries: Int = DEFAULT_MAX_ENTRIES,
     private val clock: Clock = Clock.systemUTC(),
@@ -33,7 +33,7 @@ class CommandBlockCommandAuditSuppression(
         val now = clock.instant()
         removeExpired(now)
 
-        if (command.root in SECURITY_SENSITIVE_COMMAND_ROOTS) {
+        if (command.wasRedacted || command.root in SECURITY_SENSITIVE_COMMAND_ROOTS) {
             return true
         }
 
