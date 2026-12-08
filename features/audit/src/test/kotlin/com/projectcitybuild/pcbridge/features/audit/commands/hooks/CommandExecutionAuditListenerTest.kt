@@ -10,6 +10,7 @@ import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import kotlinx.coroutines.test.runTest
 import org.bukkit.Location
 import org.bukkit.World
+import org.bukkit.block.Block
 import org.bukkit.command.BlockCommandSender
 import org.bukkit.command.ConsoleCommandSender
 import org.bukkit.entity.Player
@@ -21,8 +22,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
-import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.whenever
 import java.time.Instant
@@ -114,17 +115,61 @@ class CommandExecutionAuditListenerTest {
     }
 
     @Test
-    fun `particles command from a command block is not audited`() = runTest {
+    fun `repeated identical command block execution is suppressed`() = runTest {
         val sender = mock(BlockCommandSender::class.java)
+        val block = mock(Block::class.java)
+        val world = mock(World::class.java)
+        val event = mock(ServerCommandEvent::class.java)
+        val session = mock(SessionStore::class.java)
+        val service = mock(CommandExecutionAuditService::class.java)
+        whenever(sender.block).thenReturn(block)
+        whenever(block.world).thenReturn(world)
+        whenever(block.x).thenReturn(1)
+        whenever(block.y).thenReturn(2)
+        whenever(block.z).thenReturn(3)
+        whenever(world.uid).thenReturn(UUID.randomUUID())
+        whenever(event.sender).thenReturn(sender)
+        whenever(event.command).thenReturn("say hello")
+
+        val listener = CommandExecutionAuditListener(session, service)
+        listener.onServerCommand(event)
+        listener.onServerCommand(event)
+
+        verify(service, times(1)).record(org.mockito.kotlin.any())
+    }
+
+    @Test
+    fun `player commands are never suppressed`() = runTest {
+        val player = mock(Player::class.java)
+        val event = mock(PlayerCommandPreprocessEvent::class.java)
+        val session = mock(SessionStore::class.java)
+        val service = mock(CommandExecutionAuditService::class.java)
+        whenever(player.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(event.player).thenReturn(player)
+        whenever(event.message).thenReturn("/say hello")
+        whenever(session.state).thenReturn(Session())
+        val listener = CommandExecutionAuditListener(session, service)
+
+        listener.onPlayerCommand(event)
+        listener.onPlayerCommand(event)
+
+        verify(service, times(2)).record(org.mockito.kotlin.any())
+    }
+
+    @Test
+    fun `console commands are never suppressed`() = runTest {
+        val sender = mock(ConsoleCommandSender::class.java)
         val event = mock(ServerCommandEvent::class.java)
         val session = mock(SessionStore::class.java)
         val service = mock(CommandExecutionAuditService::class.java)
         whenever(event.sender).thenReturn(sender)
-        whenever(event.command).thenReturn("particle minecraft:splash ~ ~ ~")
+        whenever(event.command).thenReturn("say hello")
+        val listener = CommandExecutionAuditListener(session, service)
 
-        CommandExecutionAuditListener(session, service).onServerCommand(event)
+        listener.onServerCommand(event)
+        listener.onServerCommand(event)
 
-        verifyNoInteractions(service)
+        verify(service, times(2)).record(org.mockito.kotlin.any())
     }
 
     @Test

@@ -21,6 +21,8 @@ import java.util.UUID
 class CommandExecutionAuditListener(
     private val session: SessionStore,
     private val auditService: CommandExecutionAuditService,
+    private val commandBlockSuppression: CommandBlockCommandAuditSuppression =
+        CommandBlockCommandAuditSuppression(),
 ) : Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     suspend fun onPlayerCommand(event: PlayerCommandPreprocessEvent) {
@@ -39,8 +41,19 @@ class CommandExecutionAuditListener(
         val now = Instant.now()
         val command = sanitizeCommandInput(input) ?: return
 
-        // Too spammy
-        if (sender is BlockCommandSender && command.root == "particle") return
+        if (sender is BlockCommandSender) {
+            val block = sender.block
+            if (!commandBlockSuppression.shouldAudit(
+                    worldUUID = block.world.uid,
+                    x = block.x,
+                    y = block.y,
+                    z = block.z,
+                    command = command,
+                )
+            ) {
+                return
+            }
+        }
 
         val player = sender as? Player
         val location = when (sender) {

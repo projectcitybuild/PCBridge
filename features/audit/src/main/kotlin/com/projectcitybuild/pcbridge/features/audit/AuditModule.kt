@@ -6,6 +6,7 @@ import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
+import com.projectcitybuild.pcbridge.features.audit.commands.hooks.CommandBlockCommandAuditSuppression
 import com.projectcitybuild.pcbridge.features.audit.commands.hooks.CommandExecutionAuditListener
 import com.projectcitybuild.pcbridge.features.audit.domain.services.CommandExecutionAuditService
 import com.projectcitybuild.pcbridge.features.audit.domain.services.CommandExecutionOutboxHandler
@@ -43,6 +44,8 @@ val auditModule =
         single {
             ItemTextAuditService(outbox = get())
         }
+
+        single { CommandBlockCommandAuditSuppression() }
 
         single {
             val plugin = get<JavaPlugin>()
