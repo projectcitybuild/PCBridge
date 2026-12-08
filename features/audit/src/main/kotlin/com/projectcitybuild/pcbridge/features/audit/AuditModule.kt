@@ -9,6 +9,8 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutio
 import com.projectcitybuild.pcbridge.features.audit.commands.hooks.CommandExecutionAuditListener
 import com.projectcitybuild.pcbridge.features.audit.domain.services.CommandExecutionAuditService
 import com.projectcitybuild.pcbridge.features.audit.domain.services.CommandExecutionOutboxHandler
+import com.projectcitybuild.pcbridge.features.audit.domain.services.ItemTextAuditOutboxHandler
+import com.projectcitybuild.pcbridge.features.audit.domain.services.ItemTextAuditService
 import com.projectcitybuild.pcbridge.features.audit.listeners.ItemTextAuditListener
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
@@ -31,6 +33,16 @@ val auditModule =
                 sendBatch = get<PCBHttp>().commandExecutionAudit::record,
             )
         } bind OutboxEventHandler::class
+
+        single {
+            ItemTextAuditOutboxHandler(
+                send = get<PCBHttp>().itemTextAudit::record,
+            )
+        } bind OutboxEventHandler::class
+
+        single {
+            ItemTextAuditService(outbox = get())
+        }
 
         single {
             val plugin = get<JavaPlugin>()

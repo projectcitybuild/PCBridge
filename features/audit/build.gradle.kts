@@ -3,8 +3,6 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":core:date-time"))
-    implementation(project(":core:discord"))
     implementation(project(":core:file-storage"))
     implementation(project(":core:observability"))
     implementation(project(":core:outbox"))

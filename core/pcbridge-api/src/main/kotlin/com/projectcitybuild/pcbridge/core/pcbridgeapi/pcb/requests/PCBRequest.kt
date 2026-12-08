@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests
 
 import com.google.gson.JsonElement
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionBatchRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.ItemTextAuditEvent
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.HomesMinecraftPlayerHomeLimit200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildIndex200Response
@@ -117,6 +118,11 @@ internal interface PCBRequest {
     @POST("v3/server/audit/command-executions")
     suspend fun recordCommandExecutions(
         @Body events: CommandExecutionBatchRequest,
+    )
+
+    @POST("v3/server/audit/item-content")
+    suspend fun recordItemTextAudit(
+        @Body event: ItemTextAuditEvent,
     )
 
     /**

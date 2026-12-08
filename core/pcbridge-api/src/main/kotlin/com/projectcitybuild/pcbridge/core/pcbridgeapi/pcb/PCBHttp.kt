@@ -7,6 +7,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.CommandExecut
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ConfigHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ConnectionHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.HomeHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ItemTextAuditHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.MinecraftPlayerNicknameChangeHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.OpElevateHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.RegisterHttpService
@@ -55,6 +56,9 @@ class PCBHttp(
 
     val commandExecutionAudit
         get() = CommandExecutionAuditHttpService(client, responseParser)
+
+    val itemTextAudit
+        get() = ItemTextAuditHttpService(client, responseParser)
 
     val register
         get() = RegisterHttpService(client, responseParser)
