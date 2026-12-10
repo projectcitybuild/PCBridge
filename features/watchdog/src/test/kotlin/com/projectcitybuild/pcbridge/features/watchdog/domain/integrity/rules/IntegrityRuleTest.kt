@@ -98,6 +98,23 @@ class IntegrityRuleTest {
     }
 
     @Test
+    fun `damage metadata on a material without durability is ignored`() {
+        val meta = mock<Damageable>()
+        whenever(meta.damage).thenReturn(3)
+        whenever(meta.hasDamage()).thenReturn(true)
+        val item = mock<ItemStack>()
+        whenever(item.itemMeta).thenReturn(meta)
+
+        assertTrue(
+            InvalidDurabilityRule
+                .inspect(
+                    item,
+                    context(item, material = Material.PLAYER_HEAD, maxDurability = 0),
+                ).isEmpty(),
+        )
+    }
+
+    @Test
     fun `damage at the maximum durability boundary is valid`() {
         val meta = mock<Damageable>()
         whenever(meta.damage).thenReturn(1561)

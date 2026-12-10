@@ -15,14 +15,18 @@ object InvalidDurabilityRule : ItemIntegrityRule {
         item: ItemStack,
         context: ItemInspectionContext,
     ): List<IntegrityRuleFinding> {
-        val meta = context.readItemMeta().getOrThrow() as? Damageable ?: return emptyList()
-        val damage = meta.damage
+        // Not all materials can have durability. Without this check,
+        // we would be flagging items with maxDurability = 0 as invalid.
         val maximumDamage = context.maxDurability ?: context.material?.maxDurability?.toInt() ?: 0
-        val invalid = when {
-            maximumDamage > 0 -> damage !in 0..maximumDamage
-            else -> meta.hasDamage()
+        if (maximumDamage <= 0) return emptyList()
+
+        val meta = context.readItemMeta().getOrThrow() as? Damageable
+            ?: return emptyList()
+
+        val damage = meta.damage
+        if (damage in 0..maximumDamage) {
+            return emptyList()
         }
-        if (!invalid) return emptyList()
 
         return listOf(
             IntegrityRuleFinding(
