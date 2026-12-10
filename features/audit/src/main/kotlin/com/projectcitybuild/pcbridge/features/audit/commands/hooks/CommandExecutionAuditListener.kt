@@ -133,6 +133,17 @@ private val SENSITIVE_ARGUMENT_COMMANDS = setOf(
     "password",
     "register",
     "token",
+    "a",
+    // Player messaging commands from Essentials
+    "whisper",
+    "w",
+    "reply",
+    "r",
+    "msg",
+    "m",
+    "tell",
+    "t",
+    "pm",
 )
 
 private val SENSITIVE_ARGUMENT_PATTERN = Regex(
