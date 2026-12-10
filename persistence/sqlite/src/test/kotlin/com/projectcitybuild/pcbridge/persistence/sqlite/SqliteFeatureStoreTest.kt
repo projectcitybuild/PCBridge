@@ -60,6 +60,73 @@ class SqliteFeatureStoreTest {
     }
 
     @Test
+    fun `enqueue replaces a matching pending event during the debounce window`() = runTest {
+        val now = Instant.parse("2026-01-01T00:00:00Z")
+        val coalescingKey = "item.text.audit:sign:world-id:2:64:3"
+        val first = event(now).copy(
+            eventType = "item.text.audit",
+            payload = """{"content":"First"}""",
+            nextAttemptAt = now.plusSeconds(30),
+            coalescingKey = coalescingKey,
+        )
+        val latest = event(now.plusSeconds(5)).copy(
+            eventType = "item.text.audit",
+            payload = """{"content":"Second"}""",
+            nextAttemptAt = now.plusSeconds(35),
+            coalescingKey = coalescingKey,
+        )
+
+        SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            val store = SqliteOutboxStore(database)
+            store.enqueue(first)
+            store.enqueue(latest)
+
+            assertNull(store.findById(first.id))
+            assertEquals(latest, store.findById(latest.id))
+            assertTrue(store.findDueEvents(limit = 10, now = now.plusSeconds(34)).isEmpty())
+            assertEquals(listOf(latest.id), store.findDueEvents(limit = 10, now = now.plusSeconds(35)).map { it.id })
+        }
+    }
+
+    @Test
+    fun `enqueue coalesces pending retries after an earlier event is claimed`() = runTest {
+        val now = Instant.parse("2026-01-01T00:00:00Z")
+        val coalescingKey = "item.text.audit:sign:world-id:2:64:3"
+        val first = event(now).copy(
+            eventType = "item.text.audit",
+            payload = """{"content":"First"}""",
+            nextAttemptAt = now.plusSeconds(30),
+            coalescingKey = coalescingKey,
+        )
+        val second = event(now.plusSeconds(5)).copy(
+            eventType = "item.text.audit",
+            payload = """{"content":"Second"}""",
+            nextAttemptAt = now.plusSeconds(35),
+            coalescingKey = coalescingKey,
+        )
+        val latest = event(now.plusSeconds(10)).copy(
+            eventType = "item.text.audit",
+            payload = """{"content":"Latest"}""",
+            nextAttemptAt = now.plusSeconds(40),
+            coalescingKey = coalescingKey,
+        )
+
+        SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            val store = SqliteOutboxStore(database)
+            store.enqueue(first)
+            val lease = store.claim(first.id, now.plusSeconds(30), now.plusSeconds(60))!!
+            store.enqueue(second)
+            store.scheduleRetry(first.id, lease, 1, now.plusSeconds(70), "temporary failure")
+
+            store.enqueue(latest)
+
+            assertNull(store.findById(first.id))
+            assertNull(store.findById(second.id))
+            assertEquals(latest, store.findById(latest.id))
+        }
+    }
+
+    @Test
     fun `outbox metrics report backlog retries failures and successful delivery`() = runTest {
         val now = Instant.parse("2026-01-01T00:00:00Z")
         val pending = event(now.minusSeconds(120))

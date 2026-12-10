@@ -37,10 +37,14 @@ class SqliteOutboxStore(
                 require(
                     existing.eventType == event.eventType &&
                         existing.payload == event.payload &&
-                        existing.payloadVersion == event.payloadVersion,
+                        existing.payloadVersion == event.payloadVersion &&
+                        existing.coalescingKey == event.coalescingKey,
                 ) {
                     "Outbox event ${event.id} was already stored with different content"
                 }
+                return@transaction
+            }
+            if (event.coalescingKey != null && replacePendingEvent(event)) {
                 return@transaction
             }
             insertEvent(event)
@@ -227,10 +231,12 @@ class SqliteOutboxStore(
                 statement.setString(7, OutboxStatus.FAILED.name)
                 statement.executeQuery().use { result ->
                     check(result.next())
-                    val oldestPendingAt = result.getLong("oldest_pending_at")
+                    val oldestPendingAt = result
+                        .getLong("oldest_pending_at")
                         .takeUnless { result.wasNull() }
                         ?.let(Instant::ofEpochMilli)
-                    val lastDeliveredAt = result.getLong("last_delivered_at")
+                    val lastDeliveredAt = result
+                        .getLong("last_delivered_at")
                         .takeUnless { result.wasNull() }
                         ?.let(Instant::ofEpochMilli)
                     OutboxMetrics(
@@ -460,25 +466,27 @@ class SqliteOutboxStore(
     override suspend fun removeAfterRemoteConfirmation(eventId: UUID) = withDatabase {
         val state = eventState(eventId)
         if (state == null) {
-            connection.prepareStatement(
-                "UPDATE local_bans SET sync_status = ?, last_error = NULL WHERE event_id = ?",
-            ).use { statement ->
-                statement.setString(1, BanSyncStatus.SYNCED.name)
-                statement.setString(2, eventId.toString())
-                statement.executeUpdate()
-            }
+            connection
+                .prepareStatement(
+                    "UPDATE local_bans SET sync_status = ?, last_error = NULL WHERE event_id = ?",
+                ).use { statement ->
+                    statement.setString(1, BanSyncStatus.SYNCED.name)
+                    statement.setString(2, eventId.toString())
+                    statement.executeUpdate()
+                }
         } else {
-            connection.prepareStatement(
-                """
+            connection
+                .prepareStatement(
+                    """
                 UPDATE local_bans SET sync_status = ?, last_error = NULL
                 WHERE player_uuid = ? AND state_version = ?
-                """.trimIndent(),
-            ).use { statement ->
-                statement.setString(1, BanSyncStatus.SYNCED.name)
-                statement.setString(2, state.first)
-                statement.setLong(3, state.second)
-                statement.executeUpdate()
-            }
+                    """.trimIndent(),
+                ).use { statement ->
+                    statement.setString(1, BanSyncStatus.SYNCED.name)
+                    statement.setString(2, state.first)
+                    statement.setLong(3, state.second)
+                    statement.executeUpdate()
+                }
         }
         Unit
     }
@@ -493,19 +501,20 @@ class SqliteOutboxStore(
             val state = eventState(eventId) ?: return@transaction
             if (state.second != stateVersion) return@transaction
 
-            connection.prepareStatement(
-                """
+            connection
+                .prepareStatement(
+                    """
                 UPDATE local_bans
                 SET unbanned_at = ?, sync_status = ?, last_error = NULL
                 WHERE player_uuid = ? AND state_version = ?
-                """.trimIndent(),
-            ).use { statement ->
-                statement.setNullableLong(1, if (isBanned) null else reconciledAt.toEpochMilli())
-                statement.setString(2, BanSyncStatus.SYNCED.name)
-                statement.setString(3, state.first)
-                statement.setLong(4, stateVersion)
-                statement.executeUpdate()
-            }
+                    """.trimIndent(),
+                ).use { statement ->
+                    statement.setNullableLong(1, if (isBanned) null else reconciledAt.toEpochMilli())
+                    statement.setString(2, BanSyncStatus.SYNCED.name)
+                    statement.setString(3, state.first)
+                    statement.setLong(4, stateVersion)
+                    statement.executeUpdate()
+                }
             Unit
         }
     }
@@ -524,8 +533,8 @@ class SqliteOutboxStore(
                 """
                 INSERT INTO outbox_events (
                     id, event_type, payload, payload_version, created_at, attempts,
-                    next_attempt_at, status, lease_until, lease_token, last_error, delivered_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    next_attempt_at, status, lease_until, lease_token, last_error, delivered_at, coalescing_key
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
             ).use { statement ->
                 statement.setString(1, event.id.toString())
@@ -540,8 +549,24 @@ class SqliteOutboxStore(
                 statement.setString(10, event.leaseToken?.toString())
                 statement.setString(11, event.lastError)
                 statement.setNullableLong(12, event.deliveredAt?.toEpochMilli())
+                statement.setString(13, event.coalescingKey)
                 statement.executeUpdate()
             }
+    }
+
+    private fun replacePendingEvent(event: OutboxEvent): Boolean {
+        val replaced = connection
+            .prepareStatement(
+                "DELETE FROM outbox_events WHERE coalescing_key = ? AND status = ?",
+            ).use { statement ->
+                statement.setString(1, event.coalescingKey)
+                statement.setString(2, OutboxStatus.PENDING.name)
+                statement.executeUpdate()
+            }
+        if (replaced == 0) return false
+
+        insertEvent(event)
+        return true
     }
 
     private fun nextStateVersion(
@@ -551,16 +576,17 @@ class SqliteOutboxStore(
         // Client versions are even; web-originated versions use the odd value at the same timestamp.
         val epochMicroseconds = (occurredAt.epochSecond * 1_000_000) + (occurredAt.nano / 1_000)
         val timestampVersion = epochMicroseconds * 2
-        val nextLocalVersion = connection.prepareStatement(
-            "SELECT COALESCE(MAX(state_version), 0) FROM local_bans WHERE player_uuid = ?",
-        ).use { statement ->
-            statement.setString(1, playerUuid.toString())
-            statement.executeQuery().use { result ->
-                check(result.next())
-                val currentVersion = result.getLong(1)
-                currentVersion + if (currentVersion % 2L == 0L) 2L else 1L
+        val nextLocalVersion = connection
+            .prepareStatement(
+                "SELECT COALESCE(MAX(state_version), 0) FROM local_bans WHERE player_uuid = ?",
+            ).use { statement ->
+                statement.setString(1, playerUuid.toString())
+                statement.executeQuery().use { result ->
+                    check(result.next())
+                    val currentVersion = result.getLong(1)
+                    currentVersion + if (currentVersion % 2L == 0L) 2L else 1L
+                }
             }
-        }
 
         return maxOf(timestampVersion, nextLocalVersion)
     }
@@ -568,14 +594,17 @@ class SqliteOutboxStore(
     private fun eventState(eventId: UUID): Pair<String, Long>? {
         val event = findEvent(eventId) ?: return null
         val payload = runCatching {
-            JsonParser.parseString(event.payload)
+            JsonParser
+                .parseString(event.payload)
                 .asJsonObject
                 .getAsJsonObject("payload")
         }.getOrNull() ?: return null
-        val uuid = payload.get("banned_uuid")
+        val uuid = payload
+            .get("banned_uuid")
             ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
             ?.asString ?: return null
-        val version = payload.get("state_version")
+        val version = payload
+            .get("state_version")
             ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
             ?.asLong ?: 0L
         return uuid to version
@@ -624,6 +653,7 @@ class SqliteOutboxStore(
         payload = getString("payload"),
         payloadVersion = getInt("payload_version"),
         createdAt = Instant.ofEpochMilli(getLong("created_at")),
+        coalescingKey = getString("coalescing_key"),
         attempts = getInt("attempts"),
         nextAttemptAt = Instant.ofEpochMilli(getLong("next_attempt_at")),
         status = OutboxStatus.valueOf(getString("status")),
@@ -692,7 +722,8 @@ class SqliteOutboxStore(
                         lease_until INTEGER,
                         lease_token TEXT,
                         last_error TEXT,
-                        delivered_at INTEGER
+                        delivered_at INTEGER,
+                        coalescing_key TEXT
                     )
                     """.trimIndent(),
                 )
@@ -705,6 +736,9 @@ class SqliteOutboxStore(
                         WHERE status = 'IN_FLIGHT'
                         """.trimIndent(),
                     )
+                }
+                if (version in 1 until SCHEMA_VERSION && !hasColumn("outbox_events", "coalescing_key")) {
+                    statement.execute("ALTER TABLE outbox_events ADD COLUMN coalescing_key TEXT")
                 }
                 statement.execute(
                     "CREATE INDEX IF NOT EXISTS idx_outbox_due ON outbox_events(status, next_attempt_at)",
@@ -757,7 +791,7 @@ class SqliteOutboxStore(
     }
 
     private companion object {
-        const val SCHEMA_VERSION = 3
+        const val SCHEMA_VERSION = 4
         const val MAX_ERROR_LENGTH = 2_000
         const val BAN_EVENT_TYPE = "ban.create"
         const val BAN_UNBAN_EVENT_TYPE = "ban.unban"

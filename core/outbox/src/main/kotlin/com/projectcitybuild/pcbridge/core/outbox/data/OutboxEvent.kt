@@ -16,4 +16,5 @@ data class OutboxEvent(
     val leaseToken: UUID? = null,
     val lastError: String? = null,
     val deliveredAt: Instant? = null,
+    val coalescingKey: String? = null,
 )
