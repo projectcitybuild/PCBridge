@@ -9,5 +9,4 @@ dependencies {
     implementation(project(":runtime"))
 
     testImplementation(project(":core:file-storage"))
-    testImplementation(project(":core:support:tests"))
 }

@@ -205,6 +205,33 @@ class SqliteOutboxStore(
             }
     }
 
+    override suspend fun listFailed(limit: Int): List<OutboxEvent> = withDatabase {
+        require(limit > 0) { "limit must be positive" }
+
+        connection
+            .prepareStatement(
+                "SELECT * FROM outbox_events WHERE status = ? ORDER BY created_at, id LIMIT ?",
+            ).use { statement ->
+                statement.setString(1, OutboxStatus.FAILED.name)
+                statement.setInt(2, limit)
+                statement.executeQuery().use { result ->
+                    buildList {
+                        while (result.next()) add(result.toOutboxEvent())
+                    }
+                }
+            }
+    }
+
+    override suspend fun deleteFailed(eventId: UUID): Boolean = withDatabase {
+        connection
+            .prepareStatement("DELETE FROM outbox_events WHERE id = ? AND status = ?")
+            .use { statement ->
+                statement.setString(1, eventId.toString())
+                statement.setString(2, OutboxStatus.FAILED.name)
+                statement.executeUpdate() == 1
+            }
+    }
+
     override suspend fun findById(eventId: UUID): OutboxEvent? = withDatabase {
         findEvent(eventId)
     }

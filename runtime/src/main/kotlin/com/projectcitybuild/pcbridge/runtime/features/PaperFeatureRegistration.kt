@@ -12,6 +12,7 @@ import com.projectcitybuild.pcbridge.runtime.serverlist.decorators.ServerListing
 import com.projectcitybuild.pcbridge.runtime.serverlist.decorators.ServerListingDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.tablist.TabPlaceholder
 import com.projectcitybuild.pcbridge.runtime.tablist.TabPlaceholders
+import com.projectcitybuild.pcbridge.runtime.utility.PcbridgeCommand
 import org.bukkit.event.Listener
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.Module
@@ -29,6 +30,7 @@ data class OrderedHook<T>(
 class PaperFeatureRegistration internal constructor(
     val name: String,
     val commands: List<OrderedHook<BrigadierCommand>>,
+    val utilityCommands: List<OrderedHook<BrigadierCommand>>,
     val listeners: List<OrderedHook<Listener>>,
     val connectionMiddleware: List<OrderedHook<ConnectionMiddleware>>,
     val chatSenderDecorators: List<OrderedHook<ChatSenderDecorator>>,
@@ -44,6 +46,7 @@ class PaperFeatureRegistrationBuilder internal constructor(
 ) {
     private var sequence = 0
     private val commands = mutableListOf<OrderedHook<BrigadierCommand>>()
+    private val subcommands = mutableListOf<OrderedHook<BrigadierCommand>>()
     private val listeners = mutableListOf<OrderedHook<Listener>>()
     private val connectionMiddleware = mutableListOf<OrderedHook<ConnectionMiddleware>>()
     private val chatSenderDecorators = mutableListOf<OrderedHook<ChatSenderDecorator>>()
@@ -55,6 +58,11 @@ class PaperFeatureRegistrationBuilder internal constructor(
     inline fun <reified T : Any> get(): T = resolve(T::class)
 
     fun commands(vararg commands: BrigadierCommand) = commands.forEach { this.commands.add(it.ordered()) }
+
+    /**
+     * Adds commands as children of the root `/pcbridge` command.
+     */
+    fun utilityCommands(vararg command: BrigadierCommand) = command.forEach { this.subcommands.add(it.ordered()) }
 
     fun listeners(vararg listeners: Listener) = listeners.forEach { this.listeners.add(it.ordered()) }
 
@@ -91,6 +99,7 @@ class PaperFeatureRegistrationBuilder internal constructor(
     internal fun build() = PaperFeatureRegistration(
         name = name,
         commands = commands,
+        utilityCommands = subcommands,
         listeners = listeners,
         connectionMiddleware = connectionMiddleware,
         chatSenderDecorators = chatSenderDecorators,
@@ -131,7 +140,11 @@ class PaperFeatureRegistrar(
 ) {
     fun register(registrations: List<PaperFeatureRegistration>) {
         try {
-            plugin.registerCommands(*registrations.ordered { commands }.toTypedArray())
+            val rootUtilityCommands = registrations.ordered { utilityCommands }
+            val rootCommands = registrations.ordered { commands } +
+                listOfNotNull(rootUtilityCommands.takeIf { it.isNotEmpty() }?.let { PcbridgeCommand(it) })
+            plugin.registerCommands(*rootCommands.toTypedArray())
+
             listenerRegistry.register(*registrations.ordered { listeners }.toTypedArray())
             connectionMiddlewareChain.register(*registrations.ordered { connectionMiddleware }.toTypedArray())
             chatDecoratorChain.senders(*registrations.ordered { chatSenderDecorators }.toTypedArray())

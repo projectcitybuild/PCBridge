@@ -10,6 +10,4 @@ dependencies {
     implementation(project(":features:building"))
     implementation(project(":platform:paper"))
     implementation(project(":runtime"))
-
-    testImplementation(project(":core:support:tests"))
 }

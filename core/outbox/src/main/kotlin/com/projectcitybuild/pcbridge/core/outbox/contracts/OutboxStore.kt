@@ -46,6 +46,10 @@ interface OutboxStore {
         now: Instant,
     ): Boolean
 
+    suspend fun listFailed(limit: Int): List<OutboxEvent>
+
+    suspend fun deleteFailed(eventId: UUID): Boolean
+
     suspend fun findById(eventId: UUID): OutboxEvent?
 
     suspend fun getMetrics(): OutboxMetrics

@@ -280,6 +280,18 @@ class ReliableEventOutboxTest {
             return true
         }
 
+        override suspend fun listFailed(limit: Int): List<OutboxEvent> = records.values
+            .filter { it.status == OutboxStatus.FAILED }
+            .sortedWith(compareBy(OutboxEvent::createdAt, { it.id.toString() }))
+            .take(limit)
+
+        override suspend fun deleteFailed(eventId: UUID): Boolean {
+            val current = records[eventId] ?: return false
+            if (current.status != OutboxStatus.FAILED) return false
+            records.remove(eventId)
+            return true
+        }
+
         override suspend fun findById(eventId: UUID): OutboxEvent? = records[eventId]
 
         override suspend fun getMetrics(): OutboxMetrics {

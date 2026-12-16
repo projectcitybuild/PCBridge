@@ -20,3 +20,9 @@ fun uuidFromUnsanitizedString(input: String): UUID {
         }
     return UUID.fromString(buffer.toString())
 }
+
+fun String.toUuidOrNull(): UUID? = try {
+    UUID.fromString(this)
+} catch (_: IllegalArgumentException) {
+    null
+}

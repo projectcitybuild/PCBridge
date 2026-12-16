@@ -5,10 +5,7 @@ plugins {
 dependencies {
     implementation(project(":core:date-time"))
     implementation(project(":core:permissions"))
-    implementation(project(":core:support:java"))
     implementation(project(":core:utils"))
     implementation(project(":platform:paper"))
     implementation(project(":runtime"))
-
-    testImplementation(project(":core:support:tests"))
 }

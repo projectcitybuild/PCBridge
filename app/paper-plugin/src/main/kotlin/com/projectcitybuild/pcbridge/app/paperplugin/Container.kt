@@ -25,7 +25,6 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.playerdb.PlayerDbHttp
 import com.projectcitybuild.pcbridge.core.persistence.sqlite.SqlitePersistenceStore
-import com.projectcitybuild.pcbridge.persistence.sqlite.SqliteOutboxStore
 import com.projectcitybuild.pcbridge.core.utils.PeriodicRunner
 import com.projectcitybuild.pcbridge.features.announcements.announcementsModule
 import com.projectcitybuild.pcbridge.features.audit.auditModule
@@ -41,6 +40,7 @@ import com.projectcitybuild.pcbridge.features.homes.homesModule
 import com.projectcitybuild.pcbridge.features.maintenance.maintenanceModule
 import com.projectcitybuild.pcbridge.features.moderate.moderateModule
 import com.projectcitybuild.pcbridge.features.onboarding.onboardingModule
+import com.projectcitybuild.pcbridge.features.outbox.outboxModule
 import com.projectcitybuild.pcbridge.features.pim.pimModule
 import com.projectcitybuild.pcbridge.features.register.registerModule
 import com.projectcitybuild.pcbridge.features.roles.rolesModule
@@ -61,6 +61,7 @@ import com.projectcitybuild.pcbridge.features.worlds.worldsModule
 import com.projectcitybuild.pcbridge.integrations.dynmap.dynmapModule
 import com.projectcitybuild.pcbridge.integrations.essentials.essentialsModule
 import com.projectcitybuild.pcbridge.integrations.luckperms.luckPermsModule
+import com.projectcitybuild.pcbridge.persistence.sqlite.SqliteOutboxStore
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
 import com.projectcitybuild.pcbridge.platform.paper.commands.PluginCommandTaskExecutor
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
@@ -183,6 +184,7 @@ private val featureModules =
         maintenanceModule,
         moderateModule,
         onboardingModule,
+        outboxModule,
         pimModule,
         registerModule,
         rolesModule,

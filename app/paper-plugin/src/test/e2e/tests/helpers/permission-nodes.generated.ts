@@ -41,6 +41,9 @@ export const permissionNodes = {
   moderate: {
     moderate: 'pcbridge.moderate',
   },
+  outbox: {
+    manage: 'pcbridge.outbox.manage',
+  },
   pim: {
     op: 'pcbridge.pim.op',
     roles: 'pcbridge.pim.roles',
@@ -71,6 +74,9 @@ export const permissionNodes = {
   warps: {
     manage: 'pcbridge.warp.manage',
     teleport: 'pcbridge.warp.teleport',
+  },
+  watchDog: {
+    chatAlerts: 'pcbridge.watchdog.chat_alerts',
   },
   workstations: {
     use: 'pcbridge.workstations',

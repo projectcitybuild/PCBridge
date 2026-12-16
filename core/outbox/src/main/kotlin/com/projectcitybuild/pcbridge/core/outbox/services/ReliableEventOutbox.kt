@@ -61,6 +61,10 @@ class ReliableEventOutbox(
 
     suspend fun replayFailed(eventId: UUID): Boolean = store.replayFailed(eventId, clock.instant())
 
+    suspend fun listFailed(limit: Int): List<OutboxEvent> = store.listFailed(limit)
+
+    suspend fun deleteFailed(eventId: UUID): Boolean = store.deleteFailed(eventId)
+
     suspend fun submitImmediately(event: OutboxEvent): ImmediateDeliveryResult {
         store.enqueue(event)
 

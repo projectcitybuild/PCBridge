@@ -51,6 +51,7 @@ include(
     "features:maintenance",
     "features:moderate",
     "features:onboarding",
+    "features:outbox",
     "features:pim",
     "features:register",
     "features:roles",

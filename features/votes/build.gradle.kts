@@ -9,6 +9,4 @@ dependencies {
     implementation(project(":core:pcbridge-api"))
     implementation(project(":platform:paper"))
     implementation(project(":runtime"))
-
-    testImplementation(project(":core:support:tests"))
 }

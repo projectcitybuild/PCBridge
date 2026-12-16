@@ -252,6 +252,29 @@ class SqliteFeatureStoreTest {
     }
 
     @Test
+    fun `failed outbox events can be listed and deleted only while failed`() = runTest {
+        SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            val store = SqliteOutboxStore(database)
+            val now = Instant.parse("2026-01-01T00:00:00Z")
+            val failed = event(now)
+            val pending = event(now.plusSeconds(1))
+            store.enqueue(failed)
+            store.enqueue(pending)
+            val leaseToken = store.claim(failed.id, now, now.plusSeconds(30))!!
+            store.markFailed(failed.id, leaseToken, "Permanent rejection")
+
+            assertEquals(listOf(failed.id), store.listFailed(10).map { it.id })
+            assertFalse(store.deleteFailed(pending.id))
+            assertNotNull(store.findById(pending.id))
+
+            assertTrue(store.deleteFailed(failed.id))
+            assertNull(store.findById(failed.id))
+            assertFalse(store.deleteFailed(failed.id))
+            assertTrue(store.listFailed(10).isEmpty())
+        }
+    }
+
+    @Test
     fun `concurrent claims grant exactly one delivery lease`() = runTest {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
             val store = SqliteOutboxStore(database)
