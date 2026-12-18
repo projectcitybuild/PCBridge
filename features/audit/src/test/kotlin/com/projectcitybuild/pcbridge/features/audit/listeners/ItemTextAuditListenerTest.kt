@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
 import java.util.UUID
@@ -118,29 +119,25 @@ class ItemTextAuditListenerTest {
     }
 
     @Test
-    fun `submits empty content when a sign is cleared`() = runTest {
+    fun `ignores signs with no visible content`() = runTest {
         val player = mockPlayer()
         val block = mock(Block::class.java)
         val event = mock(SignChangeEvent::class.java)
-        whenever(event.lines()).thenReturn(listOf(Component.empty()))
+        whenever(event.lines()).thenReturn(
+            listOf(
+                Component.empty(),
+                Component.text("   "),
+                Component.text("\n\t"),
+                Component.text("\u200B\u2060\uFEFF"),
+            ),
+        )
         whenever(event.player).thenReturn(player)
         whenever(event.block).thenReturn(block)
         whenever(block.location).thenReturn(Location(null, 2.0, 64.0, 3.0))
 
         listener.onSignChange(event)
 
-        verify(auditService).record(
-            player.uniqueId,
-            player.name,
-            "sign",
-            "",
-            mapOf("sign.lines[0]" to ""),
-            JsonObject().apply {
-                addProperty("x", 2.0)
-                addProperty("y", 64.0)
-                addProperty("z", 3.0)
-            },
-        )
+        verifyNoInteractions(auditService)
     }
 
     @Test

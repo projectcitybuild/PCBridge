@@ -22,6 +22,10 @@ class ItemTextAuditListener(
     )
     suspend fun onSignChange(event: SignChangeEvent) {
         val lines = event.lines().map(PlainTextComponentSerializer.plainText()::serialize)
+
+        val hasContent = lines.any(::hasVisibleContent)
+        if (!hasContent) return
+
         val content = lines.joinToString(separator = "\n")
 
         val location = event.block.location
@@ -107,5 +111,11 @@ class ItemTextAuditListener(
             ),
             metadata = metadata,
         )
+    }
+
+    private fun hasVisibleContent(text: String): Boolean = text.any { char ->
+        !char.isWhitespace() &&
+            !char.isISOControl() &&
+            char.category != CharCategory.FORMAT
     }
 }
