@@ -25,10 +25,10 @@ subprojects {
     group = sharedGroup
     version = sharedVersion
 
-    apply(plugin = "org.jetbrains.kotlin.jvm")
-    apply(plugin = "org.jlleitschuh.gradle.ktlint")
-    apply(plugin = "org.jetbrains.kotlin.plugin.serialization")
-    apply(plugin = "jacoco")
+    plugins.apply("org.jetbrains.kotlin.jvm")
+    plugins.apply("org.jlleitschuh.gradle.ktlint")
+    plugins.apply("org.jetbrains.kotlin.plugin.serialization")
+    plugins.apply("jacoco")
 
     dependencies {
         // Kotlin
