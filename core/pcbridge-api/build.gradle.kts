@@ -68,7 +68,7 @@ tasks.register("downloadPcbOpenApi") {
 
 openApiGenerate {
     generatorName.set("kotlin")
-    inputSpec.set(openApiSpec.asFile.path)
+    inputSpec.set(openApiSpec.asFile.toURI().toString())
     outputDir.set(layout.buildDirectory.dir("generated/openapi").get().asFile.path)
     modelPackage.set("com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi")
     configOptions.set(
@@ -89,7 +89,7 @@ openApiGenerate {
 }
 
 tasks.named<org.openapitools.generator.gradle.plugin.tasks.ValidateTask>("openApiValidate") {
-    inputSpec.set(openApiSpec.asFile.path)
+    inputSpec.set(openApiSpec.asFile.toURI().toString())
 }
 
 tasks.named<KotlinCompile>("compileOpenApiKotlin") {
