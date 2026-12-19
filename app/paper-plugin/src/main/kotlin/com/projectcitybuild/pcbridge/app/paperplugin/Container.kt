@@ -45,6 +45,7 @@ import com.projectcitybuild.pcbridge.features.pim.pimModule
 import com.projectcitybuild.pcbridge.features.register.registerModule
 import com.projectcitybuild.pcbridge.features.roles.rolesModule
 import com.projectcitybuild.pcbridge.features.serverlinks.serverLinksModule
+import com.projectcitybuild.pcbridge.features.social.socialModule
 import com.projectcitybuild.pcbridge.features.spawns.spawnsModule
 import com.projectcitybuild.pcbridge.features.staffchat.staffChatModule
 import com.projectcitybuild.pcbridge.features.stats.statsModule
@@ -189,6 +190,7 @@ private val featureModules =
         registerModule,
         rolesModule,
         serverLinksModule,
+        socialModule,
         spawnsModule,
         staffChatModule,
         statsModule,

@@ -492,6 +492,9 @@ class TeleportService(
                 TeleportValidationError.InvalidCoordinates -> {
                     sender.sendMessage(l10n.teleportation.errorTeleportCoordinatesInvalid)
                 }
+                TeleportValidationError.Blocked -> {
+                    sender.sendMessage(l10n.teleportation.errorTeleportBlocked)
+                }
             }
         }
     }

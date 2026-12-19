@@ -3,6 +3,8 @@ package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests
 import com.google.gson.JsonElement
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionBatchRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.ItemTextAuditEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.FriendRequestResultData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.FriendRequestsData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.HomesMinecraftPlayerHomeLimit200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildIndex200Response
@@ -11,12 +13,14 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftHomeData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBanData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBlockIndex200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerHomeIndex200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerNicknameChangeStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpIndex200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerOpElevation
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SocialAccountData
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
@@ -332,4 +336,59 @@ internal interface PCBRequest {
     suspend fun createUuidBan(
         @Body event: RequestBody,
     ): JsonElement
+
+    @GET("v3/players/{player_uuid}/blocks")
+    suspend fun getBlocks(
+        @Path(value = "player_uuid") playerUUID: String,
+    ): MinecraftPlayerBlockIndex200Response
+
+    @POST("v3/players/{player_uuid}/blocks")
+    @FormUrlEncoded
+    suspend fun createBlock(
+        @Path(value = "player_uuid") playerUUID: String,
+        @Field(value = "target_uuid") targetUUID: String,
+    ): SocialAccountData
+
+    @DELETE("v3/players/{player_uuid}/blocks/{target_uuid}")
+    suspend fun deleteBlock(
+        @Path(value = "player_uuid") playerUUID: String,
+        @Path(value = "target_uuid") targetUUID: String,
+    )
+
+    // The friends list has the same `{data: SocialAccountData[]}` shape as the block
+    // list, so the generator reuses the block list's response class
+    @GET("v3/players/{player_uuid}/friends")
+    suspend fun getFriends(
+        @Path(value = "player_uuid") playerUUID: String,
+    ): MinecraftPlayerBlockIndex200Response
+
+    @DELETE("v3/players/{player_uuid}/friends/{target_uuid}")
+    suspend fun deleteFriend(
+        @Path(value = "player_uuid") playerUUID: String,
+        @Path(value = "target_uuid") targetUUID: String,
+    )
+
+    @GET("v3/players/{player_uuid}/friend-requests")
+    suspend fun getFriendRequests(
+        @Path(value = "player_uuid") playerUUID: String,
+    ): FriendRequestsData
+
+    @POST("v3/players/{player_uuid}/friend-requests")
+    @FormUrlEncoded
+    suspend fun createFriendRequest(
+        @Path(value = "player_uuid") playerUUID: String,
+        @Field(value = "target_uuid") targetUUID: String,
+    ): FriendRequestResultData
+
+    @POST("v3/players/{player_uuid}/friend-requests/{target_uuid}/accept")
+    suspend fun acceptFriendRequest(
+        @Path(value = "player_uuid") playerUUID: String,
+        @Path(value = "target_uuid") targetUUID: String,
+    )
+
+    @DELETE("v3/players/{player_uuid}/friend-requests/{target_uuid}")
+    suspend fun declineFriendRequest(
+        @Path(value = "player_uuid") playerUUID: String,
+        @Path(value = "target_uuid") targetUUID: String,
+    )
 }

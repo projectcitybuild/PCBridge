@@ -3,6 +3,7 @@ package com.projectcitybuild.pcbridge.integrations.essentials
 import com.earth2me.essentials.Essentials
 import com.github.shynixn.mccoroutine.bukkit.registerSuspendingEvents
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
+import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.observability.tracing.TracerFactory
@@ -11,6 +12,7 @@ import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaste
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
+import com.projectcitybuild.pcbridge.runtime.social.PlayerBlocks
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import com.projectcitybuild.pcbridge.runtime.tablist.TabRenderer
@@ -19,6 +21,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import net.ess3.api.events.AfkStatusChangeEvent
 import net.ess3.api.events.NickChangeEvent
+import net.ess3.api.events.PrivateMessagePreSendEvent
+import net.ess3.api.IUser
 import org.bukkit.Server
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
@@ -34,6 +38,7 @@ class EssentialsIntegration(
     private val tabRenderer: TabRenderer,
     private val localizedTime: LocalizedTime,
     private val nicknameChangeHttpService: MinecraftPlayerNicknameChangeHttpService,
+    private val playerBlocks: PlayerBlocks,
 ) : PaperIntegration,
     Listener {
     override val priority = 200
@@ -87,6 +92,21 @@ class EssentialsIntegration(
             .setLastLocation()
 
         logSync.debug { "Registered last location for ${event.player.name} with Essentials" }
+    }
+
+    /**
+     * Stops private messages (/msg, /tell, /r etc.) between players who have
+     * blocked each other. Messages to or from the console are unaffected.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    fun onPrivateMessage(event: PrivateMessagePreSendEvent) = event.tracedSync(tracer, this::class.java) {
+        val senderUuid = (event.sender as? IUser)?.uuid ?: return@tracedSync
+        val recipientUuid = (event.recipient as? IUser)?.uuid ?: return@tracedSync
+
+        if (playerBlocks.isBlockedBetween(senderUuid, recipientUuid)) {
+            event.isCancelled = true
+            server.getPlayer(senderUuid)?.sendMessage(l10n.social.privateMessageBlocked)
+        }
     }
 
     @EventHandler

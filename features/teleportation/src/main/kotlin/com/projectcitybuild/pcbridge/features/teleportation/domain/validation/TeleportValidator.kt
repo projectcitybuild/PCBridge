@@ -4,10 +4,13 @@ import com.projectcitybuild.pcbridge.core.permissions.PermissionNode
 import com.projectcitybuild.pcbridge.core.validation.ValidationResult
 import com.projectcitybuild.pcbridge.features.teleportation.TeleportationPermissions
 import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportFlags
+import com.projectcitybuild.pcbridge.runtime.social.PlayerBlocks
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 
-class TeleportValidator {
+class TeleportValidator(
+    private val playerBlocks: PlayerBlocks? = null,
+) {
     fun to(
         requester: Player,
         target: Player,
@@ -29,6 +32,10 @@ class TeleportValidator {
         }
         if (requester.uniqueId == target.uniqueId) {
             return invalid(TeleportValidationError.SelfTarget)
+        }
+        // Forced teleports are a staff action, so blocks don't apply to them
+        if (!flags.force && isBlocked(requester, target)) {
+            return invalid(TeleportValidationError.Blocked)
         }
         return valid()
     }
@@ -70,6 +77,9 @@ class TeleportValidator {
         }
         if (requester.uniqueId == target.uniqueId) {
             return invalid(TeleportValidationError.SelfTarget)
+        }
+        if (isBlocked(requester, target)) {
+            return invalid(TeleportValidationError.Blocked)
         }
         return valid()
     }
@@ -186,6 +196,11 @@ class TeleportValidator {
         }
         return valid()
     }
+
+    private fun isBlocked(
+        first: Player,
+        second: Player,
+    ): Boolean = playerBlocks?.isBlockedBetween(first.uniqueId, second.uniqueId) == true
 
     private fun silentPermission(
         sender: CommandSender,

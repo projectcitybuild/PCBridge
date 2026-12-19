@@ -27,6 +27,7 @@ class ResponseParserTest {
 
         val forbidden = parseHttpError(403)
         assertTrue(forbidden is ResponseParserError.Forbidden)
+        assertEquals("request rejected", forbidden.message)
 
         val conflict = parseHttpError(409)
         assertTrue(conflict is ResponseParserError.Conflict)

@@ -19,6 +19,7 @@ import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.permissions.Permissions
 import com.projectcitybuild.pcbridge.runtime.serverlist.decorators.ServerListingDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.serverlist.listeners.ServerListPingListener
+import com.projectcitybuild.pcbridge.runtime.social.PlayerBlocks
 import com.projectcitybuild.pcbridge.runtime.tablist.TabPlaceholders
 import com.projectcitybuild.pcbridge.runtime.tablist.TabRenderer
 import com.projectcitybuild.pcbridge.runtime.tablist.listeners.TabListeners
@@ -59,6 +60,7 @@ val runtimeModule =
             )
         }
         factoryOf(::EndConnectionListener)
+        factoryOf(::PlayerBlocks)
         factoryOf(::AsyncChatListener)
         factoryOf(::DiscordPlayerEventListener)
         factoryOf(::ServerListPingListener)

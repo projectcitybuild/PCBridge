@@ -12,6 +12,7 @@ repositories {
 
 dependencies {
     implementation(project(":core:date-time"))
+    implementation(project(":core:l10n"))
     implementation(project(":core:observability"))
     implementation(project(":platform:paper"))
     implementation(project(":runtime"))

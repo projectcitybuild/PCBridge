@@ -56,6 +56,7 @@ include(
     "features:register",
     "features:roles",
     "features:server-links",
+    "features:social",
     "features:spawns",
     "features:staff-chat",
     "features:stats",

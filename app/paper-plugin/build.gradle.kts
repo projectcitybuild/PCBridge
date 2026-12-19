@@ -75,6 +75,7 @@ dependencies {
     implementation(project(":features:register"))
     implementation(project(":features:roles"))
     implementation(project(":features:server-links"))
+    implementation(project(":features:social"))
     implementation(project(":features:spawns"))
     implementation(project(":features:staff-chat"))
     implementation(project(":features:stats"))

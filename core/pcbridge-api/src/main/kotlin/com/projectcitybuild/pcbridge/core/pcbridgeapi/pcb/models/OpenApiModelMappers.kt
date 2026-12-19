@@ -1,5 +1,7 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models
 
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.FriendRequestResultData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.FriendRequestsData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.GameIPBan
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildIndex200Response
@@ -7,16 +9,21 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionPlayerData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionSocialData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftHomeData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBanData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBlockIndex200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerHomeIndex200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpIndex200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerOpElevation
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SocialAccountData
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.util.UUID
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Account as OpenApiAccount
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.FriendRequestOutcome as OpenApiFriendRequestOutcome
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayer as OpenApiPlayer
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerData as OpenApiPlayerData
 
@@ -37,7 +44,37 @@ private fun MinecraftConnectionPlayerData.toDomain() = PlayerData(
     roles = roles.map(MinecraftConnectionRoleData::toDomain),
     badges = badges.map(MinecraftConnectionBadgeData::toDomain),
     elevation = elevation?.toDomain(),
+    social = socialOrNull()?.let {
+        SocialData(
+            blockedUuids = it.blockedUuids,
+            incomingFriendRequests = it.incomingFriendRequests,
+        )
+    } ?: SocialData(),
 )
+
+/**
+ * Gson ignores Kotlin nullability, so `social` is null at runtime if the API
+ * doesn't send it (e.g. a PCB web version from before blocks and friends existed).
+ */
+@Suppress("USELESS_CAST")
+private fun MinecraftConnectionPlayerData.socialOrNull(): MinecraftConnectionSocialData? = social as MinecraftConnectionSocialData?
+
+fun SocialAccountData.toDomain() = SocialAccount(
+    name = name,
+    uuids = uuids.map(UUID::fromString),
+)
+
+fun MinecraftPlayerBlockIndex200Response.toDomain() = data.map(SocialAccountData::toDomain)
+
+fun FriendRequestsData.toDomain() = FriendRequests(
+    incoming = incoming.map(SocialAccountData::toDomain),
+    outgoing = outgoing.map(SocialAccountData::toDomain),
+)
+
+fun FriendRequestResultData.toDomain() = when (outcome) {
+    OpenApiFriendRequestOutcome.sent -> FriendRequestOutcome.SENT
+    OpenApiFriendRequestOutcome.accepted -> FriendRequestOutcome.ACCEPTED
+}
 
 private fun OpenApiAccount.toDomain() = Account(
     id = id.toString(),

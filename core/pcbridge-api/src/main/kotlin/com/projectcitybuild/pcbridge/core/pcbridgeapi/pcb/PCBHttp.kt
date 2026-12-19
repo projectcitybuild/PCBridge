@@ -12,6 +12,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.MinecraftPlay
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.OpElevateHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.RegisterHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ServerAlertHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.SocialHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.StatsHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.VoteHttpService
@@ -77,4 +78,7 @@ class PCBHttp(
 
     val uuidBans
         get() = UuidBanHttpService(client, responseParser)
+
+    val social
+        get() = SocialHttpService(client, responseParser)
 }

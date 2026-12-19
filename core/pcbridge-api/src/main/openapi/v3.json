@@ -3480,6 +3480,431 @@
                     }
                 }
             }
+        },
+        "/v3/players/{minecraftUUID}/blocks": {
+            "get": {
+                "operationId": "minecraftPlayerBlock.index",
+                "summary": "Accounts this player has blocked",
+                "tags": [
+                    "MinecraftPlayerBlock"
+                ],
+                "parameters": [
+                    {
+                        "name": "minecraftUUID",
+                        "in": "path",
+                        "required": true,
+                        "description": "The minecraft u u i d ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SocialAccountData"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "minecraftPlayerBlock.store",
+                "summary": "Block a player. Also removes any friendship and pending friend requests between them",
+                "tags": [
+                    "MinecraftPlayerBlock"
+                ],
+                "parameters": [
+                    {
+                        "name": "minecraftUUID",
+                        "in": "path",
+                        "required": true,
+                        "description": "The minecraft u u i d ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "target_uuid": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "target_uuid"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`SocialAccountData`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SocialAccountData"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                }
+            }
+        },
+        "/v3/players/{minecraftUUID}/blocks/{targetUuid}": {
+            "delete": {
+                "operationId": "minecraftPlayerBlock.destroy",
+                "tags": [
+                    "MinecraftPlayerBlock"
+                ],
+                "parameters": [
+                    {
+                        "name": "minecraftUUID",
+                        "in": "path",
+                        "required": true,
+                        "description": "The minecraft u u i d ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "targetUuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "minItems": 0,
+                                    "maxItems": 0
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                }
+            }
+        },
+        "/v3/players/{minecraftUUID}/friends": {
+            "get": {
+                "operationId": "minecraftPlayerFriend.index",
+                "summary": "This player's friends",
+                "tags": [
+                    "MinecraftPlayerFriend"
+                ],
+                "parameters": [
+                    {
+                        "name": "minecraftUUID",
+                        "in": "path",
+                        "required": true,
+                        "description": "The minecraft u u i d ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/SocialAccountData"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                }
+            }
+        },
+        "/v3/players/{minecraftUUID}/friends/{targetUuid}": {
+            "delete": {
+                "operationId": "minecraftPlayerFriend.destroy",
+                "tags": [
+                    "MinecraftPlayerFriend"
+                ],
+                "parameters": [
+                    {
+                        "name": "minecraftUUID",
+                        "in": "path",
+                        "required": true,
+                        "description": "The minecraft u u i d ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "targetUuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "minItems": 0,
+                                    "maxItems": 0
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                }
+            }
+        },
+        "/v3/players/{minecraftUUID}/friend-requests": {
+            "get": {
+                "operationId": "minecraftPlayerFriendRequest.index",
+                "summary": "Pending (unexpired) friend requests sent to and by this player",
+                "tags": [
+                    "MinecraftPlayerFriendRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "minecraftUUID",
+                        "in": "path",
+                        "required": true,
+                        "description": "The minecraft u u i d ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`FriendRequestsData`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FriendRequestsData"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "minecraftPlayerFriendRequest.store",
+                "summary": "Send a friend request. If the target already sent this player a request, they\nbecome friends immediately and the outcome is `accepted`",
+                "tags": [
+                    "MinecraftPlayerFriendRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "minecraftUUID",
+                        "in": "path",
+                        "required": true,
+                        "description": "The minecraft u u i d ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "target_uuid": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "target_uuid"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`FriendRequestResultData`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FriendRequestResultData"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                }
+            }
+        },
+        "/v3/players/{minecraftUUID}/friend-requests/{targetUuid}/accept": {
+            "post": {
+                "operationId": "minecraftPlayerFriendRequest.accept",
+                "summary": "Accept a friend request that the target player sent to this player",
+                "tags": [
+                    "MinecraftPlayerFriendRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "minecraftUUID",
+                        "in": "path",
+                        "required": true,
+                        "description": "The minecraft u u i d ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "targetUuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "minItems": 0,
+                                    "maxItems": 0
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                }
+            }
+        },
+        "/v3/players/{minecraftUUID}/friend-requests/{targetUuid}": {
+            "delete": {
+                "operationId": "minecraftPlayerFriendRequest.destroy",
+                "summary": "Decline a friend request that the target player sent to this player",
+                "tags": [
+                    "MinecraftPlayerFriendRequest"
+                ],
+                "parameters": [
+                    {
+                        "name": "minecraftUUID",
+                        "in": "path",
+                        "required": true,
+                        "description": "The minecraft u u i d ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "targetUuid",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "minItems": 0,
+                                    "maxItems": 0
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -4588,6 +5013,9 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "social": {
+                        "$ref": "#/components/schemas/MinecraftConnectionSocialData"
                     }
                 },
                 "required": [
@@ -4595,7 +5023,8 @@
                     "badges",
                     "account",
                     "player",
-                    "elevation"
+                    "elevation",
+                    "social"
                 ],
                 "title": "MinecraftConnectionPlayerData"
             },
@@ -4884,7 +5313,8 @@
                     "last_location_yaw",
                     "deaths",
                     "mob_kills",
-                    "player_kills"
+                    "player_kills",
+                    "connection_flagged"
                 ],
                 "title": "MinecraftPlayer"
             },
@@ -5494,6 +5924,91 @@
                     "auto"
                 ],
                 "title": "TeleportMode"
+            },
+            "FriendRequestOutcome": {
+                "type": "string",
+                "description": "| |\n|---|\n| `sent` <br/> A new friend request was sent |\n| `accepted` <br/> The other player had already sent a request, so the two are now friends |",
+                "enum": [
+                    "sent",
+                    "accepted"
+                ],
+                "title": "FriendRequestOutcome"
+            },
+            "FriendRequestResultData": {
+                "type": "object",
+                "properties": {
+                    "outcome": {
+                        "$ref": "#/components/schemas/FriendRequestOutcome"
+                    }
+                },
+                "required": [
+                    "outcome"
+                ],
+                "title": "FriendRequestResultData"
+            },
+            "FriendRequestsData": {
+                "type": "object",
+                "properties": {
+                    "incoming": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SocialAccountData"
+                        }
+                    },
+                    "outgoing": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SocialAccountData"
+                        }
+                    }
+                },
+                "required": [
+                    "incoming",
+                    "outgoing"
+                ],
+                "title": "FriendRequestsData"
+            },
+            "MinecraftConnectionSocialData": {
+                "type": "object",
+                "properties": {
+                    "blocked_uuids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "incoming_friend_requests": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "blocked_uuids",
+                    "incoming_friend_requests"
+                ],
+                "title": "MinecraftConnectionSocialData"
+            },
+            "SocialAccountData": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "uuids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "since": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "name",
+                    "uuids",
+                    "since"
+                ],
+                "title": "SocialAccountData"
             }
         },
         "responses": {

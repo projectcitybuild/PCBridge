@@ -4,6 +4,7 @@ import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatMessage
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatSender
 import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeService
+import com.projectcitybuild.pcbridge.runtime.social.PlayerBlocks
 import io.papermc.paper.chat.ChatRenderer
 import io.papermc.paper.event.player.AsyncChatEvent
 import kotlinx.coroutines.runBlocking
@@ -26,9 +27,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 class AsyncChatListener(
     private val decorators: ChatDecoratorChain,
     private val discordBridge: DiscordBridgeService,
+    private val playerBlocks: PlayerBlocks,
 ) : Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onChat(event: AsyncChatEvent) {
+        // Players never see chat from someone they've blocked or who has blocked them.
+        // The console and Discord still receive every message.
+        playerBlocks.removeBlockedViewers(event.player.uniqueId, event.viewers())
+
         val forwarded = AtomicBoolean(false)
 
         event.renderer(

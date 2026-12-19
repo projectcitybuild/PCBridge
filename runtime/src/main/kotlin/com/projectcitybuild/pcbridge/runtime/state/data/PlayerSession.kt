@@ -9,6 +9,7 @@ import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
+import java.util.UUID
 
 data class PlayerSession(
     val synced: PlayerSyncedState,
@@ -43,6 +44,10 @@ data class PlayerSession(
                         roles = data.roles,
                         badges = data.badges,
                         opElevation = data.elevation?.toDomain(),
+                        blockedUuids = data.social.blockedUuids
+                            .mapNotNull { runCatching { UUID.fromString(it) }.getOrNull() }
+                            .toSet(),
+                        incomingFriendRequests = data.social.incomingFriendRequests,
                     )
                 },
         )
@@ -58,5 +63,12 @@ sealed class PlayerSyncedState {
         val roles: List<Role> = emptyList(),
         val badges: List<Badge> = emptyList(),
         val opElevation: OpElevation? = null,
+        /**
+         * Players in a block relationship with this player, in either direction.
+         * Chat, join/leave messages, teleport requests and private messages are
+         * hidden between them. See [com.projectcitybuild.pcbridge.runtime.social.PlayerBlocks]
+         */
+        val blockedUuids: Set<UUID> = emptySet(),
+        val incomingFriendRequests: Int = 0,
     ) : PlayerSyncedState()
 }

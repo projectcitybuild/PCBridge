@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.core.l10n
 
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.JoinConfiguration
 import net.kyori.adventure.text.TextComponent
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEvent
@@ -75,6 +76,7 @@ class StringsEn {
     val tablist = Tablist()
     val maintenance = Maintenance()
     val worlds = Worlds()
+    val social = Social()
 
     inner class Pagination {
         val pagePrevButton = mm("<${Hex.LINK}>[← Prev]</${Hex.LINK}>")
@@ -1037,6 +1039,9 @@ class StringsEn {
 
         val errorTeleportCoordinatesInvalid = mm("<${Hex.ERROR}>Coordinates must be finite numbers</${Hex.ERROR}>")
 
+        // Deliberately vague so a player can't tell that they've been blocked
+        val errorTeleportBlocked = mm("<${Hex.ERROR}>Unable to send a teleport request to that player</${Hex.ERROR}>")
+
         val errorTeleportExplicitTargetRequired = mm("<${Hex.ERROR}>Specify an online destination player</${Hex.ERROR}>")
 
         val searchingForSafeLocation = mm("<${Hex.SECONDARY}><i>Searching for a safe location...</i></${Hex.SECONDARY}>")
@@ -1453,5 +1458,117 @@ class StringsEn {
         val fillFailed = mm("<${Hex.ERROR}>World border fill failed. See the server log for details.</${Hex.ERROR}>")
         val fillNoActiveJob = mm("<${Hex.ERROR}>There is no world border fill running in this world.</${Hex.ERROR}>")
         val fillCancelRequested = mm("<${Hex.WARNING}>World border fill cancellation requested.</${Hex.WARNING}>")
+    }
+
+    inner class Social {
+        fun playerBlocked(name: String) = mm(
+            "<${Hex.SUCCESS}>You've blocked <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}>. " +
+                "You won't see each other's messages.</${Hex.SUCCESS}>",
+            Placeholder.unparsed("name", name),
+        )
+
+        fun playerUnblocked(name: String) = mm(
+            "<${Hex.SUCCESS}>You've unblocked <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}></${Hex.SUCCESS}>",
+            Placeholder.unparsed("name", name),
+        )
+
+        val blockListEmpty = mm("<${Hex.SECONDARY}>You haven't blocked anyone</${Hex.SECONDARY}>")
+
+        fun blockList(names: List<String>) = mm(
+            "<${Hex.SECONDARY}>Blocked players: <names></${Hex.SECONDARY}>",
+            Placeholder.component("names", joinNames(names.map { Component.text(it, dynamicColor) })),
+        )
+
+        fun friendRequestSent(name: String) = mm(
+            "<${Hex.SUCCESS}>Friend request sent to <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}></${Hex.SUCCESS}>",
+            Placeholder.unparsed("name", name),
+        )
+
+        fun friendRequestReceived(name: String) = mm(
+            "<${Hex.WARNING}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> sent you a friend request. <accept> <decline></${Hex.WARNING}>",
+            Placeholder.unparsed("name", name),
+            Placeholder.component("accept", actionButton("[Accept]", "/friend accept $name", "Click to accept")),
+            Placeholder.component("decline", actionButton("[Decline]", "/friend decline $name", "Click to decline")),
+        )
+
+        fun friendAdded(name: String) = mm(
+            "<${Hex.SUCCESS}>You're now friends with <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}></${Hex.SUCCESS}>",
+            Placeholder.unparsed("name", name),
+        )
+
+        fun friendRequestDeclined(name: String) = mm(
+            "<${Hex.SECONDARY}>Declined the friend request from <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}></${Hex.SECONDARY}>",
+            Placeholder.unparsed("name", name),
+        )
+
+        fun friendRemoved(name: String) = mm(
+            "<${Hex.SECONDARY}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> is no longer your friend</${Hex.SECONDARY}>",
+            Placeholder.unparsed("name", name),
+        )
+
+        val friendListEmpty = mm(
+            "<${Hex.SECONDARY}>You haven't added any friends yet. Use " +
+                "<${Hex.LINK}>/friend add</${Hex.LINK}> to send a request.</${Hex.SECONDARY}>",
+        )
+
+        /**
+         * @param friends Each friend's name and whether they're online on this server
+         */
+        fun friendList(friends: List<Pair<String, Boolean>>) = mm(
+            "<${Hex.SECONDARY}>Friends (<${Hex.DYNAMIC}><count></${Hex.DYNAMIC}>): <names></${Hex.SECONDARY}>",
+            Placeholder.unparsed("count", friends.size.toString()),
+            Placeholder.component(
+                "names",
+                joinNames(
+                    friends.map { (name, online) ->
+                        if (online) {
+                            Component.text(name, dynamicColor).append(Component.text(" (online)", secondaryColor))
+                        } else {
+                            Component.text(name, secondaryColor)
+                        }
+                    },
+                ),
+            ),
+        )
+
+        val friendRequestsEmpty = mm("<${Hex.SECONDARY}>You don't have any pending friend requests</${Hex.SECONDARY}>")
+
+        fun incomingFriendRequest(name: String) = mm(
+            "<${Hex.SECONDARY}>From <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}>: <accept> <decline></${Hex.SECONDARY}>",
+            Placeholder.unparsed("name", name),
+            Placeholder.component("accept", actionButton("[Accept]", "/friend accept $name", "Click to accept")),
+            Placeholder.component("decline", actionButton("[Decline]", "/friend decline $name", "Click to decline")),
+        )
+
+        fun outgoingFriendRequests(names: List<String>) = mm(
+            "<${Hex.SECONDARY}>Waiting for a reply from: <names></${Hex.SECONDARY}>",
+            Placeholder.component("names", joinNames(names.map { Component.text(it, dynamicColor) })),
+        )
+
+        fun pendingFriendRequestsReminder(count: Int) = mm(
+            "<${Hex.WARNING}>You have <${Hex.DYNAMIC}><count></${Hex.DYNAMIC}> pending friend " +
+                "request<plural>. Type <click:run_command:'/friend requests'><hover:show_text:'Click to view'>" +
+                "<${Hex.LINK}><underlined>/friend requests</underlined></${Hex.LINK}></hover></click> to view them.</${Hex.WARNING}>",
+            Placeholder.unparsed("count", count.toString()),
+            Placeholder.component("plural", Component.text(if (count == 1) "" else "s")),
+        )
+
+        // Deliberately vague so a player can't tell that they've been blocked
+        val privateMessageBlocked = mm("<${Hex.ERROR}>Unable to send a message to that player</${Hex.ERROR}>")
+
+        private fun actionButton(
+            label: String,
+            command: String,
+            hover: String,
+        ) = Component
+            .text(label, linkColor)
+            .decorate(TextDecoration.UNDERLINED)
+            .clickEvent(ClickEvent.runCommand(command))
+            .hoverEvent(HoverEvent.showText(Component.text(hover)))
+
+        private fun joinNames(names: List<Component>): Component = Component.join(
+            JoinConfiguration.separator(Component.text(", ", secondaryColor)),
+            names,
+        )
     }
 }

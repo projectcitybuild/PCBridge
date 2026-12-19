@@ -15,4 +15,7 @@ sealed interface TeleportValidationError : ValidationError {
     data object ExplicitTargetRequired : TeleportValidationError
 
     data object InvalidCoordinates : TeleportValidationError
+
+    /** One of the players has blocked the other */
+    data object Blocked : TeleportValidationError
 }

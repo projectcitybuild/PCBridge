@@ -56,7 +56,7 @@ val teleportationModule =
         factoryOf(::TeleportCancelCommand)
         singleOf(::TeleportService)
         single { TeleportRequestService() }
-        factoryOf(::TeleportValidator)
+        factory { TeleportValidator(playerBlocks = get()) }
         factoryOf(::TeleportRequestListener)
         factory { FindRandomLocation(constraintProvider = get()) }
     }

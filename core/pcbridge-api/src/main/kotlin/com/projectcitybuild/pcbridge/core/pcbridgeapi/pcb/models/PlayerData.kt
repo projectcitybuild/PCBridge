@@ -19,6 +19,8 @@ data class PlayerData(
 
     @SerializedName("elevation")
     val elevation: HttpOpElevation? = null,
+    @SerializedName("social")
+    val social: SocialData = SocialData(),
 ) {
     val isStaff: Boolean
         get() = roles.firstOrNull { it.roleType?.lowercase() == "staff" } != null

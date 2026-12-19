@@ -24,7 +24,7 @@ class ResponseParser {
                 val body = e.response()?.getErrorBody()
                 throw when (e.code()) {
                     409 -> ResponseParserError.Conflict(body?.message)
-                    403 -> ResponseParserError.Forbidden()
+                    403 -> ResponseParserError.Forbidden(body?.message)
                     404 -> ResponseParserError.NotFound(body?.message)
                     422 -> ResponseParserError.Validation(body?.message)
                     else -> e

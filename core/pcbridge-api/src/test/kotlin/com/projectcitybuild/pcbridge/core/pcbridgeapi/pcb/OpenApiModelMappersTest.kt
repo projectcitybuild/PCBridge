@@ -35,6 +35,40 @@ class OpenApiModelMappersTest {
             ).toDomain()
 
         assertTrue(authorization.player?.player?.connectionFlagged == true)
+        // Older API versions don't send social data
+        assertEquals(emptyList<String>(), authorization.player?.social?.blockedUuids)
+        assertEquals(0, authorization.player?.social?.incomingFriendRequests)
+    }
+
+    @Test
+    fun `maps social data in authorization response`() {
+        val authorization = Gson()
+            .fromJson(
+                """
+                {
+                  "bans": null,
+                  "player": {
+                    "roles": [],
+                    "badges": [],
+                    "account": null,
+                    "player": {
+                      "id": 7,
+                      "uuid": "123e4567-e89b-12d3-a456-426614174000",
+                      "connection_flagged": false
+                    },
+                    "elevation": null,
+                    "social": {
+                      "blocked_uuids": ["8a59bca2-3904-4a12-a146-0f73499e786d"],
+                      "incoming_friend_requests": 2
+                    }
+                  }
+                }
+                """.trimIndent(),
+                MinecraftConnectionAuthData::class.java,
+            ).toDomain()
+
+        assertEquals(listOf("8a59bca2-3904-4a12-a146-0f73499e786d"), authorization.player?.social?.blockedUuids)
+        assertEquals(2, authorization.player?.social?.incomingFriendRequests)
     }
 
     @Test
