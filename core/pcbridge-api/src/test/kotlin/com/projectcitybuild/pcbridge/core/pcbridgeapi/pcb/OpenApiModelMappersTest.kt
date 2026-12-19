@@ -27,7 +27,11 @@ class OpenApiModelMappersTest {
                       "uuid": "123e4567-e89b-12d3-a456-426614174000",
                       "connection_flagged": true
                     },
-                    "elevation": null
+                    "elevation": null,
+                    "social": {
+                      "blocked_uuids": [],
+                      "incoming_friend_requests": 0
+                    }
                   }
                 }
                 """.trimIndent(),
@@ -35,9 +39,6 @@ class OpenApiModelMappersTest {
             ).toDomain()
 
         assertTrue(authorization.player?.player?.connectionFlagged == true)
-        // Older API versions don't send social data
-        assertEquals(emptyList<String>(), authorization.player?.social?.blockedUuids)
-        assertEquals(0, authorization.player?.social?.incomingFriendRequests)
     }
 
     @Test

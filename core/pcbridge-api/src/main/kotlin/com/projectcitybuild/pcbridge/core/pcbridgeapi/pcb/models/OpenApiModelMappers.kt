@@ -9,7 +9,6 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionPlayerData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionSocialData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftHomeData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBanData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBlockIndex200Response
@@ -44,20 +43,11 @@ private fun MinecraftConnectionPlayerData.toDomain() = PlayerData(
     roles = roles.map(MinecraftConnectionRoleData::toDomain),
     badges = badges.map(MinecraftConnectionBadgeData::toDomain),
     elevation = elevation?.toDomain(),
-    social = socialOrNull()?.let {
-        SocialData(
-            blockedUuids = it.blockedUuids,
-            incomingFriendRequests = it.incomingFriendRequests,
-        )
-    } ?: SocialData(),
+    social = SocialData(
+        blockedUuids = social.blockedUuids,
+        incomingFriendRequests = social.incomingFriendRequests,
+    ),
 )
-
-/**
- * Gson ignores Kotlin nullability, so `social` is null at runtime if the API
- * doesn't send it (e.g. a PCB web version from before blocks and friends existed).
- */
-@Suppress("USELESS_CAST")
-private fun MinecraftConnectionPlayerData.socialOrNull(): MinecraftConnectionSocialData? = social as MinecraftConnectionSocialData?
 
 fun SocialAccountData.toDomain() = SocialAccount(
     name = name,
