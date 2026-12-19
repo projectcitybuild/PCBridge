@@ -1,6 +1,5 @@
 package com.projectcitybuild.pcbridge.features.social.domain
 
-import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParserError
 import com.projectcitybuild.pcbridge.core.l10n.checkNotNullLocalized
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.FriendRequestOutcome
@@ -28,7 +27,7 @@ class SocialService(
         targetName: String,
     ): SocialAccount {
         val targetUuid = resolve(targetName)
-        val blocked = api { httpService.block(player.uniqueId, targetUuid) }
+        val blocked = httpService.block(player.uniqueId, targetUuid)
 
         // The API tells every server to re-sync both players, but hide them from each
         // other on this server straight away
@@ -44,21 +43,21 @@ class SocialService(
         val targetUuid = resolve(targetName)
         // Not applied locally because the other player may also have blocked this one.
         // The API re-syncs both players, which updates their block lists.
-        api { httpService.unblock(player.uniqueId, targetUuid) }
+        httpService.unblock(player.uniqueId, targetUuid)
     }
 
-    suspend fun blocks(player: Player): List<SocialAccount> = api { httpService.blocks(player.uniqueId) }
+    suspend fun blocks(player: Player): List<SocialAccount> = httpService.blocks(player.uniqueId)
 
-    suspend fun friends(player: Player): List<SocialAccount> = api { httpService.friends(player.uniqueId) }
+    suspend fun friends(player: Player): List<SocialAccount> = httpService.friends(player.uniqueId)
 
-    suspend fun friendRequests(player: Player): FriendRequests = api { httpService.friendRequests(player.uniqueId) }
+    suspend fun friendRequests(player: Player): FriendRequests = httpService.friendRequests(player.uniqueId)
 
     suspend fun sendFriendRequest(
         player: Player,
         targetName: String,
     ): FriendRequestOutcome {
         val targetUuid = resolve(targetName)
-        val outcome = api { httpService.sendFriendRequest(player.uniqueId, targetUuid) }
+        val outcome = httpService.sendFriendRequest(player.uniqueId, targetUuid)
 
         onlinePlayer(targetUuid)?.sendMessage(
             when (outcome) {
@@ -74,7 +73,7 @@ class SocialService(
         senderName: String,
     ) {
         val senderUuid = resolve(senderName)
-        api { httpService.acceptFriendRequest(player.uniqueId, senderUuid) }
+        httpService.acceptFriendRequest(player.uniqueId, senderUuid)
 
         onlinePlayer(senderUuid)?.sendMessage(l10n.social.friendAdded(player.name))
     }
@@ -84,7 +83,7 @@ class SocialService(
         senderName: String,
     ) {
         val senderUuid = resolve(senderName)
-        api { httpService.declineFriendRequest(player.uniqueId, senderUuid) }
+        httpService.declineFriendRequest(player.uniqueId, senderUuid)
     }
 
     suspend fun removeFriend(
@@ -92,7 +91,7 @@ class SocialService(
         friendName: String,
     ) {
         val friendUuid = resolve(friendName)
-        api { httpService.removeFriend(player.uniqueId, friendUuid) }
+        httpService.removeFriend(player.uniqueId, friendUuid)
     }
 
     fun isOnline(account: SocialAccount): Boolean = account.uuids.any { onlinePlayer(it) != null }
@@ -102,15 +101,4 @@ class SocialService(
     }
 
     private fun onlinePlayer(uuid: UUID): Player? = server.getPlayer(uuid)?.takeIf { it.isOnline }
-
-    /**
-     * The API's error messages are written for players (e.g. "That player hasn't linked a
-     * PCB account"). Not-found and conflict messages are already shown by the command error
-     * handler, but forbidden ones aren't, so surface those here.
-     */
-    private suspend fun <T> api(call: suspend () -> T): T = try {
-        call()
-    } catch (e: ResponseParserError.Forbidden) {
-        throw IllegalStateException(e.message ?: "You can't do that", e)
-    }
 }

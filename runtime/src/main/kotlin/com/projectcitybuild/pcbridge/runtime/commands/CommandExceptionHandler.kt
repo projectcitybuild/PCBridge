@@ -29,7 +29,10 @@ class CommandExceptionHandler private constructor() {
                         sender.sendMessage(e.message?.let(l10n.errors::commandErrorWithPrefix) ?: l10n.errors.commandErrorNotFound)
                     }
                     is ResponseParserError.Forbidden -> {
-                        sender.sendMessage(l10n.errors.commandErrorNotPermitted)
+                        sender.sendMessage(
+                            e.message?.takeIf { it.isNotBlank() }?.let(l10n.errors::commandErrorWithPrefix)
+                                ?: l10n.errors.commandErrorNotPermitted,
+                        )
                     }
                     is ResponseParserError.Conflict -> {
                         sender.sendMessage(e.message?.let(l10n.errors::commandErrorWithPrefix) ?: l10n.errors.commandErrorConflict)
