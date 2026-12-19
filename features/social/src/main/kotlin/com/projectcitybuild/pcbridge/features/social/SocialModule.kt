@@ -3,9 +3,7 @@ package com.projectcitybuild.pcbridge.features.social
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.features.social.domain.SocialService
 import com.projectcitybuild.pcbridge.features.social.hooks.commands.BlockCommand
-import com.projectcitybuild.pcbridge.features.social.hooks.commands.BlockListCommand
 import com.projectcitybuild.pcbridge.features.social.hooks.commands.FriendCommand
-import com.projectcitybuild.pcbridge.features.social.hooks.commands.UnblockCommand
 import com.projectcitybuild.pcbridge.features.social.hooks.listeners.BlockedConnectionMessageListener
 import com.projectcitybuild.pcbridge.features.social.hooks.listeners.FriendRequestReminderListener
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
@@ -18,8 +16,6 @@ val socialModule =
         paperFeature("social") {
             commands(
                 get<BlockCommand>(),
-                get<UnblockCommand>(),
-                get<BlockListCommand>(),
                 get<FriendCommand>(),
             )
             listeners(
@@ -38,8 +34,6 @@ val socialModule =
         }
 
         factory { BlockCommand(plugin = get<JavaPlugin>(), socialService = get()) }
-        factory { UnblockCommand(plugin = get<JavaPlugin>(), socialService = get()) }
-        factory { BlockListCommand(plugin = get<JavaPlugin>(), socialService = get()) }
         factory { FriendCommand(plugin = get<JavaPlugin>(), socialService = get()) }
 
         factoryOf(::BlockedConnectionMessageListener)
