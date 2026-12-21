@@ -89,6 +89,7 @@ dependencies {
     implementation(project(":features:config"))
     implementation(project(":features:gameplay"))
     implementation(project(":features:homes"))
+    implementation(project(":features:mail"))
     implementation(project(":features:maintenance"))
     implementation(project(":features:moderate"))
     implementation(project(":features:onboarding"))

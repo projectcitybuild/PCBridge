@@ -52,6 +52,7 @@ include(
     "features:config",
     "features:gameplay",
     "features:homes",
+    "features:mail",
     "features:maintenance",
     "features:moderate",
     "features:onboarding",

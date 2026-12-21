@@ -16,7 +16,11 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpIndex200Response
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerMailApiData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerOpElevation
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.V3PlayersMailIndex200Response
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.V3PlayersMailStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.V3PlayersMailUnreadCount200Response
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
@@ -327,6 +331,30 @@ internal interface PCBRequest {
         @Path(value = "player_uuid") playerUUID: String,
         @Query(value = "only_active") onlyActiveBans: Boolean? = null,
     ): List<MinecraftPlayerBanData>
+
+    @GET("v3/players/{player_uuid}/mail")
+    suspend fun getMailInbox(
+        @Path(value = "player_uuid") playerUUID: String,
+        @Query(value = "per_page") perPage: Int,
+        @Query(value = "cursor") cursor: String?,
+    ): V3PlayersMailIndex200Response
+
+    @GET("v3/players/{player_uuid}/mail/unread-count")
+    suspend fun getUnreadMailCount(
+        @Path(value = "player_uuid") playerUUID: String,
+    ): V3PlayersMailUnreadCount200Response
+
+    @PATCH("v3/players/{player_uuid}/mail/{mail_id}/read")
+    suspend fun markMailRead(
+        @Path(value = "player_uuid") playerUUID: String,
+        @Path(value = "mail_id") mailId: Int,
+    ): PlayerMailApiData
+
+    @POST("v3/players/{player_uuid}/mail")
+    suspend fun sendMail(
+        @Path(value = "player_uuid") senderUUID: String,
+        @Body mail: V3PlayersMailStoreRequest,
+    ): PlayerMailApiData
 
     @POST("v3/bans/uuid")
     suspend fun createUuidBan(

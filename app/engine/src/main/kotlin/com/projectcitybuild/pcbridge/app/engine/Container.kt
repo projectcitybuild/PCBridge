@@ -37,6 +37,7 @@ import com.projectcitybuild.pcbridge.features.chatformatting.chatFormattingModul
 import com.projectcitybuild.pcbridge.features.config.configModule
 import com.projectcitybuild.pcbridge.features.gameplay.gameplayModule
 import com.projectcitybuild.pcbridge.features.homes.homesModule
+import com.projectcitybuild.pcbridge.features.mail.mailModule
 import com.projectcitybuild.pcbridge.features.maintenance.maintenanceModule
 import com.projectcitybuild.pcbridge.features.moderate.moderateModule
 import com.projectcitybuild.pcbridge.features.onboarding.onboardingModule
@@ -185,6 +186,7 @@ private val featureModules =
         configModule,
         gameplayModule,
         homesModule,
+        mailModule,
         maintenanceModule,
         moderateModule,
         onboardingModule,

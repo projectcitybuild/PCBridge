@@ -35,6 +35,9 @@ export const permissionNodes = {
   homes: {
     use: 'pcbridge.homes.use',
   },
+  mail: {
+    use: 'pcbridge.mail.use',
+  },
   maintenance: {
     manage: 'pcbridge.maintenance.manage',
   },
