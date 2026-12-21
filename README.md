@@ -16,16 +16,29 @@ Paper plugin to bridge [Project City Build](https://projectcitybuild.com) and it
 
 ### How to Install
 
-PCBridge has two JAR files:
+In order to facilitate plugin updating without restarting the server,
+PCBridge consists of two JAR files:
 
-* The loader plugin (`pcbridge-<version>-all.jar`). This is small and changes rarely.
-* The engine (`pcbridge-engine-<version>.jar`). this contains all the features.
+1. The loader plugin (`pcbridge-<version>.jar`)
+2. The engine (`pcbridge-engine-<version>.jar`)
+
+The loader plugin is a small, rarely changing plugin that loads and swaps
+the engine. The engine is the main plugin that implements the features.
 
 1. Put the loader JAR in the `plugins` folder of the Paper server
 2. Put the engine JAR in the `plugins/PCBridge/engine` folder
 3. Start the server one time to make the `config.json` file
 4. Put the necessary values in the config file (for example, the API token)
 5. Restart the Paper server
+
+#### Caveats
+
+Hot-swapping only works when the command tree of the new engine is the same
+as the old engine. If, for example, the next version changes command names
+or arguments, you must restart the server to load the new engine instead.
+
+When hot-swapping, run the `/pcbridge hotreload` command from the console 
+or in the game.
 
 ### Deploying a new version
 
