@@ -11,6 +11,7 @@ import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaste
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import com.projectcitybuild.pcbridge.runtime.tablist.TabRenderer
@@ -99,19 +100,23 @@ class EssentialsIntegration(
 
         val playerUuid = event.affected.uuid
         runBlocking {
-            val playerSession = session.state.players[playerUuid]
-            val updated =
-                playerSession?.copy(
-                    afkStartedAt = if (event.value) localizedTime.nowInstant() else null,
-                )
-            if (updated != null) {
-                session.mutate { state ->
-                    state.copy(players = state.players + mapOf(playerUuid to updated))
-                }
+            val afkStartedAt = if (event.value) localizedTime.nowInstant() else null
+            var previous: PlayerSession? = null
+            var updated: PlayerSession? = null
+            session.mutate { state ->
+                // Copy the current session, thus a change since the read is kept.
+                val current = state.players[playerUuid] ?: return@mutate state
+                val next = current.copy(afkStartedAt = afkStartedAt)
+                previous = current
+                updated = next
+                state.copy(players = state.players + mapOf(playerUuid to next))
+            }
+            val next = updated
+            if (next != null) {
                 eventBroadcaster.broadcast(
                     PlayerStateUpdatedEvent(
-                        prevState = playerSession,
-                        state = updated,
+                        prevState = previous,
+                        state = next,
                         playerUUID = playerUuid,
                     ),
                 )

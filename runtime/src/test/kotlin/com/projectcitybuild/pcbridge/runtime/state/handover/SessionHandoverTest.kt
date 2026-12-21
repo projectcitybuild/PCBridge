@@ -1,0 +1,283 @@
+package com.projectcitybuild.pcbridge.runtime.state.handover
+
+import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
+import com.projectcitybuild.pcbridge.core.l10n.l10n
+import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Account
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Badge
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Role
+import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionAuthorizer
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
+import com.projectcitybuild.pcbridge.runtime.connection.events.ConnectionPermittedEvent
+import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMiddleware
+import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMiddlewareChain
+import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionResult
+import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
+import com.projectcitybuild.pcbridge.runtime.state.data.OpElevation
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
+import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
+import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import net.kyori.adventure.text.Component
+import org.bukkit.Location
+import org.bukkit.OfflinePlayer
+import org.bukkit.Server
+import org.bukkit.entity.Player
+import org.bukkit.event.Event
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.util.UUID
+
+class SessionHandoverTest {
+    private val time = LocalizedTime(Clock.fixed(Instant.parse("2026-11-28T00:01:00Z"), ZoneOffset.UTC))
+    private val server = mock<Server>()
+    private val connectionRepository = mock<ConnectionRepository>()
+    private val eventBroadcaster = mock<SpigotEventBroadcaster>()
+    private val middlewares = ConnectionMiddlewareChain()
+
+    private val resumed = mutableListOf<UUID>()
+
+    private fun handover(session: SessionStore) = SessionHandover(
+        session = session,
+        server = server,
+        authorizer = ConnectionAuthorizer(connectionRepository, middlewares),
+        connectionRepository = connectionRepository,
+        eventBroadcaster = eventBroadcaster,
+        time = time,
+        errorTracker = mock<ErrorTracker>(),
+        minecraftDispatcher = { Dispatchers.Unconfined },
+        resumeActions = { listOf(OnlinePlayerResumeAction { resumed.add(it.uniqueId) }) },
+    )
+
+    private val validSession = PlayerSession(
+        synced = PlayerSyncedState.Valid(
+            account = Account(id = "1", username = "account"),
+            player = null,
+            roles = listOf(Role(1, "Admin", "admin", "Hover", "[Admin]", "staff", 10)),
+            badges = listOf(Badge("Veteran", "*")),
+            opElevation = OpElevation(
+                id = 5,
+                playerId = 7,
+                reason = "Testing",
+                startedAt = Instant.parse("2026-11-28T00:00:00Z"),
+                endsAt = Instant.parse("2026-11-28T01:00:00Z"),
+            ),
+        ),
+        connectedAt = LocalDateTime.parse("2026-11-28T00:00:00"),
+        afkStartedAt = Instant.parse("2026-11-28T00:00:30Z"),
+    )
+
+    @Test
+    fun `export then resume restores the session without authorization`() = runTest {
+        val uuid = UUID.randomUUID()
+        val oldStore = SessionStore()
+        oldStore.mutate { it.copy(players = mapOf(uuid to validSession)) }
+        val exported = handover(oldStore).export()
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(uuid)
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        val newStore = SessionStore()
+
+        handover(newStore).resume(exported)
+
+        assertEquals(validSession, newStore.state.players[uuid])
+        val events = argumentCaptor<Event>()
+        verify(eventBroadcaster).broadcast(events.capture())
+        val created = events.firstValue as PlayerStateCreatedEvent
+        assertEquals(uuid, created.playerUUID)
+        assertEquals(validSession, created.state)
+        verify(connectionRepository, never()).auth(any(), anyOrNull())
+    }
+
+    @Test
+    fun `unavailable synced state survives the handover`() = runTest {
+        val uuid = UUID.randomUUID()
+        val session = PlayerSession(
+            synced = PlayerSyncedState.Unavailable,
+            connectedAt = LocalDateTime.parse("2026-11-28T00:00:00"),
+        )
+        val oldStore = SessionStore()
+        oldStore.mutate { it.copy(players = mapOf(uuid to session)) }
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(uuid)
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        val newStore = SessionStore()
+
+        handover(newStore).resume(handover(oldStore).export())
+
+        assertEquals(session, newStore.state.players[uuid])
+    }
+
+    @Test
+    fun `online player without a handover session is authorized again`() = runTest {
+        val uuid = UUID.randomUUID()
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(uuid)
+        whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        val playerData = PlayerData(account = Account("1", "account"))
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(Authorization(player = playerData))
+
+        handover(SessionStore()).resume(serialized = null)
+
+        val events = argumentCaptor<Event>()
+        verify(eventBroadcaster).broadcast(events.capture())
+        val permitted = events.firstValue as ConnectionPermittedEvent
+        assertEquals(uuid, permitted.playerUUID)
+        assertEquals(playerData, permitted.playerData)
+        verify(player, never()).kick(any())
+    }
+
+    @Test
+    fun `unknown handover version falls back to authorization`() = runTest {
+        val uuid = UUID.randomUUID()
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(uuid)
+        whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(Authorization())
+        val newStore = SessionStore()
+
+        handover(newStore).resume("""{"version":999,"players":[{"uuid":"$uuid","connectedAt":"2026-11-28T00:00"}]}""")
+
+        assertTrue(newStore.state.players.isEmpty())
+        verify(connectionRepository).auth(any(), anyOrNull())
+    }
+
+    @Test
+    fun `unreadable handover falls back to authorization`() = runTest {
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(Authorization())
+
+        handover(SessionStore()).resume("not json")
+
+        verify(connectionRepository).auth(any(), anyOrNull())
+    }
+
+    @Test
+    fun `player who is denied on authorization again is kicked`() = runTest {
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(Authorization())
+        val reason = Component.text("Banned")
+        middlewares.register(
+            object : ConnectionMiddleware {
+                override suspend fun handle(
+                    uuid: UUID,
+                    ip: InetAddress,
+                    authorization: Authorization,
+                ) = ConnectionResult.Denied(reason)
+            },
+        )
+
+        handover(SessionStore()).resume(serialized = null)
+
+        verify(player).kick(reason)
+        verify(eventBroadcaster, never()).broadcast(any())
+    }
+
+    @Test
+    fun `player is kicked when the authorization fails`() = runTest {
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenThrow(IllegalStateException("API down"))
+
+        handover(SessionStore()).resume(serialized = null)
+
+        verify(player).kick(l10n.connection.errorUnableToAuthConnection)
+    }
+
+    @Test
+    fun `session of a player who left during the swap ends`() = runTest {
+        val uuid = UUID.randomUUID()
+        val oldStore = SessionStore()
+        oldStore.mutate { it.copy(players = mapOf(uuid to validSession)) }
+        val exported = handover(oldStore).export()
+        val location = mock<Location>()
+        val offlinePlayer = mock<OfflinePlayer>()
+        whenever(offlinePlayer.location).thenReturn(location)
+        whenever(server.getOfflinePlayer(uuid)).thenReturn(offlinePlayer)
+        whenever(server.onlinePlayers).thenReturn(emptyList())
+        val newStore = SessionStore()
+
+        handover(newStore).resume(exported)
+
+        verify(connectionRepository).end(uuid = uuid, sessionSeconds = 60, location = location)
+        assertTrue(newStore.state.players.isEmpty())
+        verify(eventBroadcaster, never()).broadcast(any())
+    }
+
+    @Test
+    fun `resume actions run for each online player after the session continues`() = runTest {
+        val uuid = UUID.randomUUID()
+        val oldStore = SessionStore()
+        oldStore.mutate { it.copy(players = mapOf(uuid to validSession)) }
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(uuid)
+        whenever(player.isOnline).thenReturn(true)
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        val newStore = SessionStore()
+
+        handover(newStore).resume(handover(oldStore).export())
+
+        assertEquals(listOf(uuid), resumed)
+    }
+
+    @Test
+    fun `resume actions do not run for a player who was kicked`() = runTest {
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
+        whenever(player.isOnline).thenReturn(false)
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenThrow(IllegalStateException("API down"))
+
+        handover(SessionStore()).resume(serialized = null)
+
+        verify(player).kick(l10n.connection.errorUnableToAuthConnection)
+        assertTrue(resumed.isEmpty())
+    }
+
+    @Test
+    fun `the entity of a session survives the handover`() = runTest {
+        val uuid = UUID.randomUUID()
+        val oldStore = SessionStore()
+        oldStore.mutate { it.copy(players = mapOf(uuid to validSession.copy(entityId = 7))) }
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(uuid)
+        whenever(player.entityId).thenReturn(7)
+        whenever(player.isOnline).thenReturn(true)
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        val newStore = SessionStore()
+
+        handover(newStore).resume(handover(oldStore).export())
+
+        assertEquals(7, newStore.state.players[uuid]?.entityId)
+    }
+}

@@ -3,9 +3,9 @@ website: https://github.com/projectcitybuild/PCBridge
 version: 7.0.0
 api-version: 1.21.10
 main: com.projectcitybuild.pcbridge.app.paperplugin.Plugin
-bootstrapper: com.projectcitybuild.pcbridge.app.paperplugin.PaperBootstrap
-loader: com.projectcitybuild.pcbridge.app.paperplugin.PaperLoader
 
+# The engine JAR uses classes from these plugins through the loader class
+# loader, thus each dependency must join the classpath.
 dependencies:
   server:
     LuckPerms:

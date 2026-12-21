@@ -1,7 +1,9 @@
 package com.projectcitybuild.pcbridge.runtime
 
+import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.chat.listeners.AsyncChatListener
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionAuthorizer
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionLifecycleService
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionPreAuthorizationCheck
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.AuthorizeConnectionListener
@@ -15,10 +17,12 @@ import com.projectcitybuild.pcbridge.runtime.exceptions.listeners.CoroutineExcep
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegrationRegistrar
+import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.permissions.Permissions
 import com.projectcitybuild.pcbridge.runtime.serverlist.decorators.ServerListingDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.serverlist.listeners.ServerListPingListener
+import com.projectcitybuild.pcbridge.runtime.state.handover.SessionHandover
 import com.projectcitybuild.pcbridge.runtime.tablist.TabPlaceholders
 import com.projectcitybuild.pcbridge.runtime.tablist.TabRenderer
 import com.projectcitybuild.pcbridge.runtime.tablist.listeners.TabListeners
@@ -28,6 +32,7 @@ import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.PlayerAFKPlace
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.PlayerNamePlaceholder
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.PlayerPingPlaceholder
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.PlayerWorldPlaceholder
+import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
@@ -56,6 +61,26 @@ val runtimeModule =
                 eventBroadcaster = get(),
                 errorTracker = get(),
                 preAuthorizationChecks = getAll<ConnectionPreAuthorizationCheck>(),
+            )
+        }
+        factory {
+            ConnectionAuthorizer(
+                connectionRepository = get(),
+                middlewareChain = get(),
+                preAuthorizationChecks = getAll<ConnectionPreAuthorizationCheck>(),
+            )
+        }
+        single {
+            SessionHandover(
+                session = get(),
+                server = get(),
+                authorizer = get(),
+                connectionRepository = get(),
+                eventBroadcaster = get(),
+                time = get(),
+                errorTracker = get(),
+                minecraftDispatcher = { get<JavaPlugin>().minecraftDispatcher },
+                resumeActions = { getAll<OnlinePlayerResumeAction>() },
             )
         }
         factoryOf(::EndConnectionListener)

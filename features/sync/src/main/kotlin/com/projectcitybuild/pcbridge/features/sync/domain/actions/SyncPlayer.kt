@@ -35,7 +35,7 @@ class SyncPlayer(
         val playerSession = PlayerSession.fromPlayerData(
             playerData.player,
             connectedAt = time.now(),
-        )
+        ).copy(entityId = matchingPlayer.entityId)
         val prevState = session.state.players[playerUUID]
         session.mutate { state ->
             state.copy(players = state.players + mapOf(playerUUID to playerSession))

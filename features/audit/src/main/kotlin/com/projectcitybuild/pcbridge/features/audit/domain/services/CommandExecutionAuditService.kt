@@ -7,6 +7,7 @@ import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +42,7 @@ class CommandExecutionAuditService(
         outbox.enqueue(event.toOutboxEvent())
     }
 
-    override suspend fun onShutdown() {
+    override suspend fun onShutdown(reason: ShutdownReason) {
         val worker = migrationWorker
         migrationWorker = null
         worker?.cancelAndJoin()

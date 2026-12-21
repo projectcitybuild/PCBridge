@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 private val mutex = Mutex()
 
@@ -18,6 +19,22 @@ class SessionStore {
 
     @Volatile
     private var _state = Session()
+
+    /**
+     * Records that the player entity [entityId] joined with the current session
+     * of the player. A session that has an entity already does not change.
+     */
+    suspend fun bindEntity(
+        uuid: UUID,
+        entityId: Int,
+    ) = mutate { state ->
+        val current = state.players[uuid]
+        if (current == null || current.entityId != null) {
+            state
+        } else {
+            state.copy(players = state.players + (uuid to current.copy(entityId = entityId)))
+        }
+    }
 
     suspend fun mutate(mutation: (Session) -> Session) =
         withContext(Dispatchers.IO) {

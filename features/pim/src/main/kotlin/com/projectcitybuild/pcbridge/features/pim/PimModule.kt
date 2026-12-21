@@ -13,11 +13,14 @@ import com.projectcitybuild.pcbridge.features.pim.hooks.commands.roles.RolesDebu
 import com.projectcitybuild.pcbridge.features.pim.hooks.listener.OpAuditingListener
 import com.projectcitybuild.pcbridge.features.pim.hooks.listener.OpClearListener
 import com.projectcitybuild.pcbridge.features.pim.hooks.listener.OpDialogListener
+import com.projectcitybuild.pcbridge.features.pim.hooks.listener.OpElevationResumeAction
 import com.projectcitybuild.pcbridge.features.pim.hooks.listener.OpRestoreListener
 import com.projectcitybuild.pcbridge.features.pim.hooks.listener.VanillaOpInterceptListener
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
+import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val pimModule =
@@ -34,6 +37,7 @@ val pimModule =
         }
 
         factoryOf(::OpRestoreListener)
+        factoryOf(::OpElevationResumeAction) bind OnlinePlayerResumeAction::class
         factoryOf(::OpClearListener)
         factoryOf(::OpDialogListener)
         factoryOf(::VanillaOpInterceptListener)

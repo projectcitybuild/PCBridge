@@ -9,6 +9,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.future.await
+import net.kyori.adventure.text.Component
+import org.bukkit.Server
 import org.bukkit.World
 import org.bukkit.entity.Player
 import java.util.UUID
@@ -20,6 +22,7 @@ import kotlin.time.TimeSource.Monotonic.markNow
 
 class WorldBorderFillService(
     private val worldBorderRepository: WorldBorderRepository,
+    private val server: Server? = null,
 ) {
     private data class PendingFill(
         val worldId: UUID,
@@ -31,8 +34,10 @@ class WorldBorderFillService(
     private data class ActiveFill(
         val job: Job,
         val chunkCountUpperBound: Long,
+        val ownerId: UUID,
         var checked: Long = 0,
         var generated: Long = 0,
+        var handedOver: Boolean = false,
     )
 
     private val pendingFills = mutableMapOf<UUID, PendingFill>()
@@ -83,59 +88,150 @@ class WorldBorderFillService(
             return
         }
 
-        val world = player.world
+        runFill(
+            world = player.world,
+            border = pending.border,
+            chunkCountUpperBound = pending.chunkCountUpperBound,
+            ownerId = player.uniqueId,
+            notify = { message -> if (player.isOnline) player.sendMessage(message) },
+            progress = FillProgress(),
+        )
+    }
+
+    /**
+     * Gets the previews and the running fills for the next engine.
+     *
+     * After this call, a running fill that stops does not tell the player that
+     * it was cancelled, because the next engine continues it.
+     */
+    internal fun exportHandover(): FillHandover {
+        pendingFills.entries.removeIf { it.value.expiresAt.hasPassedNow() }
+        val previews = pendingFills.map { (playerId, pending) ->
+            FillHandover.Preview(
+                playerId = playerId,
+                worldId = pending.worldId,
+                chunkCountUpperBound = pending.chunkCountUpperBound,
+                remaining = -pending.expiresAt.elapsedNow(),
+            )
+        }
+        val running = activeFills.map { (worldId, activeFill) ->
+            activeFill.handedOver = true
+            FillHandover.Running(
+                worldId = worldId,
+                ownerId = activeFill.ownerId,
+                chunkCountUpperBound = activeFill.chunkCountUpperBound,
+                checked = activeFill.checked,
+                generated = activeFill.generated,
+            )
+        }
+        return FillHandover(previews, running)
+    }
+
+    /**
+     * Adds the previews of a previous engine.
+     */
+    internal fun restorePreviews(previews: List<FillHandover.Preview>) {
+        previews.forEach { preview ->
+            val world = server?.getWorld(preview.worldId) ?: return@forEach
+            val border = worldBorderRepository.get(world) ?: return@forEach
+            pendingFills[preview.playerId] = PendingFill(
+                worldId = preview.worldId,
+                border = border,
+                chunkCountUpperBound = preview.chunkCountUpperBound,
+                expiresAt = markNow() + preview.remaining,
+            )
+        }
+    }
+
+    /**
+     * Continues a fill that a previous engine started. Call this inside the
+     * coroutine that runs the fill.
+     *
+     * @return false if the fill cannot continue, because the world or its
+     * border is not available.
+     */
+    internal suspend fun resume(running: FillHandover.Running): Boolean {
+        val world = server?.getWorld(running.worldId) ?: return false
+        val border = worldBorderRepository.get(world) ?: return false
+        val notify = { message: Component -> server.getPlayer(running.ownerId)?.sendMessage(message) ?: Unit }
+        notify(l10n.worlds.fillResumed(running.checked, running.chunkCountUpperBound, running.generated))
+        runFill(
+            world = world,
+            border = border,
+            chunkCountUpperBound = running.chunkCountUpperBound,
+            ownerId = running.ownerId,
+            notify = notify,
+            progress = FillProgress(checked = running.checked, generated = running.generated),
+        )
+        return true
+    }
+
+    private data class FillProgress(
+        val checked: Long = 0,
+        val generated: Long = 0,
+    )
+
+    private suspend fun runFill(
+        world: World,
+        border: WorldBorder,
+        chunkCountUpperBound: Long,
+        ownerId: UUID,
+        notify: (Component) -> Unit,
+        progress: FillProgress,
+    ) {
         val activeFill = ActiveFill(
             job = currentCoroutineContext()[Job]
                 ?: error("Border fill must run inside a coroutine job"),
-            chunkCountUpperBound = pending.chunkCountUpperBound,
+            chunkCountUpperBound = chunkCountUpperBound,
+            ownerId = ownerId,
+            checked = progress.checked,
+            generated = progress.generated,
         )
         if (activeFills.putIfAbsent(world.uid, activeFill) != null) {
-            player.sendMessage(l10n.worlds.fillAlreadyRunning)
+            notify(l10n.worlds.fillAlreadyRunning)
             return
         }
 
         try {
-            if (player.isOnline) player.sendMessage(l10n.worlds.fillStarted)
+            if (progress.checked == 0L) notify(l10n.worlds.fillStarted)
 
-            for ((x, z) in pending.border.geometry.chunkCoordinates()) {
-                if (!worldHasBorder(world, pending.border)) return fillStopped(player)
+            // The order of the chunks is fixed, thus a fill that continues
+            // skips the chunks that it checked before.
+            for ((x, z) in border.geometry.chunkCoordinates().drop(progress.checked.toIntCapped())) {
+                if (!worldHasBorder(world, border)) return notify(l10n.worlds.fillStoppedBorderChanged)
 
                 val existingChunk = world.getChunkAtAsync(x, z, false).await()
                 activeFill.checked++
-                if (!worldHasBorder(world, pending.border)) return fillStopped(player)
+                if (!worldHasBorder(world, border)) return notify(l10n.worlds.fillStoppedBorderChanged)
 
                 if (existingChunk == null) {
                     world.getChunkAtAsync(x, z, true).await()
                     activeFill.generated++
 
-                    if (!worldHasBorder(world, pending.border)) return fillStopped(player)
+                    if (!worldHasBorder(world, border)) return notify(l10n.worlds.fillStoppedBorderChanged)
                 }
 
                 if (activeFill.checked % CHUNKS_PER_BATCH == 0L) {
-                    if (player.isOnline) {
-                        player.sendMessage(
-                            l10n.worlds.fillProgress(
-                                activeFill.checked,
-                                activeFill.chunkCountUpperBound,
-                                activeFill.generated,
-                            ),
-                        )
-                    }
+                    notify(
+                        l10n.worlds.fillProgress(
+                            activeFill.checked,
+                            activeFill.chunkCountUpperBound,
+                            activeFill.generated,
+                        ),
+                    )
                     delay(BATCH_DELAY)
                 }
             }
-            if (player.isOnline) {
-                player.sendMessage(
-                    l10n.worlds.fillComplete(
-                        activeFill.checked,
-                        activeFill.chunkCountUpperBound,
-                        activeFill.generated,
-                    ),
-                )
-            }
+            notify(
+                l10n.worlds.fillComplete(
+                    activeFill.checked,
+                    activeFill.chunkCountUpperBound,
+                    activeFill.generated,
+                ),
+            )
         } catch (cancelled: CancellationException) {
-            if (player.isOnline) {
-                player.sendMessage(
+            if (!activeFill.handedOver) {
+                notify(
                     l10n.worlds.fillCancelled(
                         activeFill.checked,
                         activeFill.chunkCountUpperBound,
@@ -146,7 +242,7 @@ class WorldBorderFillService(
             throw cancelled
         } catch (failure: Exception) {
             log.error(failure) { "World border fill failed for ${world.name}" }
-            if (player.isOnline) player.sendMessage(l10n.worlds.fillFailed)
+            notify(l10n.worlds.fillFailed)
             throw failure
         } finally {
             if (activeFills[world.uid] === activeFill) {
@@ -191,11 +287,7 @@ class WorldBorderFillService(
         border: WorldBorder,
     ): Boolean = worldBorderRepository.get(world) == border
 
-    private fun fillStopped(player: Player) {
-        if (player.isOnline) {
-            player.sendMessage(l10n.worlds.fillStoppedBorderChanged)
-        }
-    }
+    private fun Long.toIntCapped(): Int = coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
     companion object {
         const val LARGE_FILL_WARNING_THRESHOLD = 4_096L

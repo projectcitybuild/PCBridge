@@ -217,4 +217,67 @@ class TeleportRequestServiceTest {
             service.takeIncoming(target, null),
         )
     }
+
+    @Test
+    fun `snapshot does not include expired requests`() {
+        val clock = MutableClock(start)
+        val service = TeleportRequestService(clock = clock, expiration = Duration.ofSeconds(60))
+        service.create(UUID.randomUUID(), "Alex", UUID.randomUUID(), "Blair", false)
+        clock.current = start.plusSeconds(30)
+        service.create(UUID.randomUUID(), "Casey", UUID.randomUUID(), "Drew", false)
+
+        clock.current = start.plusSeconds(61)
+
+        assertEquals(listOf("Casey"), service.snapshot().map { it.requesterName })
+    }
+
+    @Test
+    fun `restored requests can be accepted`() {
+        val clock = MutableClock(start)
+        val old = TeleportRequestService(clock = clock)
+        val requester = UUID.randomUUID()
+        val target = UUID.randomUUID()
+        old.create(requester, "Alex", target, "Blair", false)
+        val next = TeleportRequestService(clock = clock)
+
+        val restored = next.restore(old.snapshot())
+
+        assertEquals(1, restored.size)
+        val taken = assertInstanceOf(
+            TeleportRequestService.TakeResult.Taken::class.java,
+            next.takeIncoming(target, requester),
+        )
+        assertEquals(requester, taken.request.requesterId)
+    }
+
+    @Test
+    fun `restore skips expired requests and requests that a newer request replaced`() {
+        val clock = MutableClock(start)
+        val service = TeleportRequestService(clock = clock)
+        val requester = UUID.randomUUID()
+        val target = UUID.randomUUID()
+        service.create(requester, "Alex", target, "Blair", false)
+        val replaced = request(requester, target, expiresAt = start.plusSeconds(30))
+        val expired = request(UUID.randomUUID(), target, expiresAt = start.minusSeconds(1))
+
+        val restored = service.restore(listOf(replaced, expired))
+
+        assertEquals(emptyList<TeleportRequest>(), restored)
+        assertEquals(1, service.snapshot().size)
+    }
+
+    private fun request(
+        requesterId: UUID,
+        targetId: UUID,
+        expiresAt: Instant,
+    ) = TeleportRequest(
+        requesterId = requesterId,
+        requesterName = "Requester",
+        targetId = targetId,
+        targetName = "Target",
+        createdAt = start,
+        expiresAt = expiresAt,
+        silent = false,
+        direction = TeleportRequest.Direction.TO,
+    )
 }

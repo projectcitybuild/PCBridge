@@ -586,7 +586,10 @@ class TeleportService(
         scheduleExpiration(request)
     }
 
-    private fun scheduleExpiration(request: TeleportRequest) {
+    /**
+     * Schedules the message that tells both players that [request] expired.
+     */
+    internal fun scheduleExpiration(request: TeleportRequest) {
         timer.scheduleOnce(
             identifier = "teleport-request-${request.requesterId}-${request.targetId}",
             delay = request.timeUntilExpiry(),

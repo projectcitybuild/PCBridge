@@ -5,6 +5,7 @@ import com.google.gson.reflect.TypeToken
 import com.projectcitybuild.pcbridge.core.filestorage.JsonFileStorage
 import com.projectcitybuild.pcbridge.features.worlds.domain.data.SerializableWorldBorder
 import com.projectcitybuild.pcbridge.features.worlds.domain.repositories.WorldBorderRepository
+import com.projectcitybuild.pcbridge.features.worlds.domain.services.WorldBorderFillHandover
 import com.projectcitybuild.pcbridge.features.worlds.domain.services.WorldBorderFillService
 import com.projectcitybuild.pcbridge.features.worlds.domain.services.WorldBorderService
 import com.projectcitybuild.pcbridge.features.worlds.hooks.commands.BorderClearCommand
@@ -14,9 +15,12 @@ import com.projectcitybuild.pcbridge.features.worlds.hooks.commands.WorldBorderC
 import com.projectcitybuild.pcbridge.features.worlds.hooks.commands.WorldsCommand
 import com.projectcitybuild.pcbridge.features.worlds.hooks.listeners.WorldBorderFillListener
 import com.projectcitybuild.pcbridge.features.worlds.hooks.listeners.WorldBorderListener
+import com.projectcitybuild.pcbridge.platform.paper.commands.PluginCommandTaskExecutor
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
+import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val worldsModule =
@@ -27,7 +31,13 @@ val worldsModule =
         }
 
         factoryOf(::WorldsCommand)
-        single { WorldBorderFillService(worldBorderRepository = get()) }
+        single { WorldBorderFillService(worldBorderRepository = get(), server = get()) }
+        single {
+            WorldBorderFillHandover(
+                fillService = get(),
+                taskExecutor = PluginCommandTaskExecutor(get<JavaPlugin>()),
+            )
+        } bind EngineStateHandover::class
         single { BorderFillCommand(plugin = get(), fillService = get()) }
         factoryOf(::BorderSetCommand)
         factoryOf(::BorderClearCommand)

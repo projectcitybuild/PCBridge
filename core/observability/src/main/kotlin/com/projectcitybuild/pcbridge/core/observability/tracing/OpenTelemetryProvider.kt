@@ -4,7 +4,7 @@ import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk
 
-class OpenTelemetryProvider {
+class OpenTelemetryProvider : AutoCloseable {
     // / See https://docs.sentry.io/platforms/java/opentelemetry/setup/agentless/
     private val otel = AutoConfiguredOpenTelemetrySdk
         .builder()
@@ -23,4 +23,11 @@ class OpenTelemetryProvider {
 
     val sdk: OpenTelemetrySdk
         get() = otel.openTelemetrySdk
+
+    /**
+     * Stops the SDK. Call this when the engine that owns this provider unloads.
+     */
+    override fun close() {
+        otel.openTelemetrySdk.close()
+    }
 }

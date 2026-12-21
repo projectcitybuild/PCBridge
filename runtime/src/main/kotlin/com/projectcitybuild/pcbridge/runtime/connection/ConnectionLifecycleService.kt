@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.runtime.connection
 
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import kotlinx.coroutines.CancellationException
@@ -16,8 +17,10 @@ class ConnectionLifecycleService(
 ) : ShutdownAction {
     suspend fun endConnection(player: Player) {
         val uuid = player.uniqueId
+        // Use the session of this connection. A newer connection of the
+        // player can own the current session.
         val state =
-            session.state.players[uuid]
+            session.state.sessionOf(uuid, player.entityId)
                 ?: throw Exception("Missing player state for $uuid")
 
         endConnection(player, state)
@@ -48,7 +51,13 @@ class ConnectionLifecycleService(
         }
     }
 
-    override suspend fun onShutdown() = endActiveConnections()
+    override suspend fun onShutdown(reason: ShutdownReason) {
+        // In an engine swap, the players stay connected and the next engine
+        // continues their sessions. Thus do not end the sessions.
+        if (reason == ShutdownReason.SERVER_STOP) {
+            endActiveConnections()
+        }
+    }
 
     private suspend fun endConnection(
         player: Player,

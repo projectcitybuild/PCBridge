@@ -238,6 +238,33 @@ class TeleportRequestService(
         affected
     }
 
+    /**
+     * Gets the requests that did not expire.
+     */
+    fun snapshot(): List<TeleportRequest> = synchronized(lock) {
+        removeExpired(clock.instant())
+        pendingRequests.values.toList()
+    }
+
+    /**
+     * Adds requests from a previous engine. A request that expired, or that a
+     * newer request replaced, is not added.
+     *
+     * @return the requests that were added.
+     */
+    fun restore(requests: List<TeleportRequest>): List<TeleportRequest> = synchronized(lock) {
+        val now = clock.instant()
+        removeExpired(now)
+        requests.filter { request ->
+            val key = RequestKey(request.requesterId, request.targetId)
+            if (request.expiresAt <= now || pendingRequests.containsKey(key)) {
+                return@filter false
+            }
+            pendingRequests[key] = request
+            true
+        }
+    }
+
     private fun removeExpired(now: Instant) {
         pendingRequests.entries.removeIf { (_, request) ->
             request.expiresAt <= now

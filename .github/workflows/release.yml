@@ -27,12 +27,14 @@ jobs:
           echo "plugin_version=$version" >> $GITHUB_OUTPUT
 
       - name: Build with Gradle
-        run: ./gradlew app:paper-plugin:shadowJar
+        run: ./gradlew app:paper-plugin:shadowJar app:engine:shadowJar
 
-      - name: Upload jar file as artifact
+      - name: Upload jar files as artifact
         uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
         with:
-          path: app/paper-plugin/build/release/pcbridge*.jar
+          path: |
+            app/paper-plugin/build/release/pcbridge*.jar
+            app/engine/build/release/pcbridge-engine*.jar
           if-no-files-found: warn
 
       - name: Create git tag
@@ -47,6 +49,8 @@ jobs:
         uses: softprops/action-gh-release@c062e08bd532815e2082a85e87e3ef29c3e6d191
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
-          files: app/paper-plugin/build/release/pcbridge*.jar
+          files: |
+            app/paper-plugin/build/release/pcbridge*.jar
+            app/engine/build/release/pcbridge-engine*.jar
           fail_on_unmatched_files: true
           generate_release_notes: true

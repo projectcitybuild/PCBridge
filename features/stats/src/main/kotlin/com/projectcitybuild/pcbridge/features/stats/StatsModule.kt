@@ -9,7 +9,9 @@ import com.projectcitybuild.pcbridge.features.stats.hooks.listeners.BlockChangeL
 import com.projectcitybuild.pcbridge.features.stats.hooks.listeners.CombatStatsListener
 import com.projectcitybuild.pcbridge.features.stats.hooks.listeners.PlayerActivityListener
 import com.projectcitybuild.pcbridge.features.stats.hooks.listeners.PlayerMovementListener
+import com.projectcitybuild.pcbridge.features.stats.hooks.listeners.WorldTimeResumeAction
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
+import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.bind
@@ -32,6 +34,7 @@ val statsModule =
         factoryOf(::PlayerMovementListener)
         factoryOf(::CombatStatsListener)
         factoryOf(::PlayerActivityListener)
+        factoryOf(::WorldTimeResumeAction) bind OnlinePlayerResumeAction::class
 
         single {
             StatsOutboxHandler(

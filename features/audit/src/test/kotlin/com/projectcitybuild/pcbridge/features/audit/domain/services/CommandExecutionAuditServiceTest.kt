@@ -5,6 +5,7 @@ import com.projectcitybuild.pcbridge.core.filestorage.JsonFileStorage
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -32,7 +33,7 @@ class CommandExecutionAuditServiceTest {
         val commandEvent = event()
 
         service.record(commandEvent)
-        service.onShutdown()
+        service.onShutdown(ShutdownReason.SERVER_STOP)
 
         val captured = argumentCaptor<OutboxEvent>()
         verify(outbox).enqueue(captured.capture())
@@ -60,7 +61,7 @@ class CommandExecutionAuditServiceTest {
         withTimeout(2_000.milliseconds) {
             while (file.exists()) delay(1.milliseconds)
         }
-        service.onShutdown()
+        service.onShutdown(ShutdownReason.SERVER_STOP)
 
         val captured = argumentCaptor<OutboxEvent>()
         verify(outbox).enqueue(captured.capture())

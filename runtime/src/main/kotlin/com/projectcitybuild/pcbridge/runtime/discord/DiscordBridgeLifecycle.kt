@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.runtime.discord
 
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import org.bukkit.event.HandlerList
 import org.bukkit.plugin.java.JavaPlugin
 
@@ -12,10 +13,16 @@ class DiscordBridgeLifecycle internal constructor(
 ) : ShutdownAction {
     private var listenerRegistered = false
 
-    suspend fun start() {
+    /**
+     * @param announce Tells if the bridge sends the "server started" message.
+     * An engine swap does not announce, because the server did not restart.
+     */
+    suspend fun start(announce: Boolean = true) {
         logSync.info { "Starting native Discord bridge lifecycle" }
         discordBridge.start()
-        discordBridge.announceStarted()
+        if (announce) {
+            discordBridge.announceStarted()
+        }
         if (discordBridge.playerEventsEnabled) {
             plugin.server.pluginManager.registerEvents(playerEventListener, plugin)
             listenerRegistered = true
@@ -26,10 +33,12 @@ class DiscordBridgeLifecycle internal constructor(
         }
     }
 
-    override suspend fun onShutdown() {
+    override suspend fun onShutdown(reason: ShutdownReason) {
         unregisterPlayerEvents()
         try {
-            discordBridge.announceStopped()
+            if (reason == ShutdownReason.SERVER_STOP) {
+                discordBridge.announceStopped()
+            }
         } finally {
             discordBridge.shutdown()
         }

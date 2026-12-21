@@ -25,7 +25,11 @@ include(
     "platform:web-server",
 )
 
-include("app:paper-plugin")
+include(
+    "app:paper-plugin",
+    "app:engine",
+    "app:engine-api",
+)
 
 include("runtime")
 

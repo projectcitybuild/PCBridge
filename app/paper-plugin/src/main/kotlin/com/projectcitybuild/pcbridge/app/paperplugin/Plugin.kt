@@ -1,36 +1,77 @@
 package com.projectcitybuild.pcbridge.app.paperplugin
 
 import com.github.shynixn.mccoroutine.bukkit.SuspendingJavaPlugin
-import com.projectcitybuild.pcbridge.core.observability.tracing.OpenTelemetryProvider
-import com.projectcitybuild.pcbridge.core.observability.tracing.TracerFactory
-import org.koin.core.KoinApplication
-import org.koin.core.context.GlobalContext.startKoin
-import org.koin.core.context.GlobalContext.stopKoin
+import com.projectcitybuild.pcbridge.app.engineapi.EngineHost
+import com.projectcitybuild.pcbridge.app.paperplugin.commands.CommandMirror
+import com.projectcitybuild.pcbridge.app.paperplugin.commands.HotReloadCommand
+import com.projectcitybuild.pcbridge.app.paperplugin.commands.MirroredCommand
+import com.projectcitybuild.pcbridge.app.paperplugin.coroutines.MainThreadDispatcher
+import com.projectcitybuild.pcbridge.app.paperplugin.coroutines.TrackingMCCoroutine
+import com.projectcitybuild.pcbridge.app.paperplugin.engine.BukkitEngineServerHooks
+import com.projectcitybuild.pcbridge.app.paperplugin.engine.EngineClassLoader
+import com.projectcitybuild.pcbridge.app.paperplugin.engine.EngineConnectionGuard
+import com.projectcitybuild.pcbridge.app.paperplugin.engine.EngineRuntime
+import com.projectcitybuild.pcbridge.app.paperplugin.engine.JarEngineProvider
+import io.papermc.paper.command.brigadier.Commands
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.bukkit.plugin.java.JavaPlugin
 import java.util.logging.Level
 
-class Plugin(
-    private val openTelemetryProvider: OpenTelemetryProvider,
-) : SuspendingJavaPlugin() {
-    private var container: KoinApplication? = null
-    private var application: PCBridgeApplication? = null
-    private var ownsGlobalKoin = false
-    private val lifecycleTracer = TracerFactory.make("app.plugin.lifecycle")
+/**
+ * The loader plugin. It loads the PCBridge engine JAR from
+ * `plugins/PCBridge/engine`, and can replace it while the server runs.
+ */
+class Plugin : SuspendingJavaPlugin() {
+    private var runtime: EngineRuntime? = null
+    private var loaderScope: CoroutineScope? = null
+
+    init {
+        TrackingMCCoroutine.install()
+    }
 
     override suspend fun onEnableAsync() {
         printLogo()
 
-        try {
-            lifecycleTracer.trace("plugin.enable") {
-                val moduleList = pluginModules(this, openTelemetryProvider)
-                val startedContainer = startKoin { modules(moduleList) }
-                container = startedContainer
-                ownsGlobalKoin = true
+        val scope = CoroutineScope(
+            SupervisorJob() +
+                MainThreadDispatcher(this) +
+                CoroutineName("pcbridge-loader"),
+        )
+        val plugin = this
+        var runtimeReference: EngineRuntime? = null
+        val connectionGuard = EngineConnectionGuard(
+            isEngineActive = { runtimeReference?.isEngineActive ?: false },
+        )
+        val runtime = EngineRuntime(
+            provider = JarEngineProvider(
+                directory = dataFolder.toPath().resolve("engine"),
+                host = object : EngineHost {
+                    override val plugin: JavaPlugin = plugin
+                },
+                parentClassLoader = javaClass.classLoader,
+                logger = logger,
+            ),
+            mirror = CommandMirror(
+                isEngineClass = { it.classLoader is EngineClassLoader },
+                unavailableMessage = LoaderMessages::engineUnavailable,
+            ),
+            serverHooks = BukkitEngineServerHooks(this, loaderListeners = setOf(connectionGuard)),
+            logger = logger,
+        )
+        runtimeReference = runtime
+        val hotReloadCommand = HotReloadCommand(this, scope, runtime)
+        server.pluginManager.registerEvents(connectionGuard, this)
 
-                val startedApplication = createPCBridgeApplication(startedContainer.koin)
-                application = startedApplication
-                startedApplication.start()
-            }
+        try {
+            runtime.enable { commands -> registerCommands(commands, hotReloadCommand) }
+            this.runtime = runtime
+            loaderScope = scope
         } catch (failure: Throwable) {
+            scope.cancel()
             logger.log(Level.SEVERE, "Failed to start", failure)
             try {
                 server.pluginManager.disablePlugin(this)
@@ -42,63 +83,51 @@ class Plugin(
     }
 
     override suspend fun onDisableAsync() {
-        lifecycleTracer.trace("plugin.disable") {
-            var failure: Throwable? = null
-            try {
-                shutdownPluginRuntime(
-                    application = application,
-                    closeContainer = { container?.close() },
-                    ownsGlobalKoin = ownsGlobalKoin,
-                    stopGlobalKoin = ::stopKoin,
-                )
-            } catch (stopFailure: Throwable) {
-                failure = stopFailure
-            } finally {
-                application = null
-                container = null
-                ownsGlobalKoin = false
-            }
-
+        loaderScope?.cancel()
+        loaderScope = null
+        try {
+            runtime?.disable()
+        } finally {
+            runtime = null
             logger.info("Goodbye")
-            failure?.let { throw it }
+        }
+    }
+
+    /**
+     * Registers the command copies, and adds the hot reload command to the
+     * `/pcbridge` root command.
+     */
+    private fun registerCommands(
+        commands: List<MirroredCommand>,
+        hotReloadCommand: HotReloadCommand,
+    ) {
+        val hotReloadNode = hotReloadCommand.node()
+        val root = commands.firstOrNull { it.node.literal == ROOT_COMMAND }
+        val allCommands = if (root == null) {
+            commands + MirroredCommand(
+                node = Commands.literal(ROOT_COMMAND).then(hotReloadNode).build(),
+                description = "Manages PCBridge",
+            )
+        } else {
+            check(root.node.getChild(HotReloadCommand.NAME) == null) {
+                "The engine must not declare /$ROOT_COMMAND ${HotReloadCommand.NAME}: the loader owns it"
+            }
+            root.node.addChild(hotReloadNode)
+            commands
+        }
+
+        lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
+            allCommands.forEach { event.registrar().register(it.node, it.description) }
         }
     }
 
     private fun printLogo() = logo
         .split("\n")
         .forEach(logger::info)
-}
 
-internal suspend fun shutdownPluginRuntime(
-    application: PCBridgeApplication?,
-    closeContainer: () -> Unit,
-    ownsGlobalKoin: Boolean,
-    stopGlobalKoin: () -> Unit,
-) {
-    val failures = mutableListOf<Throwable>()
-    attemptCleanup(failures) { application?.stop() }
-    attemptCleanup(failures, closeContainer)
-    if (ownsGlobalKoin) {
-        attemptCleanup(failures, stopGlobalKoin)
+    private companion object {
+        const val ROOT_COMMAND = "pcbridge"
     }
-    throwCleanupFailures(failures)
-}
-
-private suspend fun attemptCleanup(
-    failures: MutableList<Throwable>,
-    action: suspend () -> Unit,
-) {
-    try {
-        action()
-    } catch (failure: Throwable) {
-        failures.add(failure)
-    }
-}
-
-private fun throwCleanupFailures(failures: List<Throwable>) {
-    val firstFailure = failures.firstOrNull() ?: return
-    failures.drop(1).forEach(firstFailure::addSuppressed)
-    throw firstFailure
 }
 
 private val logo =

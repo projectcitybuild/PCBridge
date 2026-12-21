@@ -11,92 +11,77 @@ plugins {
 repositories {
     mavenCentral()
     gradlePluginPortal()
+}
 
-    maven {
-        name = "dynmap"
-        url = uri("https://repo.mikeprimm.com/")
-    }
-    maven {
-        name = "essentialsx-releases"
-        url = uri("https://repo.essentialsx.net/releases/")
+/**
+ * The loader plugin JAR. It contains the engine API and the libraries that
+ * each engine shares (see `sharedWithLoader` in `:app:engine`), and loads the
+ * engine JAR from `plugins/PCBridge/engine`.
+ */
+dependencies {
+    implementation(project(":app:engine-api"))
+    implementation("com.github.shynixn.mccoroutine:mccoroutine-bukkit-api:2.15.0")
+    implementation("com.github.shynixn.mccoroutine:mccoroutine-bukkit-core:2.15.0")
+
+    // The Kotlin standard library finds kotlin-reflect with its own class
+    // loader. Thus kotlin-reflect must be in the same JAR.
+    implementation(kotlin("reflect"))
+}
+
+/**
+ * The runtime libraries of the engine. The loader resolves its own libraries
+ * with the same versions, because the engine uses the copies in the loader JAR.
+ */
+val engineRuntimeClasspath: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment.STANDARD_JVM))
     }
 }
 
 dependencies {
-    implementation(project(":core:http"))
-    implementation(project(":core:pcbridge-api"))
-    implementation(project(":platform:web-server"))
+    engineRuntimeClasspath(project(":app:engine"))
+}
 
-    // Core
-    implementation(project(":core:observability"))
-    implementation(project(":core:utils"))
-    implementation(project(":core:file-storage"))
-    implementation(project(":core:local-config"))
-    implementation(project(":core:discord"))
-    implementation(project(":core:date-time"))
-    implementation(project(":core:pagination"))
-    implementation(project(":core:support:component"))
-    implementation(project(":core:support:java"))
-    implementation(project(":core:l10n"))
-    implementation(project(":core:permissions"))
-    implementation(project(":core:outbox"))
-    implementation(project(":core:persistence-sqlite"))
-    implementation(project(":persistence:sqlite"))
+configurations.runtimeClasspath {
+    shouldResolveConsistentlyWith(engineRuntimeClasspath)
+}
 
-    // Platform
-    implementation(project(":platform:paper"))
+val engineJar: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
 
-    // Runtime
-    implementation(project(":runtime"))
+dependencies {
+    engineJar(project(path = ":app:engine", configuration = "shadowRuntimeElements"))
+}
 
-    testImplementation(project(":core:support:tests"))
+/**
+ * Copies the engine JAR to a fixed path, for the development server and the
+ * end-to-end tests.
+ */
+val stageEngine by tasks.registering(Sync::class) {
+    from(engineJar)
+    into(layout.buildDirectory.dir("engine"))
+    rename { "pcbridge-engine.jar" }
+}
+val stagedEngineJar = layout.buildDirectory.file("engine/pcbridge-engine.jar")
 
-    // Integrations
-    implementation(project(":integrations:dynmap"))
-    implementation(project(":integrations:luckperms"))
-    implementation(project(":integrations:essentials"))
-
-    // Features
-    implementation(project(":features:announcements"))
-    implementation(project(":features:bans"))
-    implementation(project(":features:building"))
-    implementation(project(":features:builds"))
-    implementation(project(":features:chat-badge"))
-    implementation(project(":features:audit"))
-    implementation(project(":features:chat-formatting"))
-    implementation(project(":features:config"))
-    implementation(project(":features:gameplay"))
-    implementation(project(":features:homes"))
-    implementation(project(":features:maintenance"))
-    implementation(project(":features:moderate"))
-    implementation(project(":features:onboarding"))
-    implementation(project(":features:outbox"))
-    implementation(project(":features:pim"))
-    implementation(project(":features:register"))
-    implementation(project(":features:roles"))
-    implementation(project(":features:server-links"))
-    implementation(project(":features:spawns"))
-    implementation(project(":features:staff-chat"))
-    implementation(project(":features:stats"))
-    implementation(project(":features:sync"))
-    implementation(project(":features:teleportation"))
-    implementation(project(":features:votes"))
-    implementation(project(":features:warnings"))
-    implementation(project(":features:warps"))
-    implementation(project(":features:worlds"))
-    implementation(project(":features:watchdog"))
-    implementation(project(":features:workstations"))
-
-    // Libraries
-    implementation("com.github.shynixn.mccoroutine:mccoroutine-bukkit-api:2.15.0")
-    implementation("com.github.shynixn.mccoroutine:mccoroutine-bukkit-core:2.15.0")
-    implementation("io.sentry:sentry:8.27.1")
-    implementation("io.sentry:sentry-opentelemetry-agentless:8.27.1")
-    implementation("io.opentelemetry:opentelemetry-extension-kotlin:1.43.0")
-    implementation("io.klogging:klogging:0.11.6")
-    implementation("io.insert-koin:koin-core:3.5.6")
-    implementation("io.github.reactivecircus.cache4k:cache4k:0.13.0")
-    implementation("io.github.petertrr:kotlin-multiplatform-diff:0.7.0")
+/**
+ * Copies the engine JAR to the development server. Run `/pcbridge hotreload`
+ * after this task to load it without a restart.
+ */
+val deployEngineToRunServer by tasks.registering(Copy::class) {
+    group = "run paper"
+    description = "Copies the engine JAR to the development server"
+    from(stageEngine)
+    into(layout.projectDirectory.dir("run/plugins/PCBridge/engine"))
 }
 
 tasks {
@@ -115,6 +100,7 @@ tasks {
         archiveVersion.set(project.version.toString())
     }
     runServer {
+        dependsOn(deployEngineToRunServer)
         minecraftVersion("1.21.10")
         systemProperty("com.mojang.eula.agree", "true")
         downloadPlugins {
@@ -145,6 +131,7 @@ plugwright {
             }
 
             writeFiles {
+                file("plugins/PCBridge/engine/pcbridge-engine.jar", stagedEngineJar.get().asFile)
                 file(
                     "server.properties",
                     """
@@ -187,4 +174,8 @@ plugwright {
             }
         }
     }
+}
+
+tasks.matching { it.name.startsWith("plugwright") }.configureEach {
+    dependsOn(stageEngine)
 }

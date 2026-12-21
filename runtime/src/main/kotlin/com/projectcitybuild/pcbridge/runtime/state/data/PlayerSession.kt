@@ -10,10 +10,16 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 
+/**
+ * @param entityId The entity ID of the player who joined with this session, or
+ * null if the player did not join yet. Each connection of a player has a
+ * different entity, thus this value tells which connection owns the session.
+ */
 data class PlayerSession(
     val synced: PlayerSyncedState,
     val connectedAt: LocalDateTime,
     val afkStartedAt: Instant? = null,
+    val entityId: Int? = null,
 ) {
     val syncedValue: PlayerSyncedState.Valid?
         get() = synced as? PlayerSyncedState.Valid

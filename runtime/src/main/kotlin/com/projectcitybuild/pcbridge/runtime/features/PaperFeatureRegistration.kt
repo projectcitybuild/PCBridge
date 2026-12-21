@@ -1,7 +1,6 @@
 package com.projectcitybuild.pcbridge.runtime.features
 
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
-import com.projectcitybuild.pcbridge.platform.paper.commands.registerCommands
 import com.projectcitybuild.pcbridge.platform.paper.listeners.SpigotListenerRegistry
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatMessageDecorator
@@ -14,7 +13,6 @@ import com.projectcitybuild.pcbridge.runtime.tablist.TabPlaceholder
 import com.projectcitybuild.pcbridge.runtime.tablist.TabPlaceholders
 import com.projectcitybuild.pcbridge.runtime.utility.PcbridgeCommand
 import org.bukkit.event.Listener
-import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.core.scope.Scope
@@ -131,20 +129,26 @@ fun Module.paperFeature(
 }
 
 class PaperFeatureRegistrar(
-    private val plugin: JavaPlugin,
     private val listenerRegistry: SpigotListenerRegistry,
     private val connectionMiddlewareChain: ConnectionMiddlewareChain,
     private val chatDecoratorChain: ChatDecoratorChain,
     private val serverListingDecoratorChain: ServerListingDecoratorChain,
     private val tabPlaceholders: TabPlaceholders,
 ) {
+    /**
+     * Gets the root commands of all features, in registration order.
+     *
+     * This function does not register the commands with Paper. The loader
+     * plugin registers them, because it keeps them across engine swaps.
+     */
+    fun rootCommands(registrations: List<PaperFeatureRegistration>): List<BrigadierCommand> {
+        val rootUtilityCommands = registrations.ordered { utilityCommands }
+        return registrations.ordered { commands } +
+            listOfNotNull(rootUtilityCommands.takeIf { it.isNotEmpty() }?.let { PcbridgeCommand(it) })
+    }
+
     fun register(registrations: List<PaperFeatureRegistration>) {
         try {
-            val rootUtilityCommands = registrations.ordered { utilityCommands }
-            val rootCommands = registrations.ordered { commands } +
-                listOfNotNull(rootUtilityCommands.takeIf { it.isNotEmpty() }?.let { PcbridgeCommand(it) })
-            plugin.registerCommands(*rootCommands.toTypedArray())
-
             listenerRegistry.register(*registrations.ordered { listeners }.toTypedArray())
             connectionMiddlewareChain.register(*registrations.ordered { connectionMiddleware }.toTypedArray())
             chatDecoratorChain.senders(*registrations.ordered { chatSenderDecorators }.toTypedArray())

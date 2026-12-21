@@ -16,10 +16,73 @@ Paper plugin to bridge [Project City Build](https://projectcitybuild.com) and it
 
 ### How to Install
 
-1. Place the JAR file inside the `plugins` folder of the Spigot server
-2. Run the server at least once to generate the `config.json` file
-3. Update the generated config file with the required values (eg. API token)
-4. Restart the Spigot server
+PCBridge has two JAR files:
+
+* The loader plugin (`pcbridge-<version>-all.jar`). This is small and changes rarely.
+* The engine (`pcbridge-engine-<version>.jar`). this contains all the features.
+
+1. Put the loader JAR in the `plugins` folder of the Paper server
+2. Put the engine JAR in the `plugins/PCBridge/engine` folder
+3. Start the server one time to make the `config.json` file
+4. Put the necessary values in the config file (for example, the API token)
+5. Restart the Paper server
+
+### Deploying a new version
+
+There are two ways to deploy a new engine. Use a hot reload when you can.
+
+**Hot reload (no restart).** Use this way when the commands did not change.
+
+1. Copy the new engine JAR to `plugins/PCBridge/engine`. You can replace the
+   old JAR while the server runs: the loader uses its own copy of each JAR.
+   If there is more than one JAR in the folder, the loader uses the newest file.
+2. Run `/pcbridge hotreload` (permission `pcbridge.engine.hotreload`) from the
+   console or in the game.
+
+The loader compares the command tree of the new engine with the command tree
+that the server has. The command tree is the names and argument types of the
+commands, their descriptions, and which commands run and give suggestions.
+Changes to command code, permission checks, messages and suggestions do not
+change the command tree. If the command tree is different, the loader does not
+swap the engine. The old engine continues to run, and the loader shows the
+differences. Use a restart for that engine.
+
+If the new engine does not start, the loader starts the old engine again.
+
+During a hot reload, players stay connected:
+
+- The old engine does not end the PCB sessions of the players, and Discord does
+  not get the "server stopped" and "server started" messages.
+- The old engine gives the player sessions (account, roles, badges, elevation,
+  connection time and AFK time) to the new engine. The new engine does not
+  call the PCB API for these players.
+- If the new engine cannot read the sessions (for example, the session format
+  changed), it authorizes each online player again, as when the player
+  connects. A player who is not allowed to connect is kicked.
+- A player who leaves during the swap has their session ended by the new
+  engine.
+- While no engine runs, the loader refuses new connections. The player can
+  connect again after the swap.
+- The old engine gives this data in memory to the new engine:
+  - Teleport requests. They expire at the same time as before.
+  - Command cooldowns, with the time that remains.
+  - World border fill previews, and fills that run. A fill continues from the
+    last chunk that it checked, and its owner gets a message.
+- The new engine starts again, for each online player, the work that usually
+  starts when a player joins: the end of an OP elevation, and the count of the
+  time in each world.
+- Other data in memory is lost, for example the Discord message that the chat
+  relay edits.
+
+**Restart.** Use this way when the commands changed, or when the loader JAR
+changed.
+
+1. Copy the new JAR files to the server
+2. Restart the server
+
+A hot reload keeps some memory of each old engine until the server restarts.
+Restart the server from time to time, for example at a scheduled maintenance
+time.
 
 
 ### Native Discord relay
@@ -78,10 +141,40 @@ it does not use the RSA public key.
 
 ### Build JAR
 
-To generate the shaded JAR file
+To make the loader and engine JAR files
 ```
 ./gradlew shadowJar
 ```
+
+The loader JAR is in `app/paper-plugin/build/release`, and the engine JAR is in
+`app/engine/build/release`. If you set `BUILD_OUTPUT_DIR` in `.env` to a
+`plugins` folder, the loader JAR goes to that folder and the engine JAR goes to
+`PCBridge/engine` in that folder.
+
+The loader (`app/paper-plugin`) contains only the engine API (`app/engine-api`),
+the Kotlin, coroutine and MCCoroutine libraries, and the code that loads and
+swaps engines. Do not add PCBridge modules to the loader: the engine class
+loader asks the loader class loader first, thus a module in the loader would
+replace the module in each new engine. Put new code in the engine
+(`app/engine`) or in the modules that it uses.
+
+#### State in memory and hot reloads
+
+A hot reload replaces the engine, but the players stay connected. If a feature
+keeps state in memory that players can see, keep it through a hot reload:
+
+- Implement `EngineStateHandover` (in `runtime`) and bind it in the Koin
+  module of the feature. The old engine calls `exportState` when it starts to
+  stop. The new engine calls `restoreState` before its listeners become active.
+  Put a version in `handoverKey`, for example `teleportation.requests.v1`.
+  Change the version when the new format cannot read the old format: the new
+  engine then ignores the old state.
+- If a feature does setup in a `PlayerJoinEvent` listener, also implement
+  `OnlinePlayerResumeAction` and bind it. The new engine runs it for each
+  online player after a hot reload. Do not send join messages from it.
+
+You do not have to hand over caches that the feature can load again from the
+API or from a file.
 
 ### Generate API models
 
@@ -111,6 +204,13 @@ To boot up the development Minecraft server
 ```
 
 Then connect to `localhost` in Minecraft
+
+To test a change without a restart, copy the new engine to the development
+server, then run `/pcbridge hotreload`:
+
+```
+./gradlew :app:paper-plugin:deployEngineToRunServer
+```
 
 ### End-to-end tests
 

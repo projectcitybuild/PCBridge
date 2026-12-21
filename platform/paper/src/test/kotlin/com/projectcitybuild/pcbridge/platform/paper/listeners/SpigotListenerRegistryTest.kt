@@ -44,15 +44,29 @@ class SpigotListenerRegistryTest {
     }
 
     @Test
-    fun `unregister all should unregister listeners associated with plugin`() {
+    fun `unregister all should unregister only the listeners that the registry registered`() {
         val plugin = mock<JavaPlugin>()
+        val server = mock<Server>()
+        val pluginManager = mock<PluginManager>()
+        whenever(plugin.server).thenReturn(server)
+        whenever(server.pluginManager).thenReturn(pluginManager)
         val registry = SpigotListenerRegistry(plugin)
+        val first = TestListener()
+        val second = TestListener()
+        val mccoroutine = mockStatic(
+            Class.forName("com.github.shynixn.mccoroutine.bukkit.MCCoroutineKt"),
+        )
         val handlerLists = mockStatic(HandlerList::class.java)
 
-        handlerLists.use { handlerLists ->
-            registry.unregisterAll()
+        mccoroutine.use {
+            handlerLists.use { handlerLists ->
+                registry.register(first, second)
+                registry.unregisterAll()
 
-            handlerLists.verify { HandlerList.unregisterAll(plugin) }
+                handlerLists.verify { HandlerList.unregisterAll(first) }
+                handlerLists.verify { HandlerList.unregisterAll(second) }
+                handlerLists.verify({ HandlerList.unregisterAll(plugin) }, org.mockito.Mockito.never())
+            }
         }
     }
 

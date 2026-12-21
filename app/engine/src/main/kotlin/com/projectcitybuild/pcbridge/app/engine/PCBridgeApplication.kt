@@ -1,8 +1,9 @@
-package com.projectcitybuild.pcbridge.app.paperplugin
+package com.projectcitybuild.pcbridge.app.engine
 
 import com.projectcitybuild.pcbridge.core.discord.DiscordSend
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
+import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
 import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteServer
@@ -13,8 +14,11 @@ import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegrationRegistrar
+import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
+import com.projectcitybuild.pcbridge.runtime.state.handover.SessionHandover
 import com.projectcitybuild.pcbridge.runtime.state.store.Store
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -35,6 +39,17 @@ enum class ApplicationState {
     FAILED,
 }
 
+/**
+ * The data that the previous engine gave in a swap.
+ *
+ * @param sessions The exported player sessions, or null if there are none.
+ * @param states The state of each [EngineStateHandover], by its key.
+ */
+data class ApplicationHandover(
+    val sessions: String?,
+    val states: Map<String, String> = emptyMap(),
+)
+
 class PCBridgeApplication(
     private val errorTracker: ErrorTracker,
     private val sentryProvider: SentryProvider,
@@ -46,6 +61,7 @@ class PCBridgeApplication(
     private val integrationRegistrar: PaperIntegrationRegistrar,
     private val integrations: () -> List<PaperIntegration>,
     private val discordBridgeLifecycle: DiscordBridgeLifecycle,
+    private val sessionHandover: SessionHandover,
     private val statsCollector: StatsCollector,
     private val reliableEventOutbox: ReliableEventOutbox,
     private val closePersistenceStore: () -> Unit,
@@ -53,6 +69,7 @@ class PCBridgeApplication(
     private val httpServer: HttpServer,
     private val voteServer: VoteServer,
     private val timer: SpigotTimer,
+    private val stateHandovers: () -> List<EngineStateHandover> = { emptyList() },
 ) {
     private val lifecycleMutex = Mutex()
 
@@ -71,27 +88,40 @@ class PCBridgeApplication(
     private var httpServerStarted = false
     private var voteServerStarted = false
     private var sentryInitialized = false
+    private var resolvedStateHandovers: List<EngineStateHandover> = emptyList()
 
-    suspend fun start() = lifecycleMutex.withLock {
+    /**
+     * The state that this engine exported when it stopped for a swap. It is
+     * empty until then.
+     */
+    @Volatile
+    var exportedStates: Map<String, String> = emptyMap()
+        private set
+
+    /**
+     * @param handover The data from the previous engine in a swap, or null when
+     * the server starts.
+     */
+    suspend fun start(handover: ApplicationHandover? = null) = lifecycleMutex.withLock {
         check(state == ApplicationState.NEW) { "Cannot start application in state $state" }
         state = ApplicationState.STARTING
         try {
-            startRuntime()
+            startRuntime(handover)
         } catch (failure: Throwable) {
             if (failure !is CancellationException) {
                 errorTracker.reportSafely(failure)
             }
             state = ApplicationState.FAILED
-            rollback(failure)
+            rollback(failure, handover)
             throw failure
         }
     }
 
-    suspend fun stop() {
+    suspend fun stop(reason: ShutdownReason = ShutdownReason.SERVER_STOP) {
         // Complete shutdown before propagating cancellation from the caller.
         val cleanupFailure: Throwable? = try {
             withContext(NonCancellable) {
-                lifecycleMutex.withLock { stopWithLockHeld() }
+                lifecycleMutex.withLock { stopWithLockHeld(reason) }
             }
             null
         } catch (failure: Throwable) {
@@ -107,7 +137,7 @@ class PCBridgeApplication(
         cleanupFailure?.let { throw it }
     }
 
-    private suspend fun startRuntime() {
+    private suspend fun startRuntime(handover: ApplicationHandover?) {
         sentryInitialized = true
         sentryProvider.init()
 
@@ -116,13 +146,22 @@ class PCBridgeApplication(
         storeHydrated = true
         reliableEventOutbox.start()
 
+        // Restore the state before the listeners become active, thus the
+        // listeners see the state of the previous engine.
+        resolvedStateHandovers = stateHandovers()
+        restoreStates(handover?.states.orEmpty())
+
         featureRegistrationAttempted = true // Registration can fail after partial setup.
         featureRegistrar.register(featureRegistrations())
 
         integrationRegistrar.enable(integrations())
         integrationsEnabled = true
 
-        discordBridgeLifecycle.start()
+        // The listeners and integrations are active now, thus they receive the
+        // state events of the players who are online.
+        sessionHandover.resume(handover?.sessions)
+
+        discordBridgeLifecycle.start(announce = handover == null)
 
         statsCollector.start()
 
@@ -134,27 +173,68 @@ class PCBridgeApplication(
         httpServer.acceptIngress()
     }
 
-    private suspend fun stopWithLockHeld() {
+    private suspend fun stopWithLockHeld(reason: ShutdownReason) {
         if (state == ApplicationState.STOPPED) return
 
+        // Export before the shutdown, because the shutdown cancels the work
+        // that holds some of the state.
+        if (reason == ShutdownReason.ENGINE_SWAP && state == ApplicationState.RUNNING) {
+            exportedStates = exportStates()
+        }
         state = ApplicationState.STOPPING
         try {
-            throwCleanupFailures(cleanupWithinTimeout())
+            throwCleanupFailures(cleanupWithinTimeout(reason))
         } finally {
             state = ApplicationState.STOPPED
         }
     }
 
-    private suspend fun rollback(originalFailure: Throwable) = withContext(NonCancellable) {
-        cleanupWithinTimeout().forEach(originalFailure::addSuppressed)
+    private suspend fun rollback(
+        originalFailure: Throwable,
+        originalHandover: ApplicationHandover?,
+    ) = withContext(NonCancellable) {
+        // A failed start does not end player sessions: the loader gives the
+        // sessions to the engine that it starts next.
+        val reason = if (originalHandover == null) ShutdownReason.SERVER_STOP else ShutdownReason.ENGINE_SWAP
+        cleanupWithinTimeout(reason).forEach(originalFailure::addSuppressed)
         state = ApplicationState.FAILED
     }
 
-    private suspend fun cleanupWithinTimeout(): List<Throwable> {
+    private suspend fun restoreStates(states: Map<String, String>) {
+        val known = resolvedStateHandovers.map { it.handoverKey }.toSet()
+        states.keys.filter { it !in known }.forEach { key ->
+            logSync.warn { "No feature can read the state \"$key\" of the previous engine. The state is not restored." }
+        }
+        resolvedStateHandovers.forEach { handover ->
+            val value = states[handover.handoverKey] ?: return@forEach
+            try {
+                handover.restoreState(value)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (failure: Exception) {
+                // The feature starts empty. This must not stop the engine.
+                logSync.error(failure) { "Could not restore the state \"${handover.handoverKey}\"" }
+                errorTracker.reportSafely(failure)
+            }
+        }
+    }
+
+    private fun exportStates(): Map<String, String> = buildMap {
+        resolvedStateHandovers.forEach { handover ->
+            try {
+                handover.exportState()?.let { put(handover.handoverKey, it) }
+            } catch (failure: Exception) {
+                logSync.error(failure) { "Could not export the state \"${handover.handoverKey}\"" }
+                errorTracker.reportSafely(failure)
+            }
+        }
+    }
+
+    private suspend fun cleanupWithinTimeout(reason: ShutdownReason): List<Throwable> {
         val failures = mutableListOf<Throwable>()
         try {
             withTimeout(lifecycleTimeout) {
-                runShutdownActions(failures)
+                runShutdownActions(failures, reason)
                 stopVoteServer(failures)
                 stopHttpServer(failures)
                 stopOutbox(failures)
@@ -181,7 +261,10 @@ class PCBridgeApplication(
         }
     }
 
-    private suspend fun runShutdownActions(failures: MutableList<Throwable>) {
+    private suspend fun runShutdownActions(
+        failures: MutableList<Throwable>,
+        reason: ShutdownReason,
+    ) {
         val actions = try {
             shutdownActions()
         } catch (failure: Throwable) {
@@ -190,7 +273,7 @@ class PCBridgeApplication(
         }
 
         actions.forEach { action ->
-            attemptCleanupStep(failures) { action.onShutdown() }
+            attemptCleanupStep(failures) { action.onShutdown(reason) }
         }
     }
 

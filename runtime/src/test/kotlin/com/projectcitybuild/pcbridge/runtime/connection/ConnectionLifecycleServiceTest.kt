@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.runtime.connection
 
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
@@ -8,9 +9,11 @@ import kotlinx.coroutines.runBlocking
 import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.entity.Player
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.time.Clock
 import java.time.Instant
@@ -54,7 +57,63 @@ class ConnectionLifecycleServiceTest {
         addSession(session, playerUUID)
         val service = createService(connectionRepository, session, server)
 
-        service.onShutdown()
+        service.onShutdown(ShutdownReason.SERVER_STOP)
+
+        verify(connectionRepository).end(
+            uuid = playerUUID,
+            sessionSeconds = 42,
+            location = location,
+        )
+    }
+
+    @Test
+    fun `does not end player connections during an engine swap`() = runBlocking {
+        val playerUUID = UUID.randomUUID()
+        val connectionRepository = mock<ConnectionRepository>()
+        val server = mock<Server>()
+        val session = SessionStore()
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(playerUUID)
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        addSession(session, playerUUID)
+        val service = createService(connectionRepository, session, server)
+
+        service.onShutdown(ShutdownReason.ENGINE_SWAP)
+
+        verifyNoInteractions(connectionRepository)
+        assertNotNull(session.state.players[playerUUID])
+    }
+
+    @Test
+    fun `a late quit of the previous connection ends that connection with its own duration`() = runBlocking {
+        val playerUUID = UUID.randomUUID()
+        val connectionRepository = mock<ConnectionRepository>()
+        val session = SessionStore()
+        val oldPlayer = mock<Player>()
+        val location = mock<Location>()
+        whenever(oldPlayer.uniqueId).thenReturn(playerUUID)
+        whenever(oldPlayer.entityId).thenReturn(1)
+        whenever(oldPlayer.location).thenReturn(location)
+        session.mutate {
+            it.copy(
+                players = mapOf(
+                    playerUUID to PlayerSession(
+                        synced = PlayerSyncedState.Unavailable,
+                        connectedAt = LocalDateTime.parse("2026-11-28T00:00:40"),
+                    ),
+                ),
+                superseded = mapOf(
+                    playerUUID to PlayerSession(
+                        synced = PlayerSyncedState.Unavailable,
+                        connectedAt = LocalDateTime.parse("2026-11-28T00:00:00"),
+                        entityId = 1,
+                    ),
+                ),
+            )
+        }
+        val service = createService(connectionRepository, session, mock<Server>())
+
+        service.endConnection(oldPlayer)
 
         verify(connectionRepository).end(
             uuid = playerUUID,

@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.app.paperplugin.assembly
+package com.projectcitybuild.pcbridge.app.engine.assembly
 
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.RandomTeleportConstraint
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.RandomTeleportConstraintProvider

@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.app.paperplugin
+package com.projectcitybuild.pcbridge.app.engine
 
 import com.projectcitybuild.pcbridge.core.discord.DiscordSend
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
@@ -13,8 +13,11 @@ import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegrationRegistrar
+import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
+import com.projectcitybuild.pcbridge.runtime.state.handover.SessionHandover
 import com.projectcitybuild.pcbridge.runtime.state.store.Store
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
@@ -52,7 +55,7 @@ class PCBridgeApplicationTest {
         verify(f.errorTracker).reportSafely(failure)
         verify(f.statsCollector).shutdown()
         verify(f.reliableEventOutbox).stop()
-        verify(f.discordBridgeLifecycle).onShutdown()
+        verify(f.discordBridgeLifecycle).onShutdown(ShutdownReason.SERVER_STOP)
         verify(f.integrationRegistrar).disable()
         verify(f.featureRegistrar).unregister()
         verify(f.store).persist()
@@ -98,11 +101,11 @@ class PCBridgeApplicationTest {
         val failure = IllegalStateException("connection cleanup failed")
         doAnswer {
             throw failure
-        }.whenever(firstAction).onShutdown()
+        }.whenever(firstAction).onShutdown(any())
         doAnswer {
             shutdownOrder.add("other action")
             null
-        }.whenever(secondAction).onShutdown()
+        }.whenever(secondAction).onShutdown(any())
         doAnswer {
             shutdownOrder.add("listeners")
             null
@@ -162,11 +165,137 @@ class PCBridgeApplicationTest {
         order.verify(f.store).hydrate()
         order.verify(f.featureRegistrar).register(emptyList())
         order.verify(f.integrationRegistrar).enable(emptyList())
-        order.verify(f.discordBridgeLifecycle).start()
+        order.verify(f.discordBridgeLifecycle).start(announce = true)
         order.verify(f.statsCollector).start()
         order.verify(f.httpServer).start()
         order.verify(f.voteServer).start()
         order.verify(f.httpServer).acceptIngress()
+    }
+
+    @Test
+    fun `start without handover resumes no sessions and announces the start`() = runTest {
+        val f = fixtures()
+
+        f.application.start()
+
+        val order = inOrder(f.integrationRegistrar, f.sessionHandover, f.discordBridgeLifecycle)
+        order.verify(f.integrationRegistrar).enable(any())
+        order.verify(f.sessionHandover).resume(null)
+        order.verify(f.discordBridgeLifecycle).start(announce = true)
+    }
+
+    @Test
+    fun `start with handover resumes sessions after integrations and does not announce`() = runTest {
+        val f = fixtures()
+
+        f.application.start(ApplicationHandover(sessions = "exported"))
+
+        val order = inOrder(f.featureRegistrar, f.integrationRegistrar, f.sessionHandover, f.discordBridgeLifecycle)
+        order.verify(f.featureRegistrar).register(any())
+        order.verify(f.integrationRegistrar).enable(any())
+        order.verify(f.sessionHandover).resume("exported")
+        order.verify(f.discordBridgeLifecycle).start(announce = false)
+    }
+
+    @Test
+    fun `stop gives the shutdown reason to each shutdown action`() = runTest {
+        val action = mock<ShutdownAction>()
+        val f = fixtures(shutdownActions = { listOf(action) })
+        f.application.start()
+
+        f.application.stop(ShutdownReason.ENGINE_SWAP)
+
+        verify(action).onShutdown(ShutdownReason.ENGINE_SWAP)
+        verify(action, never()).onShutdown(ShutdownReason.SERVER_STOP)
+    }
+
+    @Test
+    fun `failed start with handover does not end player sessions`() = runTest {
+        val action = mock<ShutdownAction>()
+        val f = fixtures(shutdownActions = { listOf(action) })
+        doThrow(IllegalStateException("HTTP bind failed")).whenever(f.httpServer).start()
+
+        runCatching { f.application.start(ApplicationHandover(sessions = "exported")) }
+
+        verify(action).onShutdown(ShutdownReason.ENGINE_SWAP)
+        verify(action, never()).onShutdown(ShutdownReason.SERVER_STOP)
+    }
+
+    @Test
+    fun `start restores handover states before features register`() = runTest {
+        val events = mutableListOf<String>()
+        val handover = FakeStateHandover("feature.v1", events)
+        val f = fixtures(stateHandovers = { listOf(handover) })
+        doAnswer {
+            events.add("register")
+            null
+        }.whenever(f.featureRegistrar).register(any())
+
+        f.application.start(
+            ApplicationHandover(sessions = null, states = mapOf("feature.v1" to "saved", "removed.v1" to "old")),
+        )
+
+        assertEquals(listOf("restore:saved", "register"), events)
+        assertEquals(ApplicationState.RUNNING, f.application.state)
+    }
+
+    @Test
+    fun `a state that cannot be restored does not stop the start`() = runTest {
+        val failing = object : EngineStateHandover {
+            override val handoverKey = "broken.v1"
+
+            override fun exportState(): String? = null
+
+            override suspend fun restoreState(state: String) = throw IllegalStateException("bad state")
+        }
+        val f = fixtures(stateHandovers = { listOf(failing) })
+
+        f.application.start(ApplicationHandover(sessions = null, states = mapOf("broken.v1" to "x")))
+
+        assertEquals(ApplicationState.RUNNING, f.application.state)
+        verify(f.errorTracker).reportSafely(any())
+    }
+
+    @Test
+    fun `swap exports states before the shutdown actions run`() = runTest {
+        val events = mutableListOf<String>()
+        val action = ShutdownAction { events.add("shutdown") }
+        val f = fixtures(
+            shutdownActions = { listOf(action) },
+            stateHandovers = { listOf(FakeStateHandover("feature.v1", events)) },
+        )
+        f.application.start()
+
+        f.application.stop(ShutdownReason.ENGINE_SWAP)
+
+        assertEquals(listOf("export", "shutdown"), events)
+        assertEquals(mapOf("feature.v1" to "exported"), f.application.exportedStates)
+    }
+
+    @Test
+    fun `server stop does not export states`() = runTest {
+        val events = mutableListOf<String>()
+        val f = fixtures(stateHandovers = { listOf(FakeStateHandover("feature.v1", events)) })
+        f.application.start()
+
+        f.application.stop(ShutdownReason.SERVER_STOP)
+
+        assertEquals(emptyList<String>(), events)
+        assertEquals(emptyMap<String, String>(), f.application.exportedStates)
+    }
+
+    private class FakeStateHandover(
+        override val handoverKey: String,
+        private val events: MutableList<String>,
+    ) : EngineStateHandover {
+        override fun exportState(): String {
+            events.add("export")
+            return "exported"
+        }
+
+        override suspend fun restoreState(state: String) {
+            events.add("restore:$state")
+        }
     }
 
     @Test
@@ -279,6 +408,7 @@ class PCBridgeApplicationTest {
         featureRegistrations: () -> List<PaperFeatureRegistration> = { emptyList() },
         integrations: () -> List<PaperIntegration> = { emptyList() },
         shutdownActions: (() -> List<ShutdownAction>)? = null,
+        stateHandovers: () -> List<EngineStateHandover> = { emptyList() },
     ): Fixtures {
         val errorTracker = mock<ErrorTracker>()
         val sentryProvider = mock<SentryProvider>()
@@ -293,6 +423,7 @@ class PCBridgeApplicationTest {
         val httpServer = mock<HttpServer>()
         val voteServer = mock<VoteServer>()
         val timer = mock<SpigotTimer>()
+        val sessionHandover = mock<SessionHandover>()
         val application = PCBridgeApplication(
             errorTracker = errorTracker,
             sentryProvider = sentryProvider,
@@ -304,6 +435,7 @@ class PCBridgeApplicationTest {
             integrationRegistrar = integrationRegistrar,
             integrations = integrations,
             discordBridgeLifecycle = discordBridgeLifecycle,
+            sessionHandover = sessionHandover,
             statsCollector = statsCollector,
             reliableEventOutbox = reliableEventOutbox,
             closePersistenceStore = {},
@@ -311,6 +443,7 @@ class PCBridgeApplicationTest {
             httpServer = httpServer,
             voteServer = voteServer,
             timer = timer,
+            stateHandovers = stateHandovers,
         )
         return Fixtures(
             application,
@@ -326,6 +459,7 @@ class PCBridgeApplicationTest {
             httpServer,
             voteServer,
             timer,
+            sessionHandover,
         )
     }
 
@@ -343,5 +477,6 @@ class PCBridgeApplicationTest {
         val httpServer: HttpServer,
         val voteServer: VoteServer,
         val timer: SpigotTimer,
+        val sessionHandover: SessionHandover,
     )
 }

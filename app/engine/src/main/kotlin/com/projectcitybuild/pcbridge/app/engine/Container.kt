@@ -1,9 +1,9 @@
-package com.projectcitybuild.pcbridge.app.paperplugin
+package com.projectcitybuild.pcbridge.app.engine
 
 import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
 import com.google.gson.JsonElement
 import com.google.gson.reflect.TypeToken
-import com.projectcitybuild.pcbridge.app.paperplugin.assembly.WorldBorderRandomTeleportConstraintProvider
+import com.projectcitybuild.pcbridge.app.engine.assembly.WorldBorderRandomTeleportConstraintProvider
 import com.projectcitybuild.pcbridge.core.datetime.services.DateTimeFormatter
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
 import com.projectcitybuild.pcbridge.core.discord.DiscordSend
@@ -74,6 +74,7 @@ import com.projectcitybuild.pcbridge.runtime.cooldowns.Cooldown
 import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeLifecycle
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
+import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.playerlookup.PlayerLookup
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
@@ -91,6 +92,7 @@ import org.koin.core.component.get
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
+import org.koin.dsl.bind
 import org.koin.dsl.module
 import java.io.File
 import java.time.Clock
@@ -126,6 +128,7 @@ private class ApplicationCompositionRoot(
         integrationRegistrar = get(),
         integrations = { koin.getAll<PaperIntegration>() },
         discordBridgeLifecycle = get<DiscordBridgeLifecycle>(),
+        sessionHandover = get(),
         statsCollector = get(),
         reliableEventOutbox = get(),
         closePersistenceStore = { get<SqlitePersistenceStore>().close() },
@@ -133,6 +136,7 @@ private class ApplicationCompositionRoot(
         httpServer = get(),
         voteServer = get(),
         timer = get(),
+        stateHandovers = { koin.getAll<EngineStateHandover>() },
     )
 }
 
@@ -350,7 +354,7 @@ private fun Module.core(openTelemetryProvider: OpenTelemetryProvider) {
     }
     factoryOf(::TeleportHistoryStorage)
     factoryOf(::SafeYLocationFinder)
-    singleOf(::Cooldown)
+    singleOf(::Cooldown) bind EngineStateHandover::class
 }
 
 private fun Module.webServer() {

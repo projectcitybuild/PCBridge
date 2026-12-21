@@ -6,5 +6,5 @@ package com.projectcitybuild.pcbridge.runtime.lifecycle
  * Bind implementations to this interface so the application runs them before unregistering listeners.
  */
 fun interface ShutdownAction {
-    suspend fun onShutdown()
+    suspend fun onShutdown(reason: ShutdownReason)
 }

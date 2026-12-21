@@ -1,7 +1,9 @@
 package com.projectcitybuild.pcbridge.features.teleportation
 
+import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.FindRandomLocation
+import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportRequestHandover
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportRequestService
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportService
 import com.projectcitybuild.pcbridge.features.teleportation.domain.validation.TeleportValidator
@@ -19,8 +21,11 @@ import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.Telep
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportToCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.listeners.TeleportRequestListener
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
+import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
+import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val teleportationModule =
@@ -56,6 +61,14 @@ val teleportationModule =
         factoryOf(::TeleportCancelCommand)
         singleOf(::TeleportService)
         single { TeleportRequestService() }
+        single {
+            TeleportRequestHandover(
+                requestService = get(),
+                teleportService = get(),
+                server = get(),
+                minecraftDispatcher = { get<JavaPlugin>().minecraftDispatcher },
+            )
+        } bind EngineStateHandover::class
         factoryOf(::TeleportValidator)
         factoryOf(::TeleportRequestListener)
         factory { FindRandomLocation(constraintProvider = get()) }

@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.app.paperplugin.assembly
+package com.projectcitybuild.pcbridge.app.engine.assembly
 
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.FindRandomLocation
 import com.projectcitybuild.pcbridge.features.worlds.domain.data.WorldBorder

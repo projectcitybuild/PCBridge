@@ -1453,5 +1453,19 @@ class StringsEn {
         val fillFailed = mm("<${Hex.ERROR}>World border fill failed. See the server log for details.</${Hex.ERROR}>")
         val fillNoActiveJob = mm("<${Hex.ERROR}>There is no world border fill running in this world.</${Hex.ERROR}>")
         val fillCancelRequested = mm("<${Hex.WARNING}>World border fill cancellation requested.</${Hex.WARNING}>")
+
+        fun fillResumed(
+            checked: Long,
+            chunkCountUpperBound: Long,
+            generated: Long,
+        ) = mm(
+            "<${Hex.WARNING}>PCBridge was updated. World border fill continues: checked " +
+                "<${Hex.DYNAMIC}><checked></${Hex.DYNAMIC}> of up to " +
+                "<${Hex.DYNAMIC}><total></${Hex.DYNAMIC}> chunks; " +
+                "generated <${Hex.DYNAMIC}><generated></${Hex.DYNAMIC}>.</${Hex.WARNING}>",
+            Placeholder.unparsed("checked", checked.toString()),
+            Placeholder.unparsed("total", chunkCountUpperBound.toString()),
+            Placeholder.unparsed("generated", generated.toString()),
+        )
     }
 }

@@ -37,10 +37,10 @@ class OpElevationRepository(
         playerUUID: UUID,
         elevation: OpElevation?,
     ) {
-        val playerSession = session.state.players[playerUUID] ?: return
-        val synced = playerSession.syncedValue ?: return
-
         session.mutate { state ->
+            // Copy the current session, thus a change since the read is kept.
+            val playerSession = state.players[playerUUID] ?: return@mutate state
+            val synced = playerSession.syncedValue ?: return@mutate state
             val updated =
                 playerSession.copy(
                     synced = synced.copy(opElevation = elevation),

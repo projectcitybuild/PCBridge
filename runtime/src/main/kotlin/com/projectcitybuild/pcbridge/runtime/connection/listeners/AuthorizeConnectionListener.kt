@@ -3,12 +3,13 @@ package com.projectcitybuild.pcbridge.runtime.connection.listeners
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
-import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionAuthorizer
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionDecision
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionPreAuthorizationCheck
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
 import com.projectcitybuild.pcbridge.runtime.connection.connectionTracer
 import com.projectcitybuild.pcbridge.runtime.connection.events.ConnectionPermittedEvent
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMiddlewareChain
-import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionResult
 import com.projectcitybuild.pcbridge.runtime.listeners.runListenerSafelySync
 import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
 import kotlinx.coroutines.CancellationException
@@ -19,12 +20,18 @@ import org.bukkit.event.Listener
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent
 
 class AuthorizeConnectionListener(
-    private val middlewareChain: ConnectionMiddlewareChain,
-    private val connectionRepository: ConnectionRepository,
+    middlewareChain: ConnectionMiddlewareChain,
+    connectionRepository: ConnectionRepository,
     private val eventBroadcaster: SpigotEventBroadcaster,
     private val errorTracker: ErrorTracker,
-    private val preAuthorizationChecks: List<ConnectionPreAuthorizationCheck> = emptyList(),
+    preAuthorizationChecks: List<ConnectionPreAuthorizationCheck> = emptyList(),
 ) : Listener {
+    private val authorizer = ConnectionAuthorizer(
+        connectionRepository = connectionRepository,
+        middlewareChain = middlewareChain,
+        preAuthorizationChecks = preAuthorizationChecks,
+    )
+
     @EventHandler(
         priority = EventPriority.HIGHEST,
         ignoreCancelled = true,
@@ -43,34 +50,14 @@ class AuthorizeConnectionListener(
                  * See https://github.com/Shynixn/MCCoroutine/issues/43
                  */
                 runBlocking {
-                     val preAuthorization = preAuthorizationChecks.firstNotNullOfOrNull { check ->
-                         check.check(event.uniqueId, event.address)
-                     }
-                     if (preAuthorization is ConnectionResult.Denied) {
-                         event.disallow(
-                             AsyncPlayerPreLoginEvent.Result.KICK_BANNED,
-                             preAuthorization.reason,
-                         )
-                         return@runBlocking
-                     }
-
-                     val authorization = connectionRepository.auth(
-                        uuid = event.uniqueId,
-                        ip = event.address,
-                    )
-                    val result = middlewareChain.pipe(
-                        uuid = event.uniqueId,
-                        ip = event.address,
-                        authorization = authorization,
-                    )
-                    when (result) {
-                        is ConnectionResult.Denied -> event.disallow(
+                    when (val decision = authorizer.authorize(event.uniqueId, event.address)) {
+                        is ConnectionDecision.Denied -> event.disallow(
                             AsyncPlayerPreLoginEvent.Result.KICK_BANNED,
-                            result.reason,
+                            decision.reason,
                         )
-                        is ConnectionResult.Allowed -> eventBroadcaster.broadcast(
+                        is ConnectionDecision.Allowed -> eventBroadcaster.broadcast(
                             ConnectionPermittedEvent(
-                                playerData = authorization.player,
+                                playerData = decision.playerData,
                                 playerUUID = event.uniqueId,
                             ),
                         )
