@@ -17,6 +17,10 @@ class ConnectionRepository(
         ip = ip?.hostAddress,
     )
 
+    suspend fun start(uuid: UUID) = httpService.start(playerUUID = uuid)
+
+    suspend fun reportOnline(uuids: List<UUID>) = httpService.reportOnlinePlayers(playerUUIDs = uuids)
+
     suspend fun end(
         uuid: UUID,
         sessionSeconds: Long,

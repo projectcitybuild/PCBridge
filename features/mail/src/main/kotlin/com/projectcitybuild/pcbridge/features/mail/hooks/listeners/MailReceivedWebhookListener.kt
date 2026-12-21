@@ -4,7 +4,6 @@ import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MailCategory
 import com.projectcitybuild.pcbridge.features.mail.MailPermissions
 import com.projectcitybuild.pcbridge.features.mail.mailTracer
-import com.projectcitybuild.pcbridge.platform.paper.extensions.onlinePlayer
 import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
 import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
@@ -30,7 +29,7 @@ class MailReceivedWebhookListener(
         }
 
         webhook.playerUUIDs
-            .mapNotNull { server.onlinePlayer(uuid = it) }
+            .mapNotNull { server.getPlayer(it) }
             .filter { it.hasPermission(MailPermissions.USE.node) }
             .forEach { it.sendMessage(message) }
     }

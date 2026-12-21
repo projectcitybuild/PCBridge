@@ -6,9 +6,11 @@ import com.projectcitybuild.pcbridge.runtime.chat.listeners.AsyncChatListener
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionAuthorizer
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionLifecycleService
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionPreAuthorizationCheck
+import com.projectcitybuild.pcbridge.runtime.connection.OnlinePlayersReporter
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.AuthorizeConnectionListener
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.EndConnectionListener
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.PlayerStateListener
+import com.projectcitybuild.pcbridge.runtime.connection.listeners.StartConnectionListener
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMiddlewareChain
 import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeLifecycle
 import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeService
@@ -84,6 +86,15 @@ val runtimeModule =
             )
         }
         factoryOf(::EndConnectionListener)
+        factoryOf(::StartConnectionListener)
+        single {
+            OnlinePlayersReporter(
+                server = get(),
+                connectionRepository = get(),
+                timer = get(),
+                minecraftDispatcher = { get<JavaPlugin>().minecraftDispatcher },
+            )
+        }
         factoryOf(::AsyncChatListener)
         factoryOf(::DiscordPlayerEventListener)
         factoryOf(::ServerListPingListener)
@@ -103,6 +114,7 @@ val runtimeModule =
                 get<EndConnectionListener>(),
                 get<PlayerStateListener>(),
                 get<ServerListPingListener>(),
+                get<StartConnectionListener>(),
                 get<TabListeners>(),
             )
             tabSectionPlaceholder(get<OnlinePlayerCountPlaceholder>(), priority = 100)

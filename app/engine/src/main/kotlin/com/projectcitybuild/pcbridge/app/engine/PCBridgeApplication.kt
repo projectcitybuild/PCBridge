@@ -9,6 +9,7 @@ import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
 import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteServer
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
+import com.projectcitybuild.pcbridge.runtime.connection.OnlinePlayersReporter
 import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeLifecycle
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
@@ -63,6 +64,7 @@ class PCBridgeApplication(
     private val discordBridgeLifecycle: DiscordBridgeLifecycle,
     private val sessionHandover: SessionHandover,
     private val statsCollector: StatsCollector,
+    private val onlinePlayersReporter: OnlinePlayersReporter,
     private val reliableEventOutbox: ReliableEventOutbox,
     private val closePersistenceStore: () -> Unit,
     private val discordSend: DiscordSend,
@@ -164,6 +166,7 @@ class PCBridgeApplication(
         discordBridgeLifecycle.start(announce = handover == null)
 
         statsCollector.start()
+        onlinePlayersReporter.start()
 
         httpServer.start()
         httpServerStarted = true

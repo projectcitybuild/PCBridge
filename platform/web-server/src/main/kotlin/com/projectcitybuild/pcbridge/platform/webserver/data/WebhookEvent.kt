@@ -32,5 +32,8 @@ sealed class WebhookEvent {
         val playerUUIDs: List<UUID>,
         val category: MailCategory,
         val senderName: String,
-    ): WebhookEvent()
+    ): WebhookEvent() {
+        // Webhooks are logged. Log the count, not every UUID of a large announcement.
+        override fun toString() = "PlayerMailReceived(players=${playerUUIDs.size}, category=$category, senderName=$senderName)"
+    }
 }

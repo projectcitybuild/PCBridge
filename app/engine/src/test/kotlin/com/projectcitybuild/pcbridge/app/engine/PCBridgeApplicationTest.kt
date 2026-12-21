@@ -8,6 +8,7 @@ import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
 import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteServer
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
+import com.projectcitybuild.pcbridge.runtime.connection.OnlinePlayersReporter
 import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeLifecycle
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
@@ -158,6 +159,7 @@ class PCBridgeApplicationTest {
             f.integrationRegistrar,
             f.discordBridgeLifecycle,
             f.statsCollector,
+            f.onlinePlayersReporter,
             f.httpServer,
             f.voteServer,
         )
@@ -167,6 +169,7 @@ class PCBridgeApplicationTest {
         order.verify(f.integrationRegistrar).enable(emptyList())
         order.verify(f.discordBridgeLifecycle).start(announce = true)
         order.verify(f.statsCollector).start()
+        order.verify(f.onlinePlayersReporter).start()
         order.verify(f.httpServer).start()
         order.verify(f.voteServer).start()
         order.verify(f.httpServer).acceptIngress()
@@ -418,6 +421,7 @@ class PCBridgeApplicationTest {
         val integrationRegistrar = mock<PaperIntegrationRegistrar>()
         val discordBridgeLifecycle = mock<DiscordBridgeLifecycle>()
         val statsCollector = mock<StatsCollector>()
+        val onlinePlayersReporter = mock<OnlinePlayersReporter>()
         val reliableEventOutbox = mock<ReliableEventOutbox>()
         val discordSend = mock<DiscordSend>()
         val httpServer = mock<HttpServer>()
@@ -437,6 +441,7 @@ class PCBridgeApplicationTest {
             discordBridgeLifecycle = discordBridgeLifecycle,
             sessionHandover = sessionHandover,
             statsCollector = statsCollector,
+            onlinePlayersReporter = onlinePlayersReporter,
             reliableEventOutbox = reliableEventOutbox,
             closePersistenceStore = {},
             discordSend = discordSend,
@@ -455,6 +460,7 @@ class PCBridgeApplicationTest {
             integrationRegistrar,
             discordBridgeLifecycle,
             statsCollector,
+            onlinePlayersReporter,
             reliableEventOutbox,
             httpServer,
             voteServer,
@@ -473,6 +479,7 @@ class PCBridgeApplicationTest {
         val integrationRegistrar: PaperIntegrationRegistrar,
         val discordBridgeLifecycle: DiscordBridgeLifecycle,
         val statsCollector: StatsCollector,
+        val onlinePlayersReporter: OnlinePlayersReporter,
         val reliableEventOutbox: ReliableEventOutbox,
         val httpServer: HttpServer,
         val voteServer: VoteServer,

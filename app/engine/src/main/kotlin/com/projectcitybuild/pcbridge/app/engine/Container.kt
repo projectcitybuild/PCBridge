@@ -131,6 +131,7 @@ private class ApplicationCompositionRoot(
         discordBridgeLifecycle = get<DiscordBridgeLifecycle>(),
         sessionHandover = get(),
         statsCollector = get(),
+        onlinePlayersReporter = get(),
         reliableEventOutbox = get(),
         closePersistenceStore = { get<SqlitePersistenceStore>().close() },
         discordSend = get(),

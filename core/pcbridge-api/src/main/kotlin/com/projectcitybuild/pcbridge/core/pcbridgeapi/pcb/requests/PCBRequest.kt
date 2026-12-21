@@ -3,6 +3,7 @@ package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests
 import com.google.gson.JsonElement
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionBatchRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.ItemTextAuditEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.OnlinePlayersRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.HomesMinecraftPlayerHomeLimit200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildIndex200Response
@@ -45,6 +46,17 @@ internal interface PCBRequest {
         @Field("uuid") uuid: String,
         @Field("ip") ip: String?,
     ): MinecraftConnectionAuthData
+
+    @POST("v3/server/connection/start")
+    @FormUrlEncoded
+    suspend fun connectionStart(
+        @Field("uuid") uuid: String,
+    )
+
+    @POST("v3/server/players/online")
+    suspend fun reportOnlinePlayers(
+        @Body request: OnlinePlayersRequest,
+    )
 
     @POST("v3/server/connection/end")
     @FormUrlEncoded

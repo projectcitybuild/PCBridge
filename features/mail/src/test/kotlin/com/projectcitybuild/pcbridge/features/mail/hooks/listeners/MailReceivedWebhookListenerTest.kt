@@ -10,7 +10,6 @@ import org.bukkit.Server
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -25,7 +24,9 @@ class MailReceivedWebhookListenerTest {
     private val otherPlayer = onlinePlayer(canUseMail = true)
 
     init {
-        doReturn(listOf(recipient, recipientWithoutPermission, otherPlayer)).whenever(server).onlinePlayers
+        listOf(recipient, recipientWithoutPermission, otherPlayer).forEach { player ->
+            whenever(server.getPlayer(player.uniqueId)).thenReturn(player)
+        }
     }
 
     @Test
