@@ -1,6 +1,5 @@
 package com.projectcitybuild.pcbridge.platform.paper.scheduling
 
-import com.github.shynixn.mccoroutine.bukkit.asyncDispatcher
 import com.projectcitybuild.pcbridge.core.utils.Cancellable
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.logging.log
@@ -24,7 +23,9 @@ import kotlin.time.Duration.Companion.seconds
 
 class SpigotTimer(
     plugin: JavaPlugin,
-    context: CoroutineContext = plugin.asyncDispatcher,
+    // The timer cancels its jobs in onDisable, when the plugin is disabled
+    // already. Thus the dispatcher must not need an enabled plugin.
+    context: CoroutineContext = EnabledPluginDispatcher.async(plugin),
     private val errorTracker: ErrorTracker,
 ) {
     private val lock = Any()
