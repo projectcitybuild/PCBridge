@@ -6,19 +6,16 @@ import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.features.mail.domain.repositories.MailRepository
 import com.projectcitybuild.pcbridge.features.mail.hooks.dialogs.SendMailDialog
 import com.projectcitybuild.pcbridge.features.mail.mailTracer
-import com.projectcitybuild.pcbridge.platform.paper.extensions.onlinePlayer
 import com.projectcitybuild.pcbridge.runtime.listeners.traced
 import io.papermc.paper.connection.PlayerGameConnection
 import io.papermc.paper.event.player.PlayerCustomClickEvent
 import kotlinx.coroutines.CancellationException
 import net.kyori.adventure.dialog.DialogLike
 import net.kyori.adventure.text.Component
-import org.bukkit.Server
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 
 class SendMailDialogListener(
-    private val server: Server,
     private val mailRepository: MailRepository,
     private val createDialog: (String?, String?, String?, Component?) -> DialogLike = SendMailDialog::build,
 ) : Listener {
@@ -51,7 +48,7 @@ class SendMailDialogListener(
             return@traced
         }
 
-        val recipientUUID = try {
+        try {
             mailRepository.send(
                 senderUUID = sender.uniqueId,
                 recipientName = recipientName,
@@ -78,11 +75,7 @@ class SendMailDialogListener(
             return@traced
         }
 
+        // PCB tells the recipient with a webhook, on whichever server they are online
         sender.sendMessage(l10n.mail.mailSent(recipientName))
-
-        server
-            .onlinePlayer(uuid = recipientUUID)
-            ?.takeIf { it.uniqueId != sender.uniqueId }
-            ?.sendMessage(l10n.mail.newMailReceived(sender.name))
     }
 }

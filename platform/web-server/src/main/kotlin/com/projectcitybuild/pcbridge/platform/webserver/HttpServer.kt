@@ -3,6 +3,7 @@ package com.projectcitybuild.pcbridge.platform.webserver
 import com.projectcitybuild.pcbridge.core.http.serialization.gson.LocalDateTimeTypeAdapter
 import com.projectcitybuild.pcbridge.platform.webserver.data.HttpServerConfig
 import com.projectcitybuild.pcbridge.platform.webserver.routes.ipBanRoute
+import com.projectcitybuild.pcbridge.platform.webserver.routes.mailReceivedRoute
 import com.projectcitybuild.pcbridge.platform.webserver.routes.playerSyncRoute
 import com.projectcitybuild.pcbridge.platform.webserver.routes.syncConfigRoute
 import com.projectcitybuild.pcbridge.platform.webserver.routes.syncWarpRoute
@@ -126,6 +127,7 @@ fun Application.configureRouting(webhookDelegate: WebhookDelegate) {
             ipBanRoute(webhookDelegate)
             syncConfigRoute(webhookDelegate)
             syncWarpRoute(webhookDelegate)
+            mailReceivedRoute(webhookDelegate)
         }
     }
 }

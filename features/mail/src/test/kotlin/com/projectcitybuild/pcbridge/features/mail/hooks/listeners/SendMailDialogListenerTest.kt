@@ -9,12 +9,10 @@ import io.papermc.paper.event.player.PlayerCustomClickEvent
 import kotlinx.coroutines.test.runTest
 import net.kyori.adventure.dialog.DialogLike
 import net.kyori.adventure.key.Key
-import org.bukkit.Server
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
-import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -22,10 +20,8 @@ import org.mockito.kotlin.whenever
 import java.util.UUID
 
 class SendMailDialogListenerTest {
-    private val server = mock<Server>()
     private val repository = mock<MailRepository>()
     private val sender = mock<Player>()
-    private val recipient = mock<Player>()
     private val connection = mock<PlayerGameConnection>()
     private val response = mock<DialogResponseView>()
     private val event = mock<PlayerCustomClickEvent>()
@@ -33,7 +29,6 @@ class SendMailDialogListenerTest {
     private val recipientUUID = UUID.randomUUID()
     private var reshownDialog: List<Any?>? = null
     private val listener = SendMailDialogListener(
-        server = server,
         mailRepository = repository,
         createDialog = { name, subject, body, error ->
             reshownDialog = listOf(name, subject, body, error)
@@ -48,7 +43,6 @@ class SendMailDialogListenerTest {
         whenever(connection.player).thenReturn(sender)
         whenever(sender.uniqueId).thenReturn(senderUUID)
         whenever(sender.name).thenReturn("Notch")
-        whenever(recipient.uniqueId).thenReturn(recipientUUID)
     }
 
     @Test
@@ -61,15 +55,13 @@ class SendMailDialogListenerTest {
     }
 
     @Test
-    fun `sends trimmed mail and notifies an online recipient`() = runTest {
+    fun `sends trimmed mail`() = runTest {
         submit(recipient = " Steve ", subject = " Hi ", body = " Hello there ")
         whenever(repository.send(senderUUID, "Steve", "Hi", "Hello there")).thenReturn(recipientUUID)
-        doReturn(listOf(sender, recipient)).whenever(server).onlinePlayers
 
         listener.onPlayerCustomClickEvent(event)
 
         verify(sender).sendMessage(l10n.mail.mailSent("Steve"))
-        verify(recipient).sendMessage(l10n.mail.newMailReceived("Notch"))
     }
 
     @Test

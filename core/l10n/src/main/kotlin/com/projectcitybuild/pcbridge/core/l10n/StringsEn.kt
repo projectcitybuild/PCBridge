@@ -357,7 +357,7 @@ class StringsEn {
         val noMailFound = mm("<${Hex.SECONDARY}>You have no mail</${Hex.SECONDARY}>")
 
         fun inboxItem(
-            subject: String,
+            subject: Component,
             sender: String,
             receivedAt: String,
             isUnread: Boolean,
@@ -378,7 +378,7 @@ class StringsEn {
                 "tag",
                 if (isAnnouncement) mm("<${Hex.LINK}>[Announcement]</${Hex.LINK}> ") else Component.empty(),
             ),
-            Placeholder.unparsed("subject", subject),
+            Placeholder.component("subject", subject),
             Placeholder.unparsed("sender", sender),
             Placeholder.unparsed("received-at", receivedAt),
         )
@@ -386,20 +386,20 @@ class StringsEn {
         val inboxItemHover = Component.text("Click to read")
 
         fun mailContent(
-            subject: String,
+            subject: Component,
             sender: String,
             receivedAt: String,
-            body: String,
+            body: Component,
         ) = mm(
             "<${Hex.SECONDARY}>--- <${Hex.DYNAMIC}><subject></${Hex.DYNAMIC}> ---</${Hex.SECONDARY}><newline>" +
                 "<${Hex.SECONDARY}>From: <${Hex.DYNAMIC}><sender></${Hex.DYNAMIC}></${Hex.SECONDARY}><newline>" +
                 "<${Hex.SECONDARY}>Received: <${Hex.DYNAMIC}><received-at></${Hex.DYNAMIC}></${Hex.SECONDARY}><newline>" +
-                "<newline><${Hex.DYNAMIC}><body></${Hex.DYNAMIC}><newline><newline>" +
+                "<newline><white><body></white><newline><newline>" +
                 "<${Hex.SECONDARY}>---</${Hex.SECONDARY}> <back>",
-            Placeholder.unparsed("subject", subject),
+            Placeholder.component("subject", subject),
             Placeholder.unparsed("sender", sender),
             Placeholder.unparsed("received-at", receivedAt),
-            Placeholder.unparsed("body", body),
+            Placeholder.component("body", body),
             Placeholder.component("back", backToInboxButton),
         )
 
@@ -414,6 +414,11 @@ class StringsEn {
         fun newMailReceived(sender: String) = mm(
             "<${Hex.WARNING}>You received new mail from <${Hex.DYNAMIC}><sender></${Hex.DYNAMIC}></${Hex.WARNING}> <button>",
             Placeholder.unparsed("sender", sender),
+            Placeholder.component("button", viewInboxButton),
+        )
+
+        val newAnnouncementReceived get() = mm(
+            "<${Hex.WARNING}>There is a new announcement</${Hex.WARNING}> <button>",
             Placeholder.component("button", viewInboxButton),
         )
 

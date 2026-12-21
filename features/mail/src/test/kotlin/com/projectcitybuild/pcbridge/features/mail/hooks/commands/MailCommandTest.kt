@@ -95,14 +95,14 @@ class MailCommandTest {
     }
 
     @Test
-    fun `read shows the mail content`() = runTest {
+    fun `read shows the mail content formatted with MiniMessage`() = runTest {
         whenever(repository.read(playerId, 7)).thenReturn(
             PlayerMailApiData(
                 id = 7,
                 category = MailCategory.direct,
                 sender = "Notch",
                 subject = "Hi",
-                body = "<red>Not parsed</red>",
+                body = "<red>Red text</red> <click:run_command:'/op Notch'>Click</click>",
                 readAt = "2026-12-20T11:00:00.000000Z",
                 receivedAt = "2026-12-20T10:00:00.000000Z",
             ),
@@ -110,9 +110,11 @@ class MailCommandTest {
 
         runCommand(this, "mail read 7")
 
-        val text = PlainTextComponentSerializer.plainText().serialize(sentMessage())
+        val message = sentMessage()
+        val text = PlainTextComponentSerializer.plainText().serialize(message)
         assertTrue(text.contains("From: Notch"), text)
-        assertTrue(text.contains("<red>Not parsed</red>"), text)
+        assertTrue(text.contains("Red text <click:run_command:'/op Notch'>Click</click>"), text)
+        assertEquals(listOf("/mail list"), clickCommands(message))
     }
 
     @Test

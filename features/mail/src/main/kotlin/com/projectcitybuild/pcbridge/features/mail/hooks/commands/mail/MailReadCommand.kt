@@ -4,6 +4,7 @@ import com.projectcitybuild.pcbridge.core.l10n.checkNotNullLocalized
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.features.mail.domain.repositories.MailRepository
 import com.projectcitybuild.pcbridge.features.mail.domain.services.MailDateFormatter
+import com.projectcitybuild.pcbridge.features.mail.domain.services.MailMiniMessage
 import com.projectcitybuild.pcbridge.features.mail.mailTracer
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
@@ -40,10 +41,10 @@ class MailReadCommand(
 
         player.sendMessage(
             l10n.mail.mailContent(
-                subject = mail.subject,
+                subject = MailMiniMessage.parse(mail.subject),
                 sender = mail.sender,
                 receivedAt = mailDateFormatter.format(mail.receivedAt),
-                body = mail.body,
+                body = MailMiniMessage.parse(mail.body),
             ),
         )
     }

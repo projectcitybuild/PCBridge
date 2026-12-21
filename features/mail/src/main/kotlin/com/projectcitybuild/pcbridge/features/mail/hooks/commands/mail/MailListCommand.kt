@@ -5,6 +5,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MailCat
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerMailInboxData
 import com.projectcitybuild.pcbridge.features.mail.domain.repositories.MailRepository
 import com.projectcitybuild.pcbridge.features.mail.domain.services.MailDateFormatter
+import com.projectcitybuild.pcbridge.features.mail.domain.services.MailMiniMessage
 import com.projectcitybuild.pcbridge.features.mail.mailTracer
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
@@ -74,7 +75,7 @@ class MailListCommand(
 
     private fun inboxItem(mail: PlayerMailInboxData) = l10n.mail
         .inboxItem(
-            subject = mail.subject,
+            subject = MailMiniMessage.parse(mail.subject),
             sender = mail.sender,
             receivedAt = mailDateFormatter.format(mail.receivedAt),
             isUnread = mail.readAt == null,

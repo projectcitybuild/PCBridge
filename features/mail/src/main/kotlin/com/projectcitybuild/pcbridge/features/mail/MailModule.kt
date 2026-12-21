@@ -7,6 +7,7 @@ import com.projectcitybuild.pcbridge.features.mail.hooks.commands.MailCommand
 import com.projectcitybuild.pcbridge.features.mail.hooks.commands.mail.MailListCommand
 import com.projectcitybuild.pcbridge.features.mail.hooks.commands.mail.MailReadCommand
 import com.projectcitybuild.pcbridge.features.mail.hooks.commands.mail.MailSendCommand
+import com.projectcitybuild.pcbridge.features.mail.hooks.listeners.MailReceivedWebhookListener
 import com.projectcitybuild.pcbridge.features.mail.hooks.listeners.SendMailDialogListener
 import com.projectcitybuild.pcbridge.features.mail.hooks.listeners.UnreadMailJoinListener
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
@@ -20,6 +21,7 @@ val mailModule =
             listeners(
                 get<SendMailDialogListener>(),
                 get<UnreadMailJoinListener>(),
+                get<MailReceivedWebhookListener>(),
             )
         }
 
@@ -58,12 +60,15 @@ val mailModule =
 
         factory {
             SendMailDialogListener(
-                server = get(),
                 mailRepository = get(),
             )
         }
 
         factory {
             UnreadMailJoinListener(mailRepository = get())
+        }
+
+        factory {
+            MailReceivedWebhookListener(server = get())
         }
     }
