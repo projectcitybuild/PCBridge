@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.features.audit.domain.services
 
 import com.google.gson.Gson
+import com.google.gson.JsonParseException
 import com.projectcitybuild.pcbridge.core.filestorage.FileStorage
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
@@ -38,7 +39,8 @@ class CommandExecutionAuditService(
     private var migrationWorker: Job? = scope.launch { retryLegacyMigration() }
 
     suspend fun record(event: CommandExecutionEvent) {
-        migrateLegacyEvents()
+        // The worker migrates the legacy file. A problem with that file must not
+        // prevent the audit of new commands.
         outbox.enqueue(event.toOutboxEvent())
     }
 
@@ -64,13 +66,30 @@ class CommandExecutionAuditService(
     private suspend fun migrateLegacyEvents() = migrationMutex.withLock {
         if (!outboxFile.exists()) return@withLock
 
-        val events = withContext(Dispatchers.IO) {
-            storage.read(outboxFile) ?: error("Legacy command execution audit outbox is invalid")
+        val events = try {
+            storage.read(outboxFile)
+        } catch (failure: JsonParseException) {
+            logSync.error(failure) { "The legacy command execution audit file is not valid JSON" }
+            null
+        }
+        if (events == null) {
+            moveCorruptFileAside()
+            return@withLock
         }
         events.forEach { event -> outbox.enqueue(event.toOutboxEvent()) }
         withContext(Dispatchers.IO) {
             Files.deleteIfExists(outboxFile.toPath())
         }
+    }
+
+    /**
+     * Keeps the file, so that a person can recover the events. A new migration
+     * attempt cannot read it.
+     */
+    private suspend fun moveCorruptFileAside() = withContext(Dispatchers.IO) {
+        val target = outboxFile.resolveSibling("${outboxFile.name}.corrupt")
+        Files.move(outboxFile.toPath(), target.toPath())
+        logSync.error { "Could not migrate the legacy command execution audit file. Moved it to $target" }
     }
 
     private fun CommandExecutionEvent.toOutboxEvent(): OutboxEvent {

@@ -6,6 +6,7 @@ import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -92,6 +93,44 @@ class CommandExecutionAuditServiceTest {
         service.onShutdown(ShutdownReason.SERVER_STOP)
 
         assertEquals(listOf(commandEvent), storage().read(file))
+    }
+
+    @Test
+    fun `new events are stored when the legacy file cannot be migrated`() = runBlocking<Unit> {
+        val file = tempDir.resolve("blocked-outbox.json").toFile()
+        val legacy = event()
+        val new = event()
+        storage().write(file, listOf(legacy))
+        val stored = CopyOnWriteArrayList<UUID>()
+        val outbox = mock<ReliableEventOutbox>()
+        whenever(outbox.enqueue(any())).thenAnswer {
+            val id = it.getArgument<OutboxEvent>(0).id
+            check(id.toString() != legacy.id) { "The legacy event is not accepted" }
+            stored += id
+            Unit
+        }
+        val service = service(file, outbox)
+
+        service.record(new)
+        service.onShutdown(ShutdownReason.SERVER_STOP)
+
+        assertEquals(listOf(UUID.fromString(new.id)), stored)
+    }
+
+    @Test
+    fun `corrupt legacy file is moved aside and kept`() = runBlocking<Unit> {
+        listOf("{not json", "").forEachIndexed { index, content ->
+            val file = tempDir.resolve("corrupt-$index.json").toFile()
+            file.writeText(content)
+            val service = service(file, mock<ReliableEventOutbox>())
+
+            withTimeout(5.seconds) {
+                while (file.exists()) delay(1.milliseconds)
+            }
+            service.onShutdown(ShutdownReason.SERVER_STOP)
+
+            assertEquals(content, tempDir.resolve("corrupt-$index.json.corrupt").toFile().readText())
+        }
     }
 
     private fun service(
