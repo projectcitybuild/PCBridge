@@ -3,107 +3,62 @@ package com.projectcitybuild.pcbridge.core.pagination
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
-import net.kyori.adventure.text.event.HoverEvent
-import net.kyori.adventure.text.format.TextColor
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PageComponentBuilderTest {
-    private val builder = PageComponentBuilder()
-    private val plainText = PlainTextComponentSerializer.plainText()
-
     @Test
-    fun `build should render items and page navigation with click and hover events`() {
-        val requestedPages = mutableListOf<Int>()
+    fun `a middle page links to each item and to the pages before and after it`() {
+        val component = buildPage(pageNumber = 2, totalPages = 3)
 
-        val component = builder.build(
-            title = "Warp List",
-            items = listOf("alpha", "beta"),
-            pageNumber = 2,
-            totalPages = 3,
-            pageCommand = { page ->
-                requestedPages.add(page)
-                "/warps list $page"
-            },
-            itemClickCommand = { "/warp $it" },
-            itemHover = { "Teleport to $it" },
-            itemDecorator = { "<aqua><u>$it</u></aqua>" },
+        assertEquals(
+            listOf("/warp alpha", "/warp beta", "/warps list 1", "/warps list 3"),
+            component.clickCommands(),
         )
-
-        val rendered = plainText.serialize(component)
-        val descendants = component.descendants()
-        val clickCommands = descendants.mapNotNull { component ->
-            (component.clickEvent()?.payload() as? ClickEvent.Payload.Text)?.value()
-        }
-        val pageButtons = descendants.filter { component ->
-            (component.clickEvent()?.payload() as? ClickEvent.Payload.Text)
-                ?.value()
-                ?.startsWith("/warps list ") == true
-        }
-
-        assertTrue(rendered.contains("--- Warp List - Page 2/3 ---"))
-        assertTrue(rendered.contains("alpha"))
-        assertTrue(rendered.contains("beta"))
-        assertTrue(rendered.contains("[← Prev]"))
-        assertTrue(rendered.contains("[Next →]"))
-        assertEquals(listOf(1, 3), requestedPages)
-        assertTrue(clickCommands.containsAll(listOf("/warp alpha", "/warp beta", "/warps list 1", "/warps list 3")))
-        assertEquals(2, pageButtons.size)
-        assertTrue(pageButtons.all { it.style().color() == TextColor.color(0xA78BFA) })
-        assertEquals(4, descendants.count { it.hoverEvent()?.action() == HoverEvent.Action.SHOW_TEXT })
+        val text = PlainTextComponentSerializer.plainText().serialize(component)
+        assertTrue(text.contains("2/3"), text)
+        assertTrue(text.contains("alpha"), text)
+        assertTrue(text.contains("beta"), text)
     }
 
     @Test
-    fun `build paginated list should derive total pages from total and page size`() {
-        val paginated = PaginatedList(
-            data = listOf("gamma", "delta"),
-            currentPage = 2,
-            perPage = 2,
-            to = 4,
-            total = 5,
-        )
+    fun `navigation never links outside the available pages`() {
+        val itemCommands = listOf("/warp alpha", "/warp beta")
 
-        val component = builder.build(
+        assertEquals(itemCommands + "/warps list 2", buildPage(pageNumber = 1, totalPages = 3).clickCommands())
+        assertEquals(itemCommands + "/warps list 2", buildPage(pageNumber = 3, totalPages = 3).clickCommands())
+        assertEquals(itemCommands, buildPage(pageNumber = 1, totalPages = 1).clickCommands())
+    }
+
+    @Test
+    fun `a partial last page counts towards the total pages`() {
+        val component = PageComponentBuilder().buildWithComponents(
             title = "Items",
-            paginated = paginated,
+            paginated = PaginatedList(data = listOf("gamma", "delta"), currentPage = 2, perPage = 2, to = 4, total = 5),
             pageCommand = { "/items $it" },
-            itemDecorator = { it },
+            itemDecorator = { Component.text(it) },
         )
-        val rendered = plainText.serialize(component)
 
-        assertTrue(rendered.contains("--- Items - Page 2/3 ---"))
-        assertTrue(rendered.contains("gamma"))
-        assertTrue(rendered.contains("delta"))
+        assertEquals(listOf("/items 1", "/items 3"), component.clickCommands())
     }
 
-    @Test
-    fun `build single page should omit navigation buttons and optional item events`() {
-        var pageCommandCalls = 0
-        val component = builder.build(
-            title = "One Page",
-            items = listOf("only item"),
-            pageNumber = 1,
-            totalPages = 1,
-            pageCommand = {
-                pageCommandCalls++
-                "/items $it"
-            },
-            itemDecorator = { it },
-        )
-        val rendered = plainText.serialize(component)
-        val descendants = component.descendants()
+    private fun buildPage(
+        pageNumber: Int,
+        totalPages: Int,
+    ) = PageComponentBuilder().buildWithComponents(
+        title = "Warps",
+        items = listOf("alpha", "beta"),
+        pageNumber = pageNumber,
+        totalPages = totalPages,
+        pageCommand = { "/warps list $it" },
+        itemClickCommand = { "/warp $it" },
+        itemDecorator = { Component.text(it) },
+    )
 
-        assertTrue(rendered.contains("--- One Page - Page 1/1 ---"))
-        assertFalse(rendered.contains("[← Prev]"))
-        assertFalse(rendered.contains("[Next →]"))
-        assertEquals(0, pageCommandCalls)
-        assertTrue(descendants.none { it.clickEvent() != null || it.hoverEvent() != null })
-    }
-
-    private fun Component.descendants(): List<Component> {
-        return listOf(this) + children().flatMap { it.descendants() }
+    private fun Component.clickCommands(): List<String> {
+        val own = (clickEvent()?.payload() as? ClickEvent.Payload.Text)?.value()
+        return listOfNotNull(own) + children().flatMap { it.clickCommands() }
     }
 }

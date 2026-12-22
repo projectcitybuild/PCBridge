@@ -25,6 +25,8 @@ class WorldTimeInputParserTest {
     fun `parses signed relative ticks and durations`() {
         assertEquals(ParsedTime(50L, true), parser.parse("+50"))
         assertEquals(ParsedTime(-50L, true), parser.parse("-50"))
+        assertEquals(ParsedTime(1_000L, true), parser.parse("+1h"))
+        assertEquals(ParsedTime(-24_000L, true), parser.parse("-1d"))
         assertEquals(ParsedTime(48_000L, false), parser.parse("2d"))
         assertEquals(ParsedTime(3_000L, false), parser.parse("3h"))
         assertEquals(ParsedTime(2_400L, false), parser.parse("2m"))

@@ -11,6 +11,12 @@ import com.projectcitybuild.pcbridge.app.paperplugin.commands.MirroredCommand
 import com.projectcitybuild.pcbridge.app.paperplugin.commands.literal
 import com.projectcitybuild.pcbridge.app.paperplugin.commands.toEngineCommand
 import io.papermc.paper.command.brigadier.CommandSourceStack
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import net.kyori.adventure.text.Component
 import org.bukkit.command.CommandSender
@@ -23,7 +29,9 @@ import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import java.util.logging.Logger
+import kotlin.time.Duration.Companion.seconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class EngineRuntimeTest {
     private val events = mutableListOf<String>()
     private val source = mock<CommandSourceStack> {
@@ -34,6 +42,8 @@ class EngineRuntimeTest {
         override val label: String,
         private val startFailure: Throwable? = null,
         withExtraCommand: Boolean = false,
+        private val whileStarting: suspend () -> Unit = {},
+        private val whileStopping: suspend () -> Unit = {},
     ) : LoadedEngine,
         PreparedEngine {
         override val prepared: PreparedEngine = this
@@ -53,11 +63,13 @@ class EngineRuntimeTest {
 
         override suspend fun start(handover: EngineHandover?) {
             events.add("$label:start" + (handover?.let { "(${it.values["sessions"]})" } ?: ""))
+            whileStarting()
             startFailure?.let { throw it }
         }
 
         override suspend fun stop(reason: StopReason) {
             events.add("$label:stop" + if (reason == StopReason.SWAP) "(swap)" else "")
+            whileStopping()
         }
 
         override fun handover() = EngineHandover(mapOf("sessions" to "from-$label"))
@@ -138,6 +150,7 @@ class EngineRuntimeTest {
         assertEquals(listOf("cleanUp", "register", "v1:start"), events)
         assertEquals(listOf("ping"), registered.map { it.node.literal })
         assertTrue(mirror.isBound)
+        assertTrue(runtime.isEngineActive)
     }
 
     @Test
@@ -205,7 +218,7 @@ class EngineRuntimeTest {
         val result = runtime.hotReload()
 
         assertTrue(result is HotReloadResult.CommandsChanged)
-        assertEquals(listOf("/extra [executes]"), (result as HotReloadResult.CommandsChanged).diff.added)
+        assertTrue((result as HotReloadResult.CommandsChanged).diff.added.single().startsWith("/extra"))
         assertEquals(listOf("v2:discard", "v2:closeClassLoader", "v2:deleteFiles"), events)
 
         events.clear()
@@ -313,16 +326,6 @@ class EngineRuntimeTest {
     }
 
     @Test
-    fun `enable starts the first engine without a handover`() = runTest {
-        provider.newest.add { FakeEngine("v1") }
-
-        runtime.enable { }
-
-        assertTrue("v1:start" in events)
-        assertTrue(runtime.isEngineActive)
-    }
-
-    @Test
     fun `hot reload gives an empty handover when the old engine cannot give one`() = runTest {
         val old = object : LoadedEngine by FakeEngine("v1") {
             override val prepared: PreparedEngine = object : PreparedEngine by FakeEngine("v1") {
@@ -338,5 +341,57 @@ class EngineRuntimeTest {
 
         assertEquals(HotReloadResult.Swapped("v2", stopFailure = null), result)
         assertTrue("v2:start(null)" in events)
+    }
+
+    @Test
+    fun `a second hot reload is refused while a hot reload is in progress`() = runTest {
+        val allowStart = CompletableDeferred<Unit>()
+        enableWith(FakeEngine("v1"))
+        provider.newest.add { FakeEngine("v2", whileStarting = { allowStart.await() }) }
+        provider.newest.add { FakeEngine("v3") }
+        val first = async { runtime.hotReload() }
+        runCurrent()
+
+        val second = runtime.hotReload()
+        allowStart.complete(Unit)
+
+        assertEquals(HotReloadResult.InProgress, second)
+        assertEquals(HotReloadResult.Swapped("v2", stopFailure = null), first.await())
+        assertTrue(events.none { it.startsWith("v3") })
+    }
+
+    @Test
+    fun `cancellation of a hot reload does not leave the server without an engine`() = runTest {
+        val allowStop = CompletableDeferred<Unit>()
+        enableWith(FakeEngine("v1", whileStopping = { allowStop.await() }))
+        provider.newest.add { FakeEngine("v2", whileStarting = { delay(1.seconds) }) }
+        val reload = launch { runtime.hotReload() }
+        runCurrent()
+        reload.cancel()
+        allowStop.complete(Unit)
+        reload.join()
+
+        assertTrue(runtime.isEngineActive)
+        events.clear()
+        dispatcher.execute("ping", source)
+        assertEquals(listOf("v2:ping"), events)
+    }
+
+    @Test
+    fun `disable stops an engine that a hot reload is starting`() = runTest {
+        val allowStart = CompletableDeferred<Unit>()
+        enableWith(FakeEngine("v1"))
+        provider.newest.add { FakeEngine("v2", whileStarting = { allowStart.await() }) }
+        val reload = launch { runtime.hotReload() }
+        runCurrent()
+
+        runtime.disable()
+        val eventsAfterDisable = events.toList()
+        // The reload cannot be cancelled. Complete it before the assertions.
+        allowStart.complete(Unit)
+        reload.join()
+
+        assertTrue("v2:stop" in eventsAfterDisable)
+        assertTrue("v2:closeClassLoader" in eventsAfterDisable)
     }
 }

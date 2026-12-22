@@ -3,84 +3,65 @@ package com.projectcitybuild.pcbridge.platform.paper.listeners
 import com.github.shynixn.mccoroutine.bukkit.registerSuspendingEvents
 import org.bukkit.Server
 import org.bukkit.event.Event
-import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
 import org.bukkit.event.HandlerList
 import org.bukkit.event.Listener
 import org.bukkit.plugin.PluginManager
+import org.bukkit.plugin.RegisteredListener
 import org.bukkit.plugin.java.JavaPlugin
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 class SpigotListenerRegistryTest {
-    @Test
-    fun `register should register each listener with plugin manager`() {
-        val plugin = mock<JavaPlugin>()
-        val server = mock<Server>()
-        val pluginManager = mock<PluginManager>()
-        whenever(plugin.server).thenReturn(server)
-        whenever(server.pluginManager).thenReturn(pluginManager)
+    private val plugin = mock<JavaPlugin>()
+    private val pluginManager = mock<PluginManager>()
 
-        val registry = SpigotListenerRegistry(plugin)
-        val first = TestListener()
-        val second = TestListener()
-        val mccoroutine = mockStatic(
-            Class.forName("com.github.shynixn.mccoroutine.bukkit.MCCoroutineKt"),
-        )
-
-        mccoroutine.use { mccoroutine ->
-            registry.register(first, second)
-
-            mccoroutine.verify(
-                { pluginManager.registerSuspendingEvents(first, plugin) },
-                org.mockito.Mockito.times(1),
-            )
-            mccoroutine.verify(
-                { pluginManager.registerSuspendingEvents(second, plugin) },
-                org.mockito.Mockito.times(1),
-            )
-        }
+    @AfterEach
+    fun tearDown() {
+        TestEvent.handlerList.registeredListeners.forEach { TestEvent.handlerList.unregister(it) }
     }
 
     @Test
-    fun `unregister all should unregister only the listeners that the registry registered`() {
-        val plugin = mock<JavaPlugin>()
+    fun `unregister all keeps the listeners that the loader registered for the same plugin`() {
         val server = mock<Server>()
-        val pluginManager = mock<PluginManager>()
         whenever(plugin.server).thenReturn(server)
         whenever(server.pluginManager).thenReturn(pluginManager)
+        val loaderListener = object : Listener {}
+        val first = object : Listener {}
+        val second = object : Listener {}
+        addToHandlerList(loaderListener)
         val registry = SpigotListenerRegistry(plugin)
-        val first = TestListener()
-        val second = TestListener()
-        val mccoroutine = mockStatic(
-            Class.forName("com.github.shynixn.mccoroutine.bukkit.MCCoroutineKt"),
-        )
-        val handlerLists = mockStatic(HandlerList::class.java)
 
-        mccoroutine.use {
-            handlerLists.use { handlerLists ->
-                registry.register(first, second)
-                registry.unregisterAll()
-
-                handlerLists.verify { HandlerList.unregisterAll(first) }
-                handlerLists.verify { HandlerList.unregisterAll(second) }
-                handlerLists.verify({ HandlerList.unregisterAll(plugin) }, org.mockito.Mockito.never())
+        mockStatic(Class.forName("com.github.shynixn.mccoroutine.bukkit.MCCoroutineKt")).use { mccoroutine ->
+            listOf(first, second).forEach { listener ->
+                mccoroutine
+                    .`when`<Unit> { pluginManager.registerSuspendingEvents(listener, plugin) }
+                    .thenAnswer { addToHandlerList(listener) }
             }
+            registry.register(first, second)
         }
+        assertEquals(setOf(loaderListener, first, second), registeredListeners())
+
+        registry.unregisterAll()
+
+        assertEquals(setOf(loaderListener), registeredListeners())
     }
 
-    private class TestListener : Listener {
-        @EventHandler
-        fun onTestEvent(event: TestEvent) {}
-    }
+    private fun registeredListeners() = TestEvent.handlerList.registeredListeners.map { it.listener }.toSet()
+
+    private fun addToHandlerList(listener: Listener) = TestEvent.handlerList.register(
+        RegisteredListener(listener, { _, _ -> }, EventPriority.NORMAL, plugin, false),
+    )
 
     private class TestEvent : Event() {
-        override fun getHandlers(): HandlerList = HANDLERS
+        override fun getHandlers() = handlerList
 
         companion object {
-            @JvmStatic
-            private val HANDLERS = HandlerList()
+            val handlerList = HandlerList()
         }
     }
 }

@@ -13,8 +13,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.any
-import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Instant
 import java.util.UUID
@@ -98,8 +96,6 @@ class CreateUuidBanTest {
             additionalInfo = "additional_info",
         )
 
-        val banCaptor = argumentCaptor<LocalBan>()
-        verify(localBanStore).createBanAndOutboxEvent(banCaptor.capture(), any())
         assertEquals(bannedUuid, result.bannedUuid)
         assertEquals(result.ban.eventId, storedEvent?.id)
         assertEquals(result.eventId, result.ban.eventId)

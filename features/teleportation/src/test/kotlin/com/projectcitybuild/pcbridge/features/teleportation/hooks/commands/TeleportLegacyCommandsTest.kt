@@ -2,19 +2,21 @@ package com.projectcitybuild.pcbridge.features.teleportation.hooks.commands
 
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.exceptions.CommandSyntaxException
+import com.projectcitybuild.pcbridge.features.teleportation.FakeMinecraftDispatcher
 import com.projectcitybuild.pcbridge.features.teleportation.TeleportationPermissions
 import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportFlags
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportService
 import io.papermc.paper.command.brigadier.CommandSourceStack
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.bukkit.Server
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
-import org.bukkit.plugin.PluginManager
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
@@ -33,8 +35,6 @@ class TeleportLegacyCommandsTest {
 
     private val server = mock<Server>().also {
         whenever(it.onlinePlayers).thenReturn(listOf(player, target))
-        whenever(it.isPrimaryThread).thenReturn(true)
-        whenever(it.pluginManager).thenReturn(mock<PluginManager>())
     }
 
     private val source = mock<CommandSourceStack>()
@@ -44,10 +44,7 @@ class TeleportLegacyCommandsTest {
         whenever(it.hasPermission(any<String>())).thenReturn(true)
     }
 
-    private val plugin = mock<Plugin>().also {
-        whenever(it.server).thenReturn(server)
-        whenever(it.isEnabled).thenReturn(true)
-    }
+    private val plugin = mock<Plugin>()
 
     private val application = mock<TeleportService>()
     private val random = TeleportRandomCommand(plugin, application)
@@ -80,31 +77,9 @@ class TeleportLegacyCommandsTest {
         commands.forEach { root.addChild(it.literal()) }
     }
 
-    @Test
-    fun `all supported Essentials teleport names are independently registered roots`() {
-        val registered = commands.map { it.literal().name }.toSet()
-
-        assertTrue(
-            registered.containsAll(
-                setOf(
-                    "tpahere",
-                    "tpaccept",
-                    "tpyes",
-                    "tpdeny",
-                    "tpno",
-                    "tpcancel",
-                    "tpacancel",
-                    "tpo",
-                    "tpohere",
-                    "tphere",
-                    "tpall",
-                    "tppos",
-                    "back",
-                    "rtp",
-                ),
-            ),
-        )
-        assertEquals(registered.size, commands.size)
+    @BeforeEach
+    fun setUp() {
+        FakeMinecraftDispatcher.install(Dispatchers.Unconfined)
     }
 
     @Test
@@ -231,6 +206,8 @@ class TeleportLegacyCommandsTest {
             "tpahere Notch",
             "tpaccept",
             "tpaccept Notch",
+            "tpyes",
+            "tpno",
             "tpdeny",
             "tpdeny Notch",
             "tpcancel",

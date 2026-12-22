@@ -1,11 +1,13 @@
 package com.projectcitybuild.pcbridge.features.warps.hooks.commands
 
 import com.mojang.brigadier.CommandDispatcher
+import com.mojang.brigadier.exceptions.CommandSyntaxException
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKeyValues
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Warp
+import com.projectcitybuild.pcbridge.features.warps.WarpsPermissions
 import com.projectcitybuild.pcbridge.features.warps.domain.events.WarpCreateEvent
 import com.projectcitybuild.pcbridge.features.warps.domain.events.WarpDeleteEvent
 import com.projectcitybuild.pcbridge.features.warps.domain.repositories.WarpRepository
@@ -30,9 +32,11 @@ import org.bukkit.event.player.PlayerTeleportEvent
 import org.bukkit.plugin.Plugin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
@@ -101,7 +105,7 @@ class WarpCommandHandlersTest {
         }
 
     @Test
-    fun `WarpRenameCommand looks up the warp before building its rename dialog`() =
+    fun `WarpRenameCommand opens the rename dialog for the named warp`() =
         runTest {
             val executor = CoroutineScopeCommandTaskExecutor(this)
             whenever(repository.get("Market")).thenReturn(warp(name = "Market"))
@@ -117,7 +121,6 @@ class WarpCommandHandlersTest {
                 "warps rename Market",
             )
 
-            verify(repository).get("Market")
             assertEquals(17 to "Market", dialogBuiltFor)
         }
 
@@ -164,21 +167,36 @@ class WarpCommandHandlersTest {
         }
 
     @Test
-    fun `WarpsCommand executes its default list handler through the dispatcher`() =
+    fun `warps without a subcommand lists the first page`() =
         runTest {
             val executor = CoroutineScopeCommandTaskExecutor(this)
             whenever(repository.all(1, 15)).thenReturn(PaginatedList(emptyList(), 1, 15, 0, 0))
             val command = warpsCommand(executor)
 
-            assertEquals(
-                setOf("create", "delete", "list", "move", "rename"),
-                command.literal().children.map { it.name }.toSet(),
-            )
             runCommand(this, command, "warps")
 
             verify(repository).all(1, 15)
             verify(player).sendMessage(l10n.warps.noWarpsFound)
         }
+
+    @Test
+    fun `players who can only teleport cannot manage warps`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(player.hasPermission(any<String>())).thenAnswer {
+            it.getArgument<String>(0) == WarpsPermissions.TELEPORT.node
+        }
+
+        listOf(
+            "warps create Market",
+            "warps delete Market",
+            "warps move Market",
+            "warps rename Market",
+        ).forEach { input ->
+            assertThrows<CommandSyntaxException>(input) { runCommand(this, warpsCommand(executor), input) }
+        }
+
+        verifyNoInteractions(repository)
+    }
 
     private fun warpsCommand(
         executor: CoroutineScopeCommandTaskExecutor,

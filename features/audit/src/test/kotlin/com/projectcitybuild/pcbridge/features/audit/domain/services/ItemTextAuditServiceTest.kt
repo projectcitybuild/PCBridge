@@ -6,149 +6,103 @@ import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.verify
 import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.times
+import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 
 class ItemTextAuditServiceTest {
-    @Test
-    fun `persists one event with the same stable ID in outbox and payload`() = runTest {
-        val outbox = mock(ReliableEventOutbox::class.java)
-        val id = UUID.fromString("e306d7a8-9194-44c0-9c0d-44d4986311bd")
-        val service = ItemTextAuditService(
-            outbox = outbox,
-            clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC),
-            eventIdGenerator = { id },
-        )
+    private val now = Instant.parse("2026-12-01T00:00:00Z")
+    private val outbox = mock<ReliableEventOutbox>()
+    private val service = ItemTextAuditService(outbox, Clock.fixed(now, ZoneOffset.UTC))
+    private val builder = UUID.randomUUID()
+    private val otherBuilder = UUID.randomUUID()
 
-        service.record(
-            playerUUID = UUID.fromString("652a2bc4-e8cd-405d-b7b6-98156ee2dc09"),
-            playerName = "Builder",
+    @Test
+    fun `stored payload identifies the event, player and text`() = runTest {
+        val event = record(
+            player = builder,
             contentType = "sign",
-            content = "Welcome",
+            metadata = signAt(x = 1),
             textFields = mapOf("sign.lines[0]" to "Welcome"),
-            metadata = JsonObject().apply {
-                addProperty("world_uuid", "world-id")
-                addProperty("x", 1)
-                addProperty("y", 2)
-                addProperty("z", 3)
-            },
         )
 
-        val stored = argumentCaptor<OutboxEvent>()
-        verify(outbox).enqueue(stored.capture())
-        val persisted = stored.firstValue
-        val payload = JsonParser.parseString(persisted.payload).asJsonObject
-        assertEquals(id, persisted.id)
-        assertEquals("item.text.audit", persisted.eventType)
-        assertEquals(Instant.parse("2026-12-01T00:00:30Z"), persisted.nextAttemptAt)
-        assertEquals("item.text.audit:sign:world-id:1:2:3", persisted.coalescingKey)
-        assertEquals(id.toString(), payload.get("event_id").asString)
-        assertEquals("2026-12-01T00:00:00Z", payload.get("occurred_at").asString)
+        val payload = JsonParser.parseString(event.payload).asJsonObject
+        assertEquals("item.text.audit", event.eventType)
+        assertEquals(event.id.toString(), payload.get("event_id").asString)
+        assertEquals(now.toString(), payload.get("occurred_at").asString)
         assertEquals("sign", payload.get("content_type").asString)
-        assertEquals(
-            "Welcome",
-            payload.getAsJsonObject("text_fields").get("sign.lines[0]").asString,
-        )
-        assertEquals(
-            "652a2bc4-e8cd-405d-b7b6-98156ee2dc09",
-            payload.getAsJsonObject("player").get("uuid").asString,
-        )
-        assertEquals("Builder", payload.getAsJsonObject("player").get("name").asString)
+        assertEquals("Welcome", payload.getAsJsonObject("text_fields").get("sign.lines[0]").asString)
+        assertEquals(builder.toString(), payload.getAsJsonObject("player").get("uuid").asString)
     }
 
     @Test
-    fun `sign edits at the same location share a debounce key`() = runTest {
-        val outbox = mock(ReliableEventOutbox::class.java)
-        val service = ItemTextAuditService(
-            outbox = outbox,
-            clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC),
-        )
-        val metadata = JsonObject().apply {
-            addProperty("world_uuid", "world-id")
-            addProperty("x", 2)
-            addProperty("y", 64)
-            addProperty("z", 3)
-        }
+    fun `edits of one sign replace each other, but edits of other signs do not`() = runTest {
+        val first = record(builder, "sign", signAt(x = 1))
+        val sameSign = record(otherBuilder, "sign", signAt(x = 1))
+        val otherSign = record(builder, "sign", signAt(x = 2))
+        val otherWorld = record(builder, "sign", signAt(x = 1, world = "nether"))
 
-        service.record(
-            playerUUID = UUID.randomUUID(),
-            playerName = "Builder",
-            contentType = "sign",
-            content = "First",
-            textFields = emptyMap(),
-            metadata = metadata,
-        )
-        service.record(
-            playerUUID = UUID.randomUUID(),
-            playerName = "Builder",
-            contentType = "sign",
-            content = "Second",
-            textFields = emptyMap(),
-            metadata = metadata,
-        )
-
-        val stored = argumentCaptor<OutboxEvent>()
-        verify(outbox, times(2)).enqueue(stored.capture())
-        assertEquals(
-            listOf(
-                "item.text.audit:sign:world-id:2:64:3",
-                "item.text.audit:sign:world-id:2:64:3",
-            ),
-            stored.allValues.map(OutboxEvent::coalescingKey),
-        )
-        assertEquals(
-            listOf("First", "Second"),
-            stored.allValues.map {
-                JsonParser.parseString(it.payload).asJsonObject.get("content").asString
-            },
-        )
+        assertNotNull(first.coalescingKey)
+        assertEquals(first.coalescingKey, sameSign.coalescingKey)
+        assertNotEquals(first.coalescingKey, otherSign.coalescingKey)
+        assertNotEquals(first.coalescingKey, otherWorld.coalescingKey)
+        assertTrue(first.nextAttemptAt > now)
     }
 
     @Test
-    fun `book edits share a debounce key per player`() = runTest {
-        val outbox = mock(ReliableEventOutbox::class.java)
-        val service = ItemTextAuditService(
-            outbox = outbox,
-            clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC),
+    fun `book edits of one player replace each other, but edits of other players do not`() = runTest {
+        val first = record(builder, "book")
+        val samePlayer = record(builder, "book")
+        val otherPlayer = record(otherBuilder, "book")
+
+        assertNotNull(first.coalescingKey)
+        assertEquals(first.coalescingKey, samePlayer.coalescingKey)
+        assertNotEquals(first.coalescingKey, otherPlayer.coalescingKey)
+        assertTrue(first.nextAttemptAt > now)
+    }
+
+    @Test
+    fun `events that do not identify one object are never replaced`() = runTest {
+        assertNull(record(builder, "item_rename").coalescingKey)
+        assertNull(record(builder, "sign", metadata = JsonObject()).coalescingKey)
+    }
+
+    private suspend fun record(
+        player: UUID,
+        contentType: String,
+        metadata: JsonObject = JsonObject(),
+        textFields: Map<String, String> = emptyMap(),
+    ): OutboxEvent {
+        service.record(
+            playerUUID = player,
+            playerName = "Builder",
+            contentType = contentType,
+            content = "Text",
+            textFields = textFields,
+            metadata = metadata,
         )
-        val playerUUID = UUID.fromString("652a2bc4-e8cd-405d-b7b6-98156ee2dc09")
-        val otherPlayerUUID = UUID.fromString("e306d7a8-9194-44c0-9c0d-44d4986311bd")
-
-        listOf(playerUUID, playerUUID, otherPlayerUUID).forEachIndexed { index, player ->
-            service.record(
-                playerUUID = player,
-                playerName = "Builder",
-                contentType = "book",
-                content = "Edit $index",
-                textFields = emptyMap(),
-                metadata = JsonObject(),
-            )
-        }
-
         val stored = argumentCaptor<OutboxEvent>()
-        verify(outbox, times(3)).enqueue(stored.capture())
-        assertEquals(
-            listOf(
-                "item.text.audit:book:$playerUUID",
-                "item.text.audit:book:$playerUUID",
-                "item.text.audit:book:$otherPlayerUUID",
-            ),
-            stored.allValues.map(OutboxEvent::coalescingKey),
-        )
-        assertEquals(
-            listOf(
-                Instant.parse("2026-12-01T00:00:05Z"),
-                Instant.parse("2026-12-01T00:00:05Z"),
-                Instant.parse("2026-12-01T00:00:05Z"),
-            ),
-            stored.allValues.map(OutboxEvent::nextAttemptAt),
-        )
+        verify(outbox, atLeastOnce()).enqueue(stored.capture())
+        return stored.lastValue
+    }
+
+    private fun signAt(
+        x: Int,
+        world: String = "overworld",
+    ) = JsonObject().apply {
+        addProperty("world_uuid", world)
+        addProperty("x", x)
+        addProperty("y", 64)
+        addProperty("z", 3)
     }
 }

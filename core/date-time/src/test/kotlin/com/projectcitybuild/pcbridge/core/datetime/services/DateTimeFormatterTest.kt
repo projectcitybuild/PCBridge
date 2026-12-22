@@ -11,7 +11,7 @@ class DateTimeFormatterTest {
         val formatter =
             DateTimeFormatter(
                 Locale.forLanguageTag("en-us"),
-                ZoneId.of("UTC"),
+                ZoneId.of("America/New_York"),
             )
         val result = formatter.convert(1642961224, FormatStyle.MEDIUM)
 
@@ -20,7 +20,7 @@ class DateTimeFormatterTest {
         //
         // See: https://github.com/spring-projects/spring-framework/wiki/Date-and-Time-Formatting-with-JDK-20-and-higher#options-for-application-code-and-tests
         assert(
-            result.matches(Regex("Jan 23, 2022, 6:07:04\\p{Zs}PM")),
+            result.matches(Regex("Jan 23, 2022, 1:07:04\\p{Zs}PM")),
         )
     }
 }

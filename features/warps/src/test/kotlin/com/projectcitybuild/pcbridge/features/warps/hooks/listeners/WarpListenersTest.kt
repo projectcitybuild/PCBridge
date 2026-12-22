@@ -10,14 +10,16 @@ import io.papermc.paper.connection.PlayerGameConnection
 import io.papermc.paper.dialog.DialogResponseView
 import io.papermc.paper.event.player.PlayerCustomClickEvent
 import kotlinx.coroutines.test.runTest
+import net.kyori.adventure.key.Key
 import org.bukkit.entity.Player
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
+import java.io.IOException
 
 class WarpRenameDialogListenerTest {
     private val repository = mock(WarpRepository::class.java)
@@ -27,8 +29,11 @@ class WarpRenameDialogListenerTest {
     @Test
     fun `ignores custom clicks for another dialog action`() =
         runTest {
-            val event = mock(PlayerCustomClickEvent::class.java)
-            whenever(event.identifier).thenReturn(net.kyori.adventure.key.Key.key("other:button"))
+            val view = mock(DialogResponseView::class.java)
+            whenever(view.getText(WarpRenameDialog.idKey)).thenReturn("11")
+            whenever(view.getText(WarpRenameDialog.newNameKey)).thenReturn("Market")
+            val event = eventWithResponse(view)
+            whenever(event.identifier).thenReturn(Key.key("other:button"))
 
             listener.onPlayerCustomClickEvent(event)
 
@@ -78,19 +83,24 @@ class WarpRenameDialogListenerTest {
         val view = mock(DialogResponseView::class.java)
         whenever(view.getText(WarpRenameDialog.idKey)).thenReturn(null)
         whenever(view.getText(WarpRenameDialog.newNameKey)).thenReturn("Market")
-        val event = eventWithResponse(view)
-        var thrown: Exception? = null
 
-        try {
-            listener.onPlayerCustomClickEvent(event)
-        } catch (failure: Exception) {
-            thrown = failure
-        } finally {
-            verify(repository, never()).rename(any(), any())
-            verify(player).sendMessage(l10n.warps.errorRenameWarpNotFound)
-        }
+        assertThrows<Exception> { listener.onPlayerCustomClickEvent(eventWithResponse(view)) }
 
-        assertEquals("Rename failed: warp id was null", thrown?.message)
+        verify(repository, never()).rename(any(), any())
+        verify(player).sendMessage(l10n.warps.errorRenameWarpNotFound)
+    }
+
+    @Test
+    fun `reports a failed rename instead of claiming success`() = runTest {
+        val view = mock(DialogResponseView::class.java)
+        whenever(view.getText(WarpRenameDialog.idKey)).thenReturn("11")
+        whenever(view.getText(WarpRenameDialog.newNameKey)).thenReturn("Market")
+        whenever(repository.rename(11, "Market")).thenAnswer { throw IOException("offline") }
+
+        assertThrows<IOException> { listener.onPlayerCustomClickEvent(eventWithResponse(view)) }
+
+        verify(player).sendMessage(l10n.errors.errorWithMessage("offline"))
+        verify(player, never()).sendMessage(l10n.warps.warpRenamed("Market"))
     }
 
     private fun eventWithResponse(view: DialogResponseView?): PlayerCustomClickEvent {

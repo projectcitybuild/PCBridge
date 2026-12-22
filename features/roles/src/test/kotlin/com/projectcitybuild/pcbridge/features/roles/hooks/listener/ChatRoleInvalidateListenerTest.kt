@@ -1,98 +1,75 @@
 package com.projectcitybuild.pcbridge.features.roles.hooks.listener
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Role
+import com.projectcitybuild.pcbridge.features.roles.domain.ChatRoleFormatter
+import com.projectcitybuild.pcbridge.features.roles.domain.RolesFilter
 import com.projectcitybuild.pcbridge.features.roles.domain.repositories.ChatRoleRepository
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
+import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
+import io.github.reactivecircus.cache4k.Cache
+import kotlinx.coroutines.test.runTest
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.TextComponent
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.never
-import org.mockito.Mockito.verify
 import java.time.LocalDateTime
 import java.util.UUID
 
 class ChatRoleInvalidateListenerTest {
-    private val repository = mock(ChatRoleRepository::class.java)
+    private val playerUuid = UUID.randomUUID()
+    private val session = SessionStore()
+    private val repository = ChatRoleRepository(
+        session = session,
+        chatRoleFormatter = ChatRoleFormatter(RolesFilter()),
+        roleCache = Cache.Builder<UUID, ChatRoleRepository.CachedComponent>().build(),
+    )
     private val listener = ChatRoleInvalidateListener(repository)
 
     @Test
-    fun `invalidates roles when player state is created`() {
-        val playerUuid = UUID.randomUUID()
+    fun `chat shows the new role after the roles of a player change`() = runTest {
+        val previous = setSession("builder")
+        assertEquals("builder", displayedRoles())
 
-        listener.onPlayerStateCreated(
-            PlayerStateCreatedEvent(
-                state = playerSession(emptyList()),
-                playerUUID = playerUuid,
-            ),
-        )
+        val current = setSession("staff")
+        listener.onPlayerStateUpdated(PlayerStateUpdatedEvent(previous, current, playerUuid))
 
-        verify(repository).invalidate(playerUuid)
+        assertEquals("staff", displayedRoles())
     }
 
     @Test
-    fun `invalidates roles when the role list changes`() {
-        val playerUuid = UUID.randomUUID()
-        val previous = playerSession(listOf(role("builder")))
-        val current = playerSession(listOf(role("staff")))
+    fun `chat does not show roles from a previous connection`() = runTest {
+        setSession("builder")
+        assertEquals("builder", displayedRoles())
 
-        listener.onPlayerStateUpdated(
-            PlayerStateUpdatedEvent(
-                prevState = previous,
-                state = current,
-                playerUUID = playerUuid,
-            ),
-        )
+        val current = setSession("staff")
+        listener.onPlayerStateCreated(PlayerStateCreatedEvent(current, playerUuid))
 
-        verify(repository).invalidate(playerUuid)
+        assertEquals("staff", displayedRoles())
     }
 
-    @Test
-    fun `does not invalidate roles when the role list is unchanged`() {
-        val playerUuid = UUID.randomUUID()
-        val roles = listOf(role("builder"))
-
-        listener.onPlayerStateUpdated(
-            PlayerStateUpdatedEvent(
-                prevState = playerSession(roles),
-                state = playerSession(roles),
-                playerUUID = playerUuid,
-            ),
-        )
-
-        verify(repository, never()).invalidate(playerUuid)
-    }
-
-    @Test
-    fun `invalidates roles when an available state arrives without a previous state`() {
-        val playerUuid = UUID.randomUUID()
-
-        listener.onPlayerStateUpdated(
-            PlayerStateUpdatedEvent(
-                prevState = null,
-                state = playerSession(listOf(role("builder"))),
-                playerUUID = playerUuid,
-            ),
-        )
-
-        verify(repository).invalidate(playerUuid)
-    }
-
-    private fun playerSession(roles: List<Role>) =
-        PlayerSession(
-            synced = PlayerSyncedState.Valid(roles = roles),
-            connectedAt = LocalDateTime.MIN,
-        )
-
-    private fun role(name: String) =
-        Role(
-            id = name.hashCode(),
-            name = name,
+    private suspend fun setSession(roleName: String): PlayerSession {
+        val role = Role(
+            id = roleName.hashCode(),
+            name = roleName,
             minecraftName = null,
             hoverText = null,
-            displayName = name,
+            displayName = roleName,
             roleType = "build",
             displayPriority = 1,
         )
+        val playerSession = PlayerSession(
+            synced = PlayerSyncedState.Valid(roles = listOf(role)),
+            connectedAt = LocalDateTime.MIN,
+        )
+        session.mutate { it.copy(players = mapOf(playerUuid to playerSession)) }
+        return playerSession
+    }
+
+    private suspend fun displayedRoles() = repository.getRolesComponent(playerUuid).value?.plainText()
+
+    private fun Component.plainText(): String = (this as? TextComponent)?.content().orEmpty() +
+        children().joinToString("") { it.plainText() }
 }

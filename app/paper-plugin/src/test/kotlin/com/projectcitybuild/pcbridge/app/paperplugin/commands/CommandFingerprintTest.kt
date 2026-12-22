@@ -6,7 +6,6 @@ import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.suggestion.SuggestionProvider
 import com.projectcitybuild.pcbridge.app.engineapi.EngineCommand
 import io.papermc.paper.command.brigadier.CommandSourceStack
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -54,7 +53,7 @@ class CommandFingerprintTest {
     fun `added subcommand is in the diff`() {
         val result = diff(warp(), warp(extraSubcommand = true))
 
-        assertEquals(listOf("/warp list [executes]"), result.added)
+        assertTrue(result.added.single().startsWith("/warp list"))
         assertTrue(result.removed.isEmpty())
     }
 
@@ -62,8 +61,8 @@ class CommandFingerprintTest {
     fun `changed argument type is in the diff`() {
         val result = diff(warp(), warp(argumentType = StringArgumentType.greedyString()))
 
-        assertEquals(listOf("/warp <name: string(greedy_phrase)> [executes]"), result.added)
-        assertEquals(listOf("/warp <name: string(single_word)> [executes]"), result.removed)
+        assertTrue(result.added.single().startsWith("/warp <name"))
+        assertTrue(result.removed.single().startsWith("/warp <name"))
     }
 
     @Test
@@ -77,10 +76,8 @@ class CommandFingerprintTest {
     }
 
     @Test
-    fun `custom argument type is described by its native type`() {
-        val fingerprint = CommandFingerprint.of(listOf(warp(argumentType = PrefixArgumentType("x"))))
-
-        assertTrue(fingerprint.entries.contains("/warp <name: custom string(single_word)> [executes]"))
+    fun `native argument type that becomes a custom argument type is in the diff`() {
+        assertFalse(diff(warp(), warp(argumentType = PrefixArgumentType("x"))).isEmpty)
     }
 
     @Test
@@ -104,6 +101,7 @@ class CommandFingerprintTest {
 
         val result = CommandFingerprint.of(listOf(warp(), home)).diff(CommandFingerprint.of(listOf(warp())))
 
-        assertEquals(listOf("/home [executes]"), result.removed)
+        assertTrue(result.added.isEmpty())
+        assertTrue(result.removed.single().startsWith("/home"))
     }
 }

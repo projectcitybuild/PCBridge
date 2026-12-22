@@ -64,6 +64,21 @@ class RoleStateChangeListenerTest {
     }
 
     @Test
+    fun `removes all permission groups when a player loses their last role`() {
+        val playerUuid = UUID.randomUUID()
+
+        listener.onPlayerStateUpdated(
+            PlayerStateUpdatedEvent(
+                prevState = playerSession(listOf(role("staff"))),
+                state = playerSession(emptyList()),
+                playerUUID = playerUuid,
+            ),
+        )
+
+        verify(provider).setUserRoles(playerUuid, emptySet())
+    }
+
+    @Test
     fun `updates permissions when the previous state is absent`() {
         val playerUuid = UUID.randomUUID()
 

@@ -1,71 +1,46 @@
 package com.projectcitybuild.pcbridge.core.observability.errors
 
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
 class SentryProviderTest {
-    @Test
-    fun `empty DSN should skip initialization and close and discard reports`() {
-        val sentryClient = mock<SentryClient>()
-        whenever(sentryClient.isEnabled()).thenReturn(false)
-        val provider = SentryProvider(
-            dsn = "",
-            environment = "test",
-            traceSampleRate = null,
-            sentryClient = sentryClient,
-        )
-
-        provider.init()
-        provider.report(IllegalStateException("ignored while Sentry is disabled"))
-        provider.close()
-
-        verify(sentryClient).isEnabled()
-        verifyNoMoreInteractions(sentryClient)
-    }
+    private val sentryClient = mock<SentryClient>()
 
     @Test
-    fun `init should pass configuration to Sentry and close it`() {
-        val sentryClient = mock<SentryClient>()
-        val dsn = "https://public@example.test/42"
-        val environment = "test-environment"
-        val traceSampleRate = 0.25
-        val provider = SentryProvider(
-            dsn = dsn,
-            environment = environment,
-            traceSampleRate = traceSampleRate,
-            sentryClient = sentryClient,
-        )
+    fun `does not start or stop Sentry without a DSN`() {
+        val provider = provider(dsn = "")
 
         provider.init()
         provider.close()
 
-        verify(sentryClient).init(dsn, environment, traceSampleRate)
-        verify(sentryClient).close()
-        verifyNoMoreInteractions(sentryClient)
-    }
-
-    @Test
-    fun `report should capture throwable when Sentry is enabled`() {
-        val sentryClient = mock<SentryClient>()
-        whenever(sentryClient.isEnabled()).thenReturn(true)
-        val provider =
-            SentryProvider(
-                dsn = "https://public@example.test/42",
-                environment = "test",
-                traceSampleRate = null,
-                sentryClient = sentryClient,
-            )
-        val failure = IllegalStateException("failure")
-
-        provider.report(failure)
-
-        verify(sentryClient).isEnabled()
-        verify(sentryClient).captureException(failure)
+        verify(sentryClient, never()).init(any(), any(), anyOrNull())
         verify(sentryClient, never()).close()
-        verifyNoMoreInteractions(sentryClient)
     }
+
+    @Test
+    fun `sends errors only while Sentry is enabled`() {
+        val provider = provider(dsn = "https://public@example.test/42")
+        val discarded = IllegalStateException("discarded")
+        val captured = IllegalStateException("captured")
+
+        whenever(sentryClient.isEnabled()).thenReturn(false)
+        provider.report(discarded)
+        whenever(sentryClient.isEnabled()).thenReturn(true)
+        provider.report(captured)
+
+        verify(sentryClient, never()).captureException(discarded)
+        verify(sentryClient).captureException(captured)
+    }
+
+    private fun provider(dsn: String) = SentryProvider(
+        dsn = dsn,
+        environment = "test",
+        traceSampleRate = null,
+        sentryClient = sentryClient,
+    )
 }

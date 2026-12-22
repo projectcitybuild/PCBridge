@@ -13,122 +13,60 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.util.UUID
-import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.random.Random
 
 class WorldBorderRandomTeleportConstraintProviderTest {
-    @Test
-    fun `teleportation candidates use the configured rectangular border`() {
-        val server = mock<Server>()
-        val world = mock<World>()
-        val player = mock<Player>()
-        val worldId = UUID.randomUUID()
-        val border = WorldBorder.Rectangle(
-            centerX = -20.0,
-            centerZ = 10.0,
-            width = 8.0,
-            depth = 4.0,
-        )
-        whenever(world.uid).thenReturn(worldId)
-        whenever(server.getWorld(worldId)).thenReturn(world)
-        whenever(player.location).thenReturn(Location(world, 0.0, 64.0, 0.0))
-        val repository = mock<WorldBorderRepository>()
+    private val worldId = UUID.randomUUID()
+    private val world = mock<World>().also { whenever(it.uid).thenReturn(worldId) }
+    private val server = mock<Server>().also { whenever(it.getWorld(worldId)).thenReturn(world) }
+    private val player = mock<Player>().also {
+        whenever(it.location).thenReturn(Location(world, 0.0, 64.0, 0.0))
+    }
+    private val repository = mock<WorldBorderRepository>()
+    private val provider = WorldBorderRandomTeleportConstraintProvider(server, repository)
+
+    private fun candidates(
+        border: WorldBorder,
+        attempts: Int,
+    ): List<Location> {
         whenever(repository.get(world)).thenReturn(border)
-        val provider = WorldBorderRandomTeleportConstraintProvider(server, repository)
-
-        val candidates = FindRandomLocation(provider, Random(42)).candidates(player, attempts = 100)
-
-        assertEquals(32, candidates.size)
-        assertEquals(32, candidates.map { it.x to it.z }.distinct().size)
-        assertTrue(
-            candidates.all { candidate ->
-                candidate.x in -24.0..-16.0 &&
-                    candidate.z in 8.0..12.0 &&
-                    border.geometry.contains(candidate.x, candidate.z)
-            },
-        )
+        return FindRandomLocation(provider, Random(42)).candidates(player, attempts)
     }
 
     @Test
-    fun `teleportation candidates are block centered and valid inside circles`() {
-        val server = mock<Server>()
-        val world = mock<World>()
-        val player = mock<Player>()
-        val worldId = UUID.randomUUID()
-        val border = WorldBorder.Circle(
-            centerX = -20.25,
-            centerZ = 10.75,
-            radius = 8.0,
+    fun `candidates stay inside a rectangular border`() {
+        val candidates = candidates(
+            WorldBorder.Rectangle(centerX = -20.0, centerZ = 10.0, width = 8.0, depth = 4.0),
+            attempts = 10,
         )
-        whenever(world.uid).thenReturn(worldId)
-        whenever(server.getWorld(worldId)).thenReturn(world)
-        whenever(player.location).thenReturn(Location(world, 0.0, 64.0, 0.0))
-        val repository = mock<WorldBorderRepository>()
-        whenever(repository.get(world)).thenReturn(border)
 
-        val candidates = FindRandomLocation(
-            WorldBorderRandomTeleportConstraintProvider(server, repository),
-            Random(42),
-        ).candidates(player, attempts = 5)
-
-        assertEquals(5, candidates.size)
-        assertTrue(candidates.all { it.x == floor(it.x) + 0.5 && it.z == floor(it.z) + 0.5 })
-        assertTrue(candidates.all { border.geometry.contains(it.x, it.z) })
+        assertEquals(10, candidates.size)
+        assertTrue(candidates.all { it.x in -24.0..-16.0 && it.z in 8.0..12.0 })
     }
 
     @Test
-    fun `fractional rectangle returns its only valid block center when fewer than requested exist`() {
-        val server = mock<Server>()
-        val world = mock<World>()
-        val player = mock<Player>()
-        val worldId = UUID.randomUUID()
-        val border = WorldBorder.Rectangle(
-            centerX = 0.25,
-            centerZ = 0.25,
-            width = 1.0,
-            depth = 1.0,
+    fun `candidates stay inside a circular border`() {
+        val candidates = candidates(
+            WorldBorder.Circle(centerX = -20.25, centerZ = 10.75, radius = 8.0),
+            attempts = 20,
         )
-        whenever(world.uid).thenReturn(worldId)
-        whenever(server.getWorld(worldId)).thenReturn(world)
-        whenever(player.location).thenReturn(Location(world, 0.0, 64.0, 0.0))
-        val repository = mock<WorldBorderRepository>()
-        whenever(repository.get(world)).thenReturn(border)
 
-        val candidates = FindRandomLocation(
-            WorldBorderRandomTeleportConstraintProvider(server, repository),
-            Random(42),
-        ).candidates(player, attempts = 5)
-
-        assertEquals(1, candidates.size)
-        assertEquals(0.5, candidates.single().x)
-        assertEquals(0.5, candidates.single().z)
-        assertTrue(border.geometry.contains(candidates.single().x, candidates.single().z))
+        assertEquals(20, candidates.size)
+        assertTrue(candidates.all { hypot(it.x + 20.25, it.z - 10.75) <= 8.0 })
     }
 
     @Test
-    fun `small circle returns only available block centers when fewer than requested exist`() {
-        val server = mock<Server>()
-        val world = mock<World>()
-        val player = mock<Player>()
-        val worldId = UUID.randomUUID()
-        val border = WorldBorder.Circle(
-            centerX = 0.0,
-            centerZ = 0.0,
-            radius = 0.75,
+    fun `a small border gives only the block centers that are inside it`() {
+        val candidates = candidates(
+            WorldBorder.Circle(centerX = 0.0, centerZ = 0.0, radius = 0.75),
+            attempts = 5,
         )
-        whenever(world.uid).thenReturn(worldId)
-        whenever(server.getWorld(worldId)).thenReturn(world)
-        whenever(player.location).thenReturn(Location(world, 0.0, 64.0, 0.0))
-        val repository = mock<WorldBorderRepository>()
-        whenever(repository.get(world)).thenReturn(border)
 
-        val candidates = FindRandomLocation(
-            WorldBorderRandomTeleportConstraintProvider(server, repository),
-            Random(42),
-        ).candidates(player, attempts = 5)
-
+        assertEquals(
+            setOf(-0.5 to -0.5, -0.5 to 0.5, 0.5 to -0.5, 0.5 to 0.5),
+            candidates.map { it.x to it.z }.toSet(),
+        )
         assertEquals(4, candidates.size)
-        assertEquals(4, candidates.map { it.x to it.z }.distinct().size)
-        assertTrue(candidates.all { border.geometry.contains(it.x, it.z) })
     }
 }

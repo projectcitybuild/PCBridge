@@ -1,0 +1,55 @@
+package com.projectcitybuild.pcbridge.features.gameplay.hooks.commands
+
+import com.mojang.brigadier.exceptions.CommandSyntaxException
+import com.projectcitybuild.pcbridge.core.permissions.PermissionNode
+import com.projectcitybuild.pcbridge.features.gameplay.GameplayPermissions
+import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.mockito.kotlin.any
+import org.mockito.kotlin.whenever
+
+class GameplayCommandPermissionsTest {
+    @Test
+    fun `each command is refused without its own permission`() = runTest {
+        val harness = GameplayCommandTestHarness(this)
+        with(harness) {
+            assertRequires(GameplayPermissions.BURN, BurnCommand(plugin, server, executor), "burn Alex")
+            assertRequires(GameplayPermissions.DIE, DieCommand(plugin, executor), "die")
+            assertRequires(GameplayPermissions.EXTINGUISH, ExtinguishCommand(plugin, server, executor), "extinguish Alex")
+            assertRequires(GameplayPermissions.FEED, FeedCommand(plugin, server, executor), "feed Alex")
+            assertRequires(GameplayPermissions.GAMEMODE, GameModeCommand(plugin, server, executor), "gamemode creative")
+            assertRequires(GameplayPermissions.HEAL, HealCommand(plugin, server, executor), "heal Alex")
+            assertRequires(GameplayPermissions.ICE, IceCommand(plugin, server, executor), "ice Alex")
+            assertRequires(GameplayPermissions.KILL, KillCommand(plugin, server, executor), "kill Alex")
+            assertRequires(GameplayPermissions.PURGE, PurgeCommand(plugin, server, executor), "purge Alex")
+            assertRequires(GameplayPermissions.XP, XpCommand(plugin, server, executor), "xp set 20")
+            assertRequires(GameplayPermissions.TIME, TimeCommand(server, worldTimeService, executor), "time noon")
+            assertRequires(GameplayPermissions.WEATHER, WeatherCommand(plugin, worldWeatherService, executor), "weather clear")
+            assertRequires(
+                GameplayPermissions.PLAYER_TIME,
+                PlayerTimeCommand(plugin, server, playerTimeService, executor),
+                "ptime noon Alex",
+            )
+            assertRequires(
+                GameplayPermissions.PLAYER_WEATHER,
+                PlayerWeatherCommand(plugin, server, playerWeatherService, executor),
+                "pweather sun Alex",
+            )
+        }
+    }
+
+    /** The sender has every other permission, so a command that checks the wrong node also fails. */
+    private suspend fun GameplayCommandTestHarness.assertRequires(
+        permission: PermissionNode,
+        command: BrigadierCommand,
+        input: String,
+    ) {
+        whenever(sender.hasPermission(any<String>())).thenAnswer { it.getArgument<String>(0) != permission.node }
+
+        assertThrows<CommandSyntaxException>("'$input' must require ${permission.node}") {
+            execute(command, input)
+        }
+    }
+}

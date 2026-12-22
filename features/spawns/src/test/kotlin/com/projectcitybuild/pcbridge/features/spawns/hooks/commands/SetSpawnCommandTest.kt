@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.features.spawns.hooks.commands
 
 import com.mojang.brigadier.CommandDispatcher
+import com.mojang.brigadier.exceptions.CommandSyntaxException
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.features.spawns.SpawnsPermissions
 import com.projectcitybuild.pcbridge.features.spawns.domain.data.SpawnUpdatedEvent
@@ -18,8 +19,10 @@ import org.bukkit.World
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.whenever
 
@@ -50,6 +53,19 @@ class SetSpawnCommandTest {
             org.junit.jupiter.api.Assertions.assertEquals(location, eventCaptor.firstValue.location)
             verify(player).sendMessage(l10n.spawns.spawnSet(location))
         }
+
+    @Test
+    fun `a player without permission cannot change the spawn`() = runTest {
+        val source = setUpPlayerSource()
+        whenever(player.hasPermission(SpawnsPermissions.MANAGE.node)).thenReturn(false)
+
+        assertThrows<CommandSyntaxException> {
+            execute(command(this), "setspawn", source)
+        }
+        advanceUntilIdle()
+
+        verifyNoInteractions(spawnRepository, eventBroadcaster)
+    }
 
     private fun command(scope: CoroutineScope) =
         SetSpawnCommand(

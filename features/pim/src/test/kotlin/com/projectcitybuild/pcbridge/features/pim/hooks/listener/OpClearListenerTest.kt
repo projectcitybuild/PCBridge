@@ -29,11 +29,13 @@ class OpClearListenerTest {
     fun `does not clear operator status for another plugin enable event`() {
         val plugin = mock(JavaPlugin::class.java)
         val server = mock(Server::class.java)
+        val operator = mock(Player::class.java)
+        whenever(server.operators).thenReturn(setOf(operator))
         val event = mock(PluginEnableEvent::class.java)
         whenever(event.plugin).thenReturn(mock(JavaPlugin::class.java))
 
         OpClearListener(plugin, server).onPluginEnabled(event)
 
-        verify(server, never()).operators
+        verify(operator, never()).isOp = false
     }
 }

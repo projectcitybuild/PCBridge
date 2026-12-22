@@ -5,105 +5,72 @@ import org.bukkit.block.Block
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
-import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 class SafeYLocationFinderTest {
     @Test
     fun `does not load an unloaded chunk while searching for a safe y`() {
-        val world = mock(World::class.java)
+        val world = mock<World>()
         whenever(world.isChunkLoaded(1, -1)).thenReturn(false)
 
         val result = SafeYLocationFinder().findY(world, 16, -1)
 
         assertNull(result)
-        verify(world, never()).getBlockAt(org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any())
+        verify(world, never()).getBlockAt(any(), any(), any())
     }
 
     @Test
-    fun `checks only the floor until reaching safe flat terrain`() {
-        val world = mock(World::class.java)
-        val blocks = mutableMapOf<Int, Block>()
-        var blockLookups = 0
+    fun `lands on the highest safe floor`() {
+        assertEquals(8, findY(floors = setOf(3, 7)))
+    }
+
+    @Test
+    fun `skips a floor without space for the player`() {
+        // The player needs two blocks of air above the floor.
+        assertEquals(4, findY(floors = setOf(3, 7), obstructions = setOf(8)))
+        assertEquals(4, findY(floors = setOf(3, 7), obstructions = setOf(9)))
+    }
+
+    @Test
+    fun `can land on the lowest block of the world`() {
+        assertEquals(1, findY(floors = setOf(0)))
+    }
+
+    @Test
+    fun `finds nothing when there is no safe floor`() {
+        assertNull(findY(floors = emptySet()))
+    }
+
+    @Test
+    fun `does not land on the roof of the nether`() {
+        assertEquals(41, findY(floors = setOf(40, 127), environment = World.Environment.NETHER, maxHeight = 128))
+    }
+
+    private fun findY(
+        floors: Set<Int>,
+        obstructions: Set<Int> = emptySet(),
+        environment: World.Environment = World.Environment.NORMAL,
+        maxHeight: Int = 16,
+    ): Int? {
+        val world = mock<World>()
         whenever(world.minHeight).thenReturn(0)
-        whenever(world.maxHeight).thenReturn(16)
-        whenever(world.environment).thenReturn(World.Environment.NORMAL)
+        whenever(world.maxHeight).thenReturn(maxHeight)
+        whenever(world.environment).thenReturn(environment)
         whenever(world.isChunkLoaded(0, 0)).thenReturn(true)
         whenever(world.getBlockAt(any(), any(), any())).thenAnswer { invocation ->
-            blockLookups++
             val y = invocation.getArgument<Int>(1)
-            blocks.getOrPut(y) {
-                mock(Block::class.java).also { block ->
-                    whenever(block.y).thenReturn(y)
-                }
-            }
+            mock<Block>().also { whenever(it.y).thenReturn(y) }
         }
-
-        val result = SafeYLocationFinder().findY(
+        return SafeYLocationFinder().findY(
             world,
             0,
             0,
-            isSafeFloor = { it.y == 4 },
-            isAir = { true },
+            isSafeFloor = { it.y in floors },
+            isAir = { it.y !in floors && it.y !in obstructions },
         )
-
-        assertEquals(5, result)
-        assertEquals(12, blockLookups)
-    }
-
-    @Test
-    fun `searches uneven terrain from highest to lowest`() {
-        val world = mockWorld()
-        var blockLookups = 0
-        whenever(world.getBlockAt(any(), any(), any())).thenAnswer { invocation ->
-            blockLookups++
-            mockBlock(invocation.getArgument<Int>(1))
-        }
-
-        val result = SafeYLocationFinder().findY(
-            world,
-            0,
-            0,
-            isSafeFloor = { it.y == 3 || it.y == 7 },
-            isAir = { true },
-        )
-
-        assertEquals(8, result)
-        assertEquals(9, blockLookups)
-    }
-
-    @Test
-    fun `checks each floor once when no safe landing exists`() {
-        val world = mockWorld()
-        var blockLookups = 0
-        whenever(world.getBlockAt(any(), any(), any())).thenAnswer {
-            blockLookups++
-            mockBlock(0)
-        }
-
-        val result = SafeYLocationFinder().findY(
-            world,
-            0,
-            0,
-            isSafeFloor = { false },
-            isAir = { true },
-        )
-
-        assertNull(result)
-        assertEquals(14, blockLookups)
-    }
-
-    private fun mockWorld(): World = mock(World::class.java).also { world ->
-        whenever(world.minHeight).thenReturn(0)
-        whenever(world.maxHeight).thenReturn(16)
-        whenever(world.environment).thenReturn(World.Environment.NORMAL)
-        whenever(world.isChunkLoaded(0, 0)).thenReturn(true)
-    }
-
-    private fun mockBlock(y: Int): Block = mock(Block::class.java).also { block ->
-        whenever(block.y).thenReturn(y)
     }
 }

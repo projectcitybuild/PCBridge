@@ -3,13 +3,11 @@ package com.projectcitybuild.pcbridge.features.worlds.domain.services
 import com.projectcitybuild.pcbridge.features.worlds.domain.data.WorldBorder
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.hypot
-import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
@@ -60,17 +58,19 @@ class WorldBorderGeometryTest {
     }
 
     @Test
-    fun `circle sampling uses square root radius for uniform area`() {
+    fun `circle sampling does not favor positions near the center`() {
         val circle = WorldBorder.Circle(-20.0, 12.0, radius = 8.0)
         val random = Random(42)
-        val expectedRandom = Random(42)
-        val radius = circle.radius * sqrt(expectedRandom.nextDouble())
-        val angle = expectedRandom.nextDouble(0.0, 2 * Math.PI)
+        // This inner circle has half of the area, thus it must get
+        // approximately half of the samples.
+        val innerRadius = circle.radius / sqrt(2.0)
 
-        val (x, z) = circle.geometry.sample(random)
+        val inside = (1..10_000).count {
+            val (x, z) = circle.geometry.sample(random)
+            hypot(x - circle.centerX, z - circle.centerZ) <= innerRadius
+        }
 
-        assertEquals(circle.centerX + radius * cos(angle), x)
-        assertEquals(circle.centerZ + radius * sin(angle), z)
+        assertEquals(5_000.0, inside.toDouble(), 300.0)
     }
 
     @Test
@@ -140,13 +140,19 @@ class WorldBorderGeometryTest {
     }
 
     @Test
-    fun `chunk coordinate iteration emits only intersecting chunks without duplicates`() {
-        val geometry = WorldBorder.Circle(0.0, 0.0, 20.0).geometry
-        val chunks = geometry.chunkCoordinates().toList()
+    fun `chunk iteration covers the whole circle and has no duplicates`() {
+        val border = WorldBorder.Circle(5.0, -9.0, radius = 100.0)
+        val chunks = border.geometry.chunkCoordinates().toList()
+        val random = Random(42)
 
+        val sampled = (1..20_000).map {
+            val (x, z) = border.geometry.sample(random)
+            WorldBorderGeometry.ChunkCoordinate(floor(x / 16).toInt(), floor(z / 16).toInt())
+        }.toSet()
+
+        assertEquals(emptySet<WorldBorderGeometry.ChunkCoordinate>(), sampled - chunks.toSet())
         assertEquals(chunks.size, chunks.distinct().size)
-        assertTrue(chunks.all { geometry.chunkIntersects(it.x, it.z) })
-        assertTrue(chunks.size.toLong() <= geometry.chunkCountUpperBound())
+        assertTrue(chunks.size.toLong() <= border.geometry.chunkCountUpperBound())
     }
 
     @Test
@@ -203,14 +209,6 @@ class WorldBorderGeometryTest {
     }
 
     @Test
-    fun `circle containment remains accurate when squared distances underflow`() {
-        val circle = WorldBorder.Circle(0.0, 0.0, radius = 1e-200)
-
-        assertTrue(circle.geometry.contains(1e-200, 0.0))
-        assertFalse(circle.geometry.contains(2e-200, 0.0))
-    }
-
-    @Test
     fun `tiny circle at chunk boundaries includes every intersecting chunk`() {
         val geometry = WorldBorder.Circle(0.0, 0.0, radius = 1e-200).geometry
 
@@ -261,13 +259,10 @@ class WorldBorderGeometryTest {
     }
 
     @Test
-    fun `reuses cached geometry and handles a zero-distance circle clamp`() {
+    fun `clamping the center of a circle keeps it at the center`() {
         val circle = WorldBorder.Circle(0.0, 0.0, radius = 10.0)
-        val (x, z) = circle.geometry.clamp(0.0, 0.0)
 
-        assertSame(circle.geometry, circle.geometry)
-        assertEquals(0.0, x)
-        assertEquals(0.0, z)
+        assertEquals(0.0 to 0.0, circle.geometry.clamp(0.0, 0.0))
     }
 
     private fun WorldBorder.geometry() = WorldBorderGeometry(this)

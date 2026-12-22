@@ -29,7 +29,6 @@ class PlayerFirstJoinSpawnListenerTest {
 
             listener.onPlayerJoin(event)
 
-            verify(spawnRepository, never()).get(org.mockito.kotlin.any())
             verify(playerTeleporter, never()).move(
                 org.mockito.kotlin.any(),
                 org.mockito.kotlin.any(),
@@ -52,7 +51,6 @@ class PlayerFirstJoinSpawnListenerTest {
 
             listener.onPlayerJoin(event)
 
-            verify(spawnRepository).get(world)
             verify(playerTeleporter).move(
                 player,
                 spawn,

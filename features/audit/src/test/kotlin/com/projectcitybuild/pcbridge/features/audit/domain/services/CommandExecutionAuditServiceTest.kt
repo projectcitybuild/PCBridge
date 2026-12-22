@@ -6,20 +6,25 @@ import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 import java.io.File
 import java.nio.file.Path
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class CommandExecutionAuditServiceTest {
     @TempDir
@@ -50,7 +55,7 @@ class CommandExecutionAuditServiceTest {
     }
 
     @Test
-    fun `legacy audit events migrate before the old file is removed`() = runTest {
+    fun `legacy audit events migrate before the old file is removed`() = runBlocking<Unit> {
         val outbox = mock<ReliableEventOutbox>()
         val file = tempDir.resolve("legacy-outbox.json").toFile()
         val storage = storage()
@@ -58,7 +63,8 @@ class CommandExecutionAuditServiceTest {
         storage.write(file, listOf(commandEvent))
         val service = service(file, outbox)
 
-        withTimeout(2_000.milliseconds) {
+        // The migration uses Dispatchers.IO. Thus, this test must use real time.
+        withTimeout(5.seconds) {
             while (file.exists()) delay(1.milliseconds)
         }
         service.onShutdown(ShutdownReason.SERVER_STOP)
@@ -67,6 +73,25 @@ class CommandExecutionAuditServiceTest {
         verify(outbox).enqueue(captured.capture())
         assertEquals(UUID.fromString(commandEvent.id), captured.firstValue.id)
         assertFalse(file.exists())
+    }
+
+    @Test
+    fun `legacy audit events are kept when the outbox cannot store them`() = runBlocking<Unit> {
+        val file = tempDir.resolve("retained-outbox.json").toFile()
+        val commandEvent = event()
+        storage().write(file, listOf(commandEvent))
+        val attempted = CompletableDeferred<Unit>()
+        val outbox = mock<ReliableEventOutbox>()
+        whenever(outbox.enqueue(any())).thenAnswer {
+            attempted.complete(Unit)
+            throw IllegalStateException("database is locked")
+        }
+        val service = service(file, outbox)
+
+        withTimeout(5.seconds) { attempted.await() }
+        service.onShutdown(ShutdownReason.SERVER_STOP)
+
+        assertEquals(listOf(commandEvent), storage().read(file))
     }
 
     private fun service(

@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.doAnswer
-import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.any
@@ -85,31 +84,6 @@ class WorldBorderServiceTest {
     }
 
     @Test
-    fun `setting non-square rectangle restores the default native border`() = runTest {
-        val world = mock(World::class.java)
-        val platformBorder = mock(BukkitWorldBorder::class.java)
-        val server = mock(Server::class.java)
-        val repository = mock(WorldBorderRepository::class.java)
-        val border = WorldBorder.Rectangle(12.0, -8.0, width = 64.0, depth = 32.0)
-        stubNativeBorder(world, platformBorder)
-        whenever(world.uid).thenReturn(UUID.randomUUID())
-        whenever(server.onlinePlayers).thenReturn(emptyList())
-        val service = WorldBorderService(
-            server,
-            repository,
-            mock(SpigotEventBroadcaster::class.java),
-            mock(PlayerTeleporter::class.java),
-            Dispatchers.Unconfined,
-        )
-
-        service.set(world, border)
-
-        verify(platformBorder).setCenter(0.0, 0.0)
-        verify(platformBorder).setSize(WorldBorderLimits.MAX_DIMENSION)
-        verify(repository).set(world, border)
-    }
-
-    @Test
     fun `setting a circle restores the default native border and broadcasts the update`() = runTest {
         val world = mock(World::class.java)
         val platformBorder = mock(BukkitWorldBorder::class.java)
@@ -136,12 +110,6 @@ class WorldBorderServiceTest {
         val eventCaptor = argumentCaptor<WorldBorderUpdatedEvent>()
         verify(broadcaster).broadcast(eventCaptor.capture())
         assertEquals(border, eventCaptor.firstValue.border)
-
-        val ordered = inOrder(platformBorder, repository, broadcaster)
-        ordered.verify(platformBorder).setCenter(0.0, 0.0)
-        ordered.verify(platformBorder).setSize(WorldBorderLimits.MAX_DIMENSION)
-        ordered.verify(repository).set(world, border)
-        ordered.verify(broadcaster).broadcast(any<WorldBorderUpdatedEvent>())
     }
 
     @Test

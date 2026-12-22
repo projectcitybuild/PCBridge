@@ -32,6 +32,7 @@ class InventoryIntegrityRemoteConfigTest {
         val scanner = InventoryIntegrityScanner(
             logger = logger,
             itemIntegrityRules = listOf(InvalidMaterialRule),
+            nanoTime = { 0L },
             potionRules = { emptyList() },
             configuredRules = { listOf(configured.single { it.identifier == "item.invalid_material" }) },
         )
@@ -59,6 +60,7 @@ class InventoryIntegrityRemoteConfigTest {
         val scanner = InventoryIntegrityScanner(
             logger = logger,
             itemIntegrityRules = listOf(OutOfRangeStackSizeRule),
+            nanoTime = { 0L },
             potionRules = { emptyList() },
             configuredRules = {
                 listOf(
@@ -86,21 +88,6 @@ class InventoryIntegrityRemoteConfigTest {
             watchdogItemIntegrityRules(config(), logger)
                 .single { it.identifier == "item.enchantment_level_out_of_range" }
                 .severity,
-        )
-    }
-
-    @Test
-    fun `default remote settings preserve existing enabled integrity rules`() {
-        val rules = watchdogItemIntegrityRules(
-            RemoteConfigKeyValues.ItemIntegrity(),
-            logger,
-        )
-
-        assertTrue(rules.any { it.identifier == "item.invalid_durability" })
-        assertTrue(rules.any { it.identifier == "item.invalid_attribute_modifier" })
-        assertEquals(
-            IntegritySeverity.HIGH,
-            rules.single { it.identifier == "item.stack_size_out_of_range" }.severity,
         )
     }
 

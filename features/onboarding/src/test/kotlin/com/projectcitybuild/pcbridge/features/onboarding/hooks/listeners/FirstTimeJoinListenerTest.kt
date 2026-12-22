@@ -7,6 +7,7 @@ import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import kotlinx.coroutines.test.runTest
+import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import org.bukkit.Server
 import org.bukkit.entity.Player
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
+import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
 import java.util.UUID
@@ -60,7 +62,7 @@ class FirstTimeJoinListenerTest {
             listener.onPlayerJoin(event)
 
             verify(otherPlayer).sendMessage(MiniMessage.miniMessage().deserialize("Welcome Alex"))
-            verify(joiningPlayer, never()).sendMessage(org.mockito.kotlin.any<net.kyori.adventure.text.Component>())
+            verify(joiningPlayer, never()).sendMessage(any<Component>())
         }
 
     @Test
@@ -70,7 +72,9 @@ class FirstTimeJoinListenerTest {
             val id = UUID.randomUUID()
             whenever(player.uniqueId).thenReturn(id)
             whenever(player.name).thenReturn("Alex")
-            whenever(server.onlinePlayers).thenReturn(setOf(player))
+            val otherPlayer = mock(Player::class.java)
+            whenever(otherPlayer.uniqueId).thenReturn(UUID.randomUUID())
+            whenever(server.onlinePlayers).thenReturn(setOf(player, otherPlayer))
             session.mutate {
                 it.copy(
                     players =
@@ -95,6 +99,26 @@ class FirstTimeJoinListenerTest {
 
             listener.onPlayerJoin(event)
 
-            verify(remoteConfig, never()).latest
+            verify(otherPlayer, never()).sendMessage(any<Component>())
         }
+
+    @Test
+    fun `does not announce a player as new when their data is unavailable`() = runTest {
+        val player = mock(Player::class.java)
+        val otherPlayer = mock(Player::class.java)
+        val id = UUID.randomUUID()
+        whenever(player.uniqueId).thenReturn(id)
+        whenever(otherPlayer.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(server.onlinePlayers).thenReturn(setOf(player, otherPlayer))
+        whenever(remoteConfig.latest).thenReturn(RemoteConfigVersion(1, RemoteConfigKeyValues()))
+        session.mutate {
+            it.copy(players = mapOf(id to PlayerSession(PlayerSyncedState.Unavailable, LocalDateTime.MIN)))
+        }
+        val event = mock(PlayerJoinEvent::class.java)
+        whenever(event.player).thenReturn(player)
+
+        listener.onPlayerJoin(event)
+
+        verify(otherPlayer, never()).sendMessage(any<Component>())
+    }
 }

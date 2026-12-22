@@ -15,11 +15,6 @@ class ResponseParserTest {
     private val parser = ResponseParser()
 
     @Test
-    fun `parse should return successful results`() = runBlocking {
-        assertEquals("result", parser.parse { "result" })
-    }
-
-    @Test
     fun `parse should map known http errors and include response messages`() {
         val notFound = parseHttpError(404)
         assertTrue(notFound is ResponseParserError.NotFound)

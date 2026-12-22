@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import org.bukkit.GameMode
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
@@ -145,6 +146,43 @@ class StatsCollectorTest {
         verify(outbox, times(2)).enqueue(events.capture())
         assertEquals(events.firstValue.id, events.secondValue.id)
         assertEquals("minecraft.player_kill", events.secondValue.eventType)
+    }
+
+    @Test
+    fun `retry after a partial failure does not repeat stats and kills that were stored`() = runTest {
+        val outbox = mock(ReliableEventOutbox::class.java)
+        val collector = collector(outbox)
+        val stored = mutableListOf<OutboxEvent>()
+        var failNextKill = false
+        doAnswer { invocation ->
+            val event = invocation.getArgument<OutboxEvent>(0)
+            if (event.eventType == "minecraft.player_kill") {
+                check(!failNextKill) { "database unavailable" }
+                failNextKill = true
+            }
+            stored += event
+            null
+        }.whenever(outbox).enqueue(any())
+        val victims = listOf(UUID.randomUUID(), UUID.randomUUID())
+        collector.blockPlaced(UUID.randomUUID())
+        victims.forEach { collector.recordPlayerKill(UUID.randomUUID(), it, null, Instant.EPOCH) }
+
+        assertTrue(runCatching { collector.flush() }.isFailure)
+        failNextKill = false
+        collector.flush()
+
+        assertEquals(1, stored.count { it.eventType == "minecraft.player_stats" })
+        assertEquals(
+            victims.map { it.toString() },
+            stored.filter { it.eventType == "minecraft.player_kill" }.map {
+                JsonParser
+                    .parseString(it.payload)
+                    .asJsonObject
+                    .getAsJsonObject("payload")
+                    .get("victim_uuid")
+                    .asString
+            },
+        )
     }
 
     @Test

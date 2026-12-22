@@ -25,11 +25,13 @@ class BanWebhookListenerTest {
     private val listener = BanWebhookListener(server)
 
     @Test
-    fun `kicks and broadcasts for an online player matching an ip ban`() {
+    fun `ip ban kicks only the player with that address`() {
         val player = mock(Player::class.java)
         whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 25565))
         whenever(player.name).thenReturn("Steve")
-        whenever(server.onlinePlayers).thenReturn(setOf(player))
+        val bystander = mock(Player::class.java)
+        whenever(bystander.address).thenReturn(InetSocketAddress(InetAddress.getByName("127.0.0.2"), 25565))
+        whenever(server.onlinePlayers).thenReturn(linkedSetOf(bystander, player))
         val ban =
             IPBan(
                 id = 1,
@@ -47,26 +49,19 @@ class BanWebhookListenerTest {
         )
 
         verify(player).kick(any(), eq(PlayerKickEvent.Cause.IP_BANNED))
+        verify(bystander, never()).kick(any(), any())
         verify(server).broadcast(any<Component>())
     }
 
     @Test
-    fun `ignores webhooks that do not request an ip ban`() {
-        listener.onIpBanned(
-            WebhookReceivedEvent(
-                WebhookEvent.SyncWarps(emptyList()),
-            ),
-        )
-        verify(server, never()).broadcast(any<Component>())
-    }
-
-    @Test
-    fun `kicks and broadcasts for an online player matching a uuid ban`() {
+    fun `uuid ban kicks only the banned player`() {
         val id = java.util.UUID.randomUUID()
         val onlinePlayer = mock(Player::class.java)
         whenever(onlinePlayer.uniqueId).thenReturn(id)
         whenever(onlinePlayer.name).thenReturn("Steve")
-        whenever(server.onlinePlayers).thenReturn(setOf(onlinePlayer))
+        val bystander = mock(Player::class.java)
+        whenever(bystander.uniqueId).thenReturn(java.util.UUID.randomUUID())
+        whenever(server.onlinePlayers).thenReturn(linkedSetOf(bystander, onlinePlayer))
         val ban =
             PlayerBan(
                 id = 7,
@@ -86,6 +81,7 @@ class BanWebhookListenerTest {
             any(),
             eq(PlayerKickEvent.Cause.BANNED),
         )
+        verify(bystander, never()).kick(any(), any())
         verify(server).broadcast(any<Component>())
     }
 }

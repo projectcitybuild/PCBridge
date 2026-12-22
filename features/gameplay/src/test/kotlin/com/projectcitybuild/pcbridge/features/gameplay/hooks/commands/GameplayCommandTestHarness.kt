@@ -15,8 +15,6 @@ import org.bukkit.Server
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
@@ -50,15 +48,6 @@ internal class GameplayCommandTestHarness(
         dispatcher(command).execute(input, source(commandSender))
         scope.runCurrent()
         scope.advanceUntilIdle()
-    }
-
-    fun assertParses(
-        command: BrigadierCommand,
-        input: String,
-    ) {
-        val parse = dispatcher(command).parse(input, source(sender))
-        assertTrue(parse.exceptions.isEmpty(), "Could not parse: $input")
-        assertFalse(parse.reader.canRead(), "Unparsed input remains: $input")
     }
 
     private fun dispatcher(command: BrigadierCommand) = CommandDispatcher<CommandSourceStack>().also {

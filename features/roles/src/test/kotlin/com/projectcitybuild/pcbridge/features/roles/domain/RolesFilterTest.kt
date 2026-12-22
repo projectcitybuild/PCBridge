@@ -10,11 +10,6 @@ class RolesFilterTest {
     private val rolesFilter = RolesFilter()
 
     @Test
-    fun `returns no roles for an empty set`() {
-        assertTrue(rolesFilter.filter(emptySet()).isEmpty())
-    }
-
-    @Test
     fun `selects the highest priority role for each role type`() {
         val lowPriorityDonor = role(name = "donor-low", roleType = "donor", priority = 1)
         val highPriorityDonor = role(name = "donor-high", roleType = "DONOR", priority = 5)

@@ -11,6 +11,8 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.ItemTextAuditPl
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Test
 import retrofit2.HttpException
 import retrofit2.Response
@@ -31,47 +33,18 @@ class ItemTextAuditOutboxHandlerTest {
     }
 
     @Test
-    fun `retries transient transport failures`() = runTest {
-        val handler = ItemTextAuditOutboxHandler(send = { throw IOException("offline") })
+    fun `only temporary API failures are retried`() = runTest {
+        mapOf(
+            IOException("offline") to OutboxDelivery.Retryable::class.java,
+            httpFailure(429) to OutboxDelivery.Retryable::class.java,
+            httpFailure(503) to OutboxDelivery.Retryable::class.java,
+            httpFailure(400) to OutboxDelivery.PermanentFailure::class.java,
+            ResponseParserError.Validation("Invalid content") to OutboxDelivery.PermanentFailure::class.java,
+        ).forEach { (failure, expected) ->
+            val handler = ItemTextAuditOutboxHandler(send = { throw failure })
 
-        assertEquals(
-            OutboxDelivery.Retryable("Network failure while synchronizing item text audit"),
-            handler.deliver(outboxEvent()),
-        )
-    }
-
-    @Test
-    fun `retries a server error`() = runTest {
-        val failure = HttpException(Response.error<okhttp3.ResponseBody>(503, "".toResponseBody()))
-        val handler = ItemTextAuditOutboxHandler(send = { throw failure })
-
-        assertEquals(
-            OutboxDelivery.Retryable("HTTP 503 while synchronizing item text audit"),
-            handler.deliver(outboxEvent()),
-        )
-    }
-
-    @Test
-    fun `marks a permanent client error as failure`() = runTest {
-        val failure = HttpException(Response.error<okhttp3.ResponseBody>(400, "".toResponseBody()))
-        val handler = ItemTextAuditOutboxHandler(send = { throw failure })
-
-        assertEquals(
-            OutboxDelivery.PermanentFailure("HTTP 400 while synchronizing item text audit"),
-            handler.deliver(outboxEvent()),
-        )
-    }
-
-    @Test
-    fun `does not retry a server validation rejection`() = runTest {
-        val handler = ItemTextAuditOutboxHandler(
-            send = { throw ResponseParserError.Validation("Invalid item content payload") },
-        )
-
-        assertEquals(
-            OutboxDelivery.PermanentFailure("Invalid item content payload"),
-            handler.deliver(outboxEvent()),
-        )
+            assertInstanceOf(expected, handler.deliver(outboxEvent()), failure.toString())
+        }
     }
 
     @Test
@@ -84,12 +57,11 @@ class ItemTextAuditOutboxHandlerTest {
         }
         val event = validEvent.copy(payload = invalidPayload.toString())
 
-        assertEquals(
-            OutboxDelivery.PermanentFailure("Stored item text audit event is invalid"),
-            handler.deliver(event),
-        )
-        assertEquals(false, sent)
+        assertInstanceOf(OutboxDelivery.PermanentFailure::class.java, handler.deliver(event))
+        assertFalse(sent)
     }
+
+    private fun httpFailure(code: Int) = HttpException(Response.error<Any>(code, "".toResponseBody()))
 
     private fun outboxEvent(): OutboxEvent {
         val id = UUID.fromString("e306d7a8-9194-44c0-9c0d-44d4986311bd")

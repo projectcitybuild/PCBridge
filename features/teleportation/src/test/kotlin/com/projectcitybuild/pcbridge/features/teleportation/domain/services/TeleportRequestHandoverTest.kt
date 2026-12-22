@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.features.teleportation.domain.services
 
 import com.projectcitybuild.pcbridge.core.l10n.l10n
+import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.bukkit.Server
@@ -30,7 +31,7 @@ class TeleportRequestHandoverTest {
 
     private fun exportedRequest(): String {
         val old = TeleportRequestService()
-        old.create(requester, "Alex", target, "Blair", silent = true)
+        old.createHere(requester, "Alex", target, "Blair", silent = true)
         return handover(old).exportState()!!
     }
 
@@ -52,6 +53,7 @@ class TeleportRequestHandoverTest {
         assertEquals(requester, restored.requesterId)
         assertEquals("Blair", restored.targetName)
         assertEquals(true, restored.silent)
+        assertEquals(TeleportRequest.Direction.HERE, restored.direction, "The wrong player would move")
         verify(teleportService).scheduleExpiration(restored)
     }
 

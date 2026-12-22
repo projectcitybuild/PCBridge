@@ -41,6 +41,16 @@ class WeatherCommandTest {
     }
 
     @Test
+    fun `reports an unknown world`() = runTest {
+        val harness = GameplayCommandTestHarness(this)
+        val command = WeatherCommand(harness.plugin, harness.worldWeatherService, harness.executor)
+
+        harness.execute(command, "weather missing clear")
+
+        verify(harness.sender).sendMessage(l10n.gameplay.errorWorldNotFound("missing"))
+    }
+
+    @Test
     fun `requires an explicit world for console weather changes`() = runTest {
         val harness = GameplayCommandTestHarness(this)
         val console = mock(CommandSender::class.java)

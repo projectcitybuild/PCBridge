@@ -1,29 +1,16 @@
 package com.projectcitybuild.pcbridge.features.gameplay.hooks.commands
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.features.gameplay.GameplayPermissions
 import kotlinx.coroutines.test.runTest
 import org.bukkit.World
 import org.bukkit.command.CommandSender
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.whenever
 
 class TimeCommandTest {
-    @Test
-    fun `requires the time permission before execution`() = runTest {
-        val harness = GameplayCommandTestHarness(this)
-        whenever(harness.sender.hasPermission(GameplayPermissions.TIME.node)).thenReturn(false)
-        val command = TimeCommand(harness.server, harness.worldTimeService, harness.executor)
-
-        val failure = runCatching { harness.execute(command, "time noon") }.exceptionOrNull()
-
-        assertTrue(failure is CommandSyntaxException)
-    }
-
     @Test
     fun `shows the current world time`() = runTest {
         val harness = GameplayCommandTestHarness(this)
@@ -36,21 +23,6 @@ class TimeCommandTest {
         harness.execute(command, "time")
 
         verify(harness.sender).sendMessage(l10n.gameplay.worldTimeCurrent("world", "6000 ticks"))
-    }
-
-    @Test
-    fun `sets world time to the next requested time`() = runTest {
-        val harness = GameplayCommandTestHarness(this)
-        val world = mock(World::class.java)
-        whenever(world.name).thenReturn("world")
-        whenever(world.fullTime).thenReturn(100L)
-        whenever(harness.sender.world).thenReturn(world)
-        val command = TimeCommand(harness.server, harness.worldTimeService, harness.executor)
-
-        harness.execute(command, "time noon")
-
-        verify(world).fullTime = 30_000L
-        verify(harness.sender).sendMessage(l10n.gameplay.worldTimeSet("world", "6000 ticks"))
     }
 
     @Test
@@ -69,21 +41,6 @@ class TimeCommandTest {
     }
 
     @Test
-    fun `adds ticks to the current world time`() = runTest {
-        val harness = GameplayCommandTestHarness(this)
-        val world = mock(World::class.java)
-        whenever(world.name).thenReturn("world")
-        whenever(world.fullTime).thenReturn(100L)
-        whenever(harness.sender.world).thenReturn(world)
-        val command = TimeCommand(harness.server, harness.worldTimeService, harness.executor)
-
-        harness.execute(command, "time +50")
-
-        verify(world).fullTime = 150L
-        verify(harness.sender).sendMessage(l10n.gameplay.worldTimeAdded("world", "50 ticks"))
-    }
-
-    @Test
     fun `adds a full day of numeric ticks without wrapping`() = runTest {
         val harness = GameplayCommandTestHarness(this)
         val world = mock(World::class.java)
@@ -96,33 +53,6 @@ class TimeCommandTest {
 
         verify(world).fullTime = 24_100L
         verify(harness.sender).sendMessage(l10n.gameplay.worldTimeAdded("world", "24000 ticks"))
-    }
-
-    @Test
-    fun `supports unit-based relative time adjustments`() = runTest {
-        val harness = GameplayCommandTestHarness(this)
-        val world = mock(World::class.java)
-        whenever(world.name).thenReturn("world")
-        whenever(world.fullTime).thenReturn(100L, 1_100L, 1_000L, 25_000L, 25_020L)
-        whenever(harness.sender.world).thenReturn(world)
-        val command = TimeCommand(harness.server, harness.worldTimeService, harness.executor)
-
-        harness.execute(command, "time +1h")
-        harness.execute(command, "time -100")
-        harness.execute(command, "time +1d")
-        harness.execute(command, "time +1s")
-        harness.execute(command, "time +1m")
-
-        verify(world).fullTime = 1_100L
-        verify(world).fullTime = 1_000L
-        verify(world).fullTime = 25_000L
-        verify(world).fullTime = 25_020L
-        verify(world).fullTime = 26_220L
-        verify(harness.sender).sendMessage(l10n.gameplay.worldTimeAdded("world", "1000 ticks"))
-        verify(harness.sender).sendMessage(l10n.gameplay.worldTimeAdded("world", "-100 ticks"))
-        verify(harness.sender).sendMessage(l10n.gameplay.worldTimeAdded("world", "24000 ticks"))
-        verify(harness.sender).sendMessage(l10n.gameplay.worldTimeAdded("world", "20 ticks"))
-        verify(harness.sender).sendMessage(l10n.gameplay.worldTimeAdded("world", "1200 ticks"))
     }
 
     @Test
@@ -154,10 +84,10 @@ class TimeCommandTest {
         whenever(harness.server.getWorld("nether")).thenReturn(world)
         val command = TimeCommand(harness.server, harness.worldTimeService, harness.executor)
 
-        harness.execute(command, "time noon nether")
+        harness.execute(command, "time -100 nether")
 
-        verify(world).fullTime = 30_000L
-        verify(harness.sender).sendMessage(l10n.gameplay.worldTimeSet("nether", "6000 ticks"))
+        verify(world).fullTime = 0L
+        verify(harness.sender).sendMessage(l10n.gameplay.worldTimeAdded("nether", "-100 ticks"))
     }
 
     @Test

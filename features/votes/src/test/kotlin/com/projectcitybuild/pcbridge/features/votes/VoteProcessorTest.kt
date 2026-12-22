@@ -9,11 +9,14 @@ import com.projectcitybuild.pcbridge.features.votes.domain.data.Vote
 import com.projectcitybuild.pcbridge.features.votes.domain.services.PendingVoteStore
 import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteNotAcceptedException
 import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteProcessor
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -27,7 +30,6 @@ import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
 import java.util.logging.Logger
-import kotlin.time.Duration.Companion.milliseconds
 
 class VoteProcessorTest {
     @TempDir
@@ -81,7 +83,7 @@ class VoteProcessorTest {
     }
 
     @Test
-    fun `legacy pending vote is moved to the shared outbox with its event identity`() = runTest {
+    fun `legacy pending vote is moved to the shared outbox with its event identity`() = runBlocking<Unit> {
         val file = temporaryDirectory.resolve("legacy/queue.json")
         val legacyStore = PendingVoteStore(file)
         val vote = testVote()
@@ -90,14 +92,7 @@ class VoteProcessorTest {
         whenever(outbox.findById(any())).thenReturn(null)
         val processor = processor(outbox, legacyStore)
 
-        processor.start()
-        try {
-            withTimeout(2_000.milliseconds) {
-                while (legacyStore.all().isNotEmpty()) delay(1.milliseconds)
-            }
-        } finally {
-            processor.stop()
-        }
+        processor.migrate(legacyStore)
 
         val event = argumentCaptor<OutboxEvent>()
         verify(outbox).enqueue(event.capture())
@@ -107,7 +102,7 @@ class VoteProcessorTest {
     }
 
     @Test
-    fun `legacy failed vote remains failed after migration`() = runTest {
+    fun `legacy failed vote remains failed after migration`() = runBlocking<Unit> {
         val legacyStore = PendingVoteStore(temporaryDirectory.resolve("failed/queue.json"))
         val record = legacyStore.enqueue(testVote())
         legacyStore.markFailed(record.eventId, "HTTP 422")
@@ -115,14 +110,7 @@ class VoteProcessorTest {
         whenever(outbox.findById(any())).thenReturn(null)
         val processor = processor(outbox, legacyStore)
 
-        processor.start()
-        try {
-            withTimeout(2_000) {
-                while (legacyStore.all().isNotEmpty()) delay(1)
-            }
-        } finally {
-            processor.stop()
-        }
+        processor.migrate(legacyStore)
 
         val event = argumentCaptor<OutboxEvent>()
         verify(outbox).enqueue(event.capture())
@@ -131,7 +119,7 @@ class VoteProcessorTest {
     }
 
     @Test
-    fun `already migrated legacy event is not enqueued again`() = runTest {
+    fun `already migrated legacy event is not enqueued again`() = runBlocking<Unit> {
         val legacyStore = PendingVoteStore(temporaryDirectory.resolve("already-migrated/queue.json"))
         val record = legacyStore.enqueue(testVote())
         val existing = OutboxEvent(
@@ -145,17 +133,56 @@ class VoteProcessorTest {
         whenever(outbox.findById(existing.id)).thenReturn(existing)
         val processor = processor(outbox, legacyStore)
 
-        processor.start()
-        try {
-            withTimeout(2_000) {
-                while (legacyStore.all().isNotEmpty()) delay(1)
-            }
-        } finally {
-            processor.stop()
-        }
+        processor.migrate(legacyStore)
 
         verify(outbox, never()).enqueue(any())
         assertTrue(legacyStore.all().isEmpty())
+    }
+
+    @Test
+    fun `legacy vote is kept when the outbox cannot store it`() = runBlocking<Unit> {
+        val file = temporaryDirectory.resolve("outbox-failure/queue.json")
+        val legacyStore = PendingVoteStore(file)
+        val record = legacyStore.enqueue(testVote())
+        val attempted = CompletableDeferred<Unit>()
+        val outbox = mock<ReliableEventOutbox>()
+        whenever(outbox.findById(any())).thenReturn(null)
+        whenever(outbox.enqueue(any())).thenAnswer {
+            attempted.complete(Unit)
+            throw IllegalStateException("database is locked")
+        }
+        val processor = processor(outbox, legacyStore)
+
+        processor.start()
+        withTimeout(5_000) { attempted.await() }
+        processor.stop()
+
+        assertEquals(listOf(record.eventId), PendingVoteStore(file).all().map { it.eventId })
+    }
+
+    @Test
+    fun `resent vote has the same event ID after a restart`() {
+        val file = temporaryDirectory.resolve("restart/queue.json")
+
+        val beforeRestart = PendingVoteStore(file).eventIdFor(testVote())
+        val afterRestart = PendingVoteStore(file)
+
+        assertEquals(beforeRestart, afterRestart.eventIdFor(testVote()))
+        assertNotEquals(beforeRestart, afterRestart.eventIdFor(testVote().copy(timestamp = 1735689600124)))
+    }
+
+    /**
+     * The migration uses Dispatchers.IO. Thus, this function must use real time and not runTest.
+     */
+    private suspend fun VoteProcessor.migrate(legacyStore: PendingVoteStore) {
+        start()
+        try {
+            withTimeout(5_000) {
+                while (legacyStore.all().isNotEmpty()) delay(1)
+            }
+        } finally {
+            stop()
+        }
     }
 
     private fun processor(

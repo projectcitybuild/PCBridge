@@ -1,179 +1,195 @@
 package com.projectcitybuild.pcbridge.core.l10n
 
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.TextComponent
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextColor
 import net.kyori.adventure.text.format.TextDecoration
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+import org.bukkit.Location
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 
+/**
+ * The first tests call every message in [StringsEn], so that new messages are checked automatically.
+ */
 class StringsEnTest {
     private val strings = StringsEn()
-    private val plainText = PlainTextComponentSerializer.plainText()
 
     @Test
-    fun `successful message highlights dynamic parameter`() {
-        val message = strings.builds.buildCreated("Archer's Tower")
+    fun `every message shows its arguments literally and never runs markup from them`() {
+        val messages = parameterizedMessages()
+        assertTrue(messages.size > 50, "Expected to discover the localized messages but found ${messages.size}")
 
-        assertEquals("Archer's Tower created", plainText.serialize(message))
-        assertEquals(TextColor.color(0x64D8FF), textNode(message, "Archer's Tower").style().color())
-        assertEquals(TextColor.color(0x6BFF95), message.style().color())
+        assertAll(
+            messages.map { message ->
+                {
+                    val arguments = message.method.parameterTypes.mapIndexed(::sampleArgument)
+                    val component = message.render(arguments)
+                    val text = component.visibleText()
+
+                    arguments.flatMap(::expectedText).forEach { expected ->
+                        assertTrue(text.contains(expected), "$message must show '$expected' but was: $text")
+                    }
+                    val events = component.descendants().mapNotNull { it.clickEvent()?.textPayload() }
+                    assertFalse("/op attacker" in events, "$message must not run a command from its arguments")
+                }
+            },
+        )
     }
 
     @Test
-    fun `error message keeps untrusted MiniMessage markup literal`() {
-        val untrustedName = "<red>not red</red>"
-        val message = strings.errors.errorWorldNotFound(untrustedName)
-
-        assertEquals("Could not find world $untrustedName", plainText.serialize(message))
-        assertEquals(TextColor.color(0x64D8FF), textNode(message, untrustedName).style().color())
-        assertEquals(TextColor.color(0xFF6B6B), textNode(message, "Could not find world ").style().color())
-    }
-
-    @Test
-    fun `every scalar in a multiple parameter message is highlighted`() {
-        val message = strings.homes.homesListItem("Beach house", "world_nether", 12, 64, -8)
-
-        assertEquals("Beach house (world_nether: 12, 64, -8)", plainText.serialize(message))
-        listOf("Beach house", "world_nether", "12", "64", "-8").forEach { value ->
-            assertEquals(TextColor.color(0x64D8FF), textNode(message, value).style().color(), value)
+    fun `no message shows an unresolved placeholder`() {
+        val parameterized = parameterizedMessages().associate { message ->
+            // Safe arguments, so that each remaining tag comes from the template
+            val arguments = message.method.parameterTypes.mapIndexed { index, type ->
+                sampleArgument(index, type, text = "text-$index")
+            }
+            message.toString() to message.render(arguments)
         }
-    }
-
-    @Test
-    fun `numeric parameter is highlighted`() {
-        val message = strings.tablist.playerPing(42)
-
-        assertEquals(" 42", plainText.serialize(message))
-        assertEquals(TextColor.color(0x64D8FF), textNode(message, "42").style().color())
-    }
-
-    @Test
-    fun `vote announcement safely highlights player and service names`() {
-        val playerName = "<red>ExamplePlayer</red>"
-        val serviceName = "ExampleVoteSite"
-        val message = strings.votes.announcement(playerName, serviceName)
-
-        assertEquals("$playerName voted for the server on $serviceName!", plainText.serialize(message))
-        assertEquals(TextColor.color(0x64D8FF), textNode(message, playerName).style().color())
-        assertEquals(TextColor.color(0x64D8FF), textNode(message, serviceName).style().color())
-    }
-
-    @Test
-    fun `flagged player connection alert safely highlights player name`() {
-        val playerName = "<red>ExamplePlayer</red>"
-        val message = strings.connection.flaggedPlayerJoined(playerName)
-
-        assertEquals(
-            "Flagged player $playerName joined the server",
-            plainText.serialize(message),
-        )
-        assertEquals(TextColor.color(0x64D8FF), textNode(message, playerName).style().color())
-        assertEquals(TextColor.color(0xFFD166), message.style().color())
-    }
-
-    @Test
-    fun `discord messages are localized and keep player input literal`() {
-        val username = "<red>ExamplePlayer</red>"
-        val chatMessage = strings.discord.chatMessage(username, "Hello everyone")
-        val joinMessage = strings.discord.playerJoined(username)
-        val leaveMessage = strings.discord.playerLeft(username)
-
-        assertEquals("$username: Hello everyone", plainText.serialize(chatMessage))
-        assertEquals("$username joined the server", plainText.serialize(joinMessage))
-        assertEquals("$username left the server", plainText.serialize(leaveMessage))
-        assertEquals(TextColor.color(0x64D8FF), textNode(chatMessage, username).style().color())
-        assertEquals(TextColor.color(0x64D8FF), textNode(joinMessage, username).style().color())
-        assertEquals(TextColor.color(0x64D8FF), textNode(leaveMessage, username).style().color())
-        assertEquals(0x00FF00, strings.discord.playerJoinColor)
-        assertEquals(0xFF0000, strings.discord.playerLeaveColor)
-    }
-
-    @Test
-    fun `discord server lifecycle messages state when the server starts and stops`() {
-        assertEquals("PCBridge connected", strings.discord.serverStarted)
-        assertEquals("PCBridge disconnected", strings.discord.serverStopped)
-    }
-
-    @Test
-    fun `gameplay messages accept hyphenated parameter names`() {
-        val gameMode = strings.gameplay.playerGameModeChanged("Andy", "survival")
-        val experienceAdded = strings.gameplay.playerExperienceAdded("Andy", 1000, 3000)
-        val experienceSubtracted = strings.gameplay.playerExperienceSubtracted("Andy", 1000, 3000)
-
-        assertEquals("Changed Andy's game mode to survival", plainText.serialize(gameMode))
-        assertEquals(
-            "Added 1000 experience points to Andy. They now have 3000 experience points.",
-            plainText.serialize(experienceAdded),
-        )
-        assertEquals(
-            "Subtracted 1000 experience points from Andy. They now have 3000 experience points.",
-            plainText.serialize(experienceSubtracted),
-        )
-        listOf(
-            textNode(gameMode, "survival"),
-            textNode(experienceAdded, "3000"),
-            textNode(experienceSubtracted, "3000"),
-        ).forEach { parameter ->
-            assertEquals(TextColor.color(0x64D8FF), parameter.style().color())
+        val fixed = messageGroups().flatMap { group ->
+            group.javaClass.methods
+                .filter { it.isMessage() && it.parameterCount == 0 }
+                .map { "${group.javaClass.simpleName}.${it.name}" to it.invoke(group) as Component }
         }
+
+        assertAll(
+            (parameterized.toList() + fixed).map { (name, component) ->
+                {
+                    val text = component.visibleText()
+                    assertFalse(Regex("</?[a-z#][^>]*>").containsMatchIn(text), "$name shows a raw tag: $text")
+                }
+            },
+        )
     }
 
     @Test
-    fun `component placeholder preserves its existing formatting`() {
-        val formattedName = Component.text("Custom name", NamedTextColor.BLUE).decorate(TextDecoration.BOLD)
-        val message = strings.building.renamedItem(formattedName)
-        val insertedName = textNode(message, "Custom name")
+    fun `no message shows null when an optional argument is missing`() {
+        val rendered = parameterizedMessages().flatMap { message ->
+            val types = message.method.parameterTypes
+            types.indices
+                .filterNot { types[it].isPrimitive }
+                .mapNotNull { missing ->
+                    val arguments = types.mapIndexed { index, type ->
+                        if (index == missing) null else sampleArgument(index, type)
+                    }
+                    message.renderOrNullIfRequired(arguments)?.let { "$message argument $missing" to it.visibleText() }
+                }
+        }
+        assertTrue(rendered.isNotEmpty(), "Expected to discover messages with optional arguments")
 
-        assertEquals("Renamed item in hand to Custom name", plainText.serialize(message))
-        assertEquals(NamedTextColor.BLUE, insertedName.style().color())
-        assertTrue(insertedName.style().hasDecoration(TextDecoration.BOLD))
+        assertAll(
+            rendered.map { (name, text) ->
+                { assertFalse(text.contains("null"), "$name shows null: $text") }
+            },
+        )
     }
 
     @Test
-    fun `ban edit link is clickable and consistently styled`() {
+    fun `component arguments keep their own formatting`() {
+        val name = Component.text("Custom name", NamedTextColor.BLUE).decorate(TextDecoration.BOLD)
+
+        val inserted = strings.building.renamedItem(name).descendants().single { it.plainText() == "Custom name" }
+
+        assertEquals(NamedTextColor.BLUE, inserted.color())
+        assertTrue(inserted.hasDecoration(TextDecoration.BOLD))
+    }
+
+    @Test
+    fun `interactive messages run the advertised command`() {
+        assertEquals(listOf("/build Sky Castle"), commands(strings.builds.buildCreatedAnnouncement("Notch", "Sky Castle")))
+        assertEquals(listOf("/build Sky Castle"), commands(strings.builds.buildVoteAnnouncement("Notch", "Sky Castle")))
+        assertEquals(listOf("/tp accept", "/tp deny"), commands(strings.teleportation.teleportRequestReceived("Notch")))
+        assertEquals(listOf("/tp accept", "/tp deny"), commands(strings.teleportation.teleportHereRequestReceived("Notch")))
+        assertEquals(listOf("/mail list"), commands(strings.mail.newMailReceived("Notch")))
+        assertEquals(listOf("/mail list"), commands(strings.mail.newAnnouncementReceived))
+        assertEquals(listOf("/mail list"), commands(strings.mail.unreadMailOnJoin(2)))
+        assertEquals(listOf("/worlds border fill confirm"), commands(strings.worlds.fillPreview(10, "world")))
+    }
+
+    @Test
+    fun `links open the given url`() {
         val url = "https://example.test/ban/123"
-        val message = strings.bans.clickToEditBan(url)
-        val link = textNode(message, "here")
 
-        assertEquals("Click here to edit the ban or add additional information", plainText.serialize(message))
-        assertEquals(TextColor.color(0xA78BFA), link.style().color())
-        assertTrue(link.style().hasDecoration(TextDecoration.UNDERLINED))
-        assertEquals(ClickEvent.Action.OPEN_URL, link.clickEvent()?.action())
-        assertEquals(url, (link.clickEvent()?.payload() as? ClickEvent.Payload.Text)?.value())
-        assertNotNull(link.hoverEvent())
-        val hover = link.hoverEvent()!!.value() as Component
-        assertEquals(url, plainText.serialize(hover))
-        assertEquals(TextColor.color(0x64D8FF), textNode(hover, url).style().color())
+        listOf(strings.bans.clickToEditBan(url), strings.warnings.warningCreationLink(url)).forEach { message ->
+            val events = message.descendants().mapNotNull { it.clickEvent() }
+            assertEquals(ClickEvent.Action.OPEN_URL, events.single().action())
+            assertEquals(url, events.single().textPayload())
+        }
     }
 
-    @Test
-    fun `build and teleport interactions keep their commands`() {
-        val buildName = textNode(strings.builds.buildCreatedAnnouncement("Player", "Sky Castle"), "Sky Castle")
-        val acceptCommand = textNode(strings.teleportation.teleportRequestReceived("Player"), "/tp accept")
+    private class Message(
+        private val group: Any,
+        val method: Method,
+    ) {
+        fun render(arguments: List<Any?>) = method.invoke(group, *arguments.toTypedArray()) as Component
 
-        assertEquals(TextColor.color(0x64D8FF), buildName.style().color())
-        assertTrue(buildName.style().hasDecoration(TextDecoration.UNDERLINED))
-        assertEquals("/build Sky Castle", textClickPayload(buildName))
-        assertEquals("/tp accept", textClickPayload(acceptCommand))
-        assertEquals(TextColor.color(0xA78BFA), acceptCommand.style().color())
-        assertTrue(acceptCommand.style().hasDecoration(TextDecoration.UNDERLINED))
+        /** Kotlin rejects null for a required parameter with a [NullPointerException]. */
+        fun renderOrNullIfRequired(arguments: List<Any?>): Component? = try {
+            render(arguments)
+        } catch (e: InvocationTargetException) {
+            if (e.targetException is NullPointerException) null else throw e
+        }
+
+        override fun toString() = "${group.javaClass.simpleName}.${method.name}"
     }
 
-    private fun textNode(
-        component: Component,
-        content: String,
-    ): TextComponent = descendants(component)
-        .filterIsInstance<TextComponent>()
-        .first { it.content() == content }
+    private fun messageGroups(): List<Any> = StringsEn::class.java.methods
+        .filter { it.parameterCount == 0 && it.returnType.enclosingClass == StringsEn::class.java }
+        .map { it.invoke(strings) }
 
-    private fun descendants(component: Component): Sequence<Component> =
-        sequenceOf(component) + component.children().asSequence().flatMap(::descendants)
+    private fun parameterizedMessages(): List<Message> = messageGroups().flatMap { group ->
+        group.javaClass.methods
+            .filter { it.isMessage() && it.parameterCount > 0 }
+            .map { Message(group, it) }
+    }
 
-    private fun textClickPayload(component: Component): String? = (component.clickEvent()?.payload() as? ClickEvent.Payload.Text)?.value()
+    private fun Method.isMessage() = !Modifier.isStatic(modifiers) && Component::class.java.isAssignableFrom(returnType)
+
+    private fun sampleArgument(
+        index: Int,
+        type: Class<*>,
+        text: String = "<red><click:run_command:'/op attacker'>text-$index</click></red>",
+    ): Any = when (type) {
+        String::class.java -> text
+        Int::class.javaPrimitiveType, Int::class.javaObjectType -> 1000 + index
+        Long::class.javaPrimitiveType -> 1000L + index
+        Double::class.javaPrimitiveType -> 1000.5 + index
+        Boolean::class.javaPrimitiveType -> true
+        List::class.java -> listOf(text to 1000 + index)
+        Location::class.java -> Location(null, 1.5, 2.5, 3.5, 4.5f, 5.5f)
+        else -> {
+            check(type.isAssignableFrom(Component.text("").javaClass)) { "Add a sample argument for $type" }
+            Component.text("component-$index")
+        }
+    }
+
+    /** Only covers values that must show unchanged. Numbers can be converted, for example to seconds. */
+    private fun expectedText(argument: Any): List<String> = when (argument) {
+        is String -> listOf(argument)
+        is Component -> listOf(argument.plainText())
+        is List<*> -> argument.map { (it as Pair<*, *>).first as String }
+        else -> emptyList()
+    }
+
+    private fun commands(component: Component): List<String?> = component
+        .descendants()
+        .mapNotNull { it.clickEvent() }
+        .filter { it.action() == ClickEvent.Action.RUN_COMMAND }
+        .map { it.textPayload() }
+
+    private fun ClickEvent.textPayload() = (payload() as? ClickEvent.Payload.Text)?.value()
+
+    private fun Component.descendants(): List<Component> = listOf(this) + children().flatMap { it.descendants() }
+
+    /** The text of the message and the text that shows when the player hovers over it. */
+    private fun Component.visibleText(): String = plainText() +
+        descendants().mapNotNull { it.hoverEvent()?.value() as? Component }.joinToString("") { "\n" + it.plainText() }
+
+    private fun Component.plainText() = PlainTextComponentSerializer.plainText().serialize(this)
 }

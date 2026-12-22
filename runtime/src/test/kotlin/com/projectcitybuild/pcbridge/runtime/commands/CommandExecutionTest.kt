@@ -1,16 +1,12 @@
 package com.projectcitybuild.pcbridge.runtime.commands
 
 import com.projectcitybuild.pcbridge.core.l10n.LocalizedComponentException
-import com.projectcitybuild.pcbridge.core.l10n.checkNotNullLocalized
-import com.projectcitybuild.pcbridge.core.l10n.l10n
-import com.projectcitybuild.pcbridge.core.observability.logging.Logger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.TextColor
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.command.CommandSender
-import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -22,112 +18,67 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 
 class CommandExecutionTest {
-    @Test
-    fun `safe command execution preserves expected user-facing error response`() =
-        runBlocking {
-            val sender = mock<CommandSender>()
-
-            runCommandSafely(sender) {
-                throw IllegalStateException("Expected command failure")
-            }
-
-            verify(sender).sendMessage(any<Component>())
-        }
+    private val sender = mock<CommandSender>()
 
     @Test
-    fun `safe command execution preserves localized component errors`() {
-        runBlocking {
-            val sender = mock<CommandSender>()
-            val expectedText = l10n.warps.errorWarpNotFound("spawn")
+    fun `expected failure tells the sender the reason`() = runTest {
+        runCommandSafely(sender) { throw IllegalStateException("You already have a home") }
 
-            runCommandSafely(sender) {
-                throw LocalizedComponentException(expectedText)
-            }
-
-            val response = argumentCaptor<Component>()
-            verify(sender).sendMessage(response.capture())
-            assertEquals(
-                "Error: Could not find warp spawn",
-                PlainTextComponentSerializer.plainText().serialize(response.firstValue),
-            )
-            assertTrue(
-                response.firstValue.descendants().any {
-                    it.style().color() == TextColor.color(0x64D8FF) &&
-                        PlainTextComponentSerializer.plainText().serialize(it) == "spawn"
-                },
-            )
-        }
+        assertTrue("You already have a home" in response())
     }
 
     @Test
-    fun `localized null check smart casts its value`() {
-        assertEquals(4, stringLengthAfterLocalizedCheck("warp"))
+    fun `localized failure tells the sender the localized reason`() = runTest {
+        runCommandSafely(sender) {
+            throw LocalizedComponentException(Component.text("No warp ").append(Component.text("spawn")))
+        }
+
+        assertTrue("No warp spawn" in response())
     }
 
     @Test
-    fun `safe command execution reports unexpected errors and sends the generic response`() =
-        runBlocking {
-            Logger.configure("pcbridge.command-execution-test")
-            val sender = mock<CommandSender>()
+    fun `unexpected failure tells the sender about an error but not its details`() = runTest {
+        runCommandSafely(sender) { throw IllegalArgumentException("internal details") }
 
-            runCommandSafely(sender) {
-                throw IllegalArgumentException("Unexpected command failure")
-            }
-
-            verify(sender).sendMessage(any<Component>())
-        }
-
-    @Test
-    fun `safe command execution propagates cancellation without responding`() =
-        runBlocking {
-            val sender = mock<CommandSender>()
-            val cancellation = CancellationException("cancelled")
-
-            val thrown =
-                assertThrows<CancellationException> {
-                    runBlocking {
-                        runCommandSafely(sender) { throw cancellation }
-                    }
-                }
-
-            assertSame(cancellation, thrown)
-            verify(sender, never()).sendMessage(any<Component>())
-        }
-
-    @Test
-    fun `synchronous safe command execution preserves expected responses`() {
-        val sender = mock<CommandSender>()
-
-        runCommandSafelySync(sender) {
-            throw IllegalStateException("Expected command failure")
-        }
-
-        verify(sender).sendMessage(any<Component>())
+        val response = response()
+        assertTrue(response.isNotBlank())
+        assertFalse("internal details" in response)
     }
 
     @Test
-    fun `synchronous safe command execution propagates cancellation`() {
-        val sender = mock<CommandSender>()
+    fun `cancellation continues to the caller without a response`() = runTest {
         val cancellation = CancellationException("cancelled")
 
-        val thrown =
-            assertThrows<CancellationException> {
-                runCommandSafelySync(sender) { throw cancellation }
-            }
+        val thrown = runCatching {
+            runCommandSafely(sender) { throw cancellation }
+        }.exceptionOrNull()
 
         assertSame(cancellation, thrown)
         verify(sender, never()).sendMessage(any<Component>())
     }
 
-    private fun Component.descendants(): Sequence<Component> {
-        return sequence {
-            yield(this@descendants)
-            children().forEach { yieldAll(it.descendants()) }
-        }
+    @Test
+    fun `synchronous expected failure tells the sender the reason`() {
+        runCommandSafelySync(sender) { throw IllegalStateException("You already have a home") }
+
+        assertTrue("You already have a home" in response())
     }
 
-    private fun stringLengthAfterLocalizedCheck(value: String?): Int {
-        checkNotNullLocalized(value) { Component.text("Missing value") }
-        return value.length
+    @Test
+    fun `synchronous cancellation continues to the caller without a response`() {
+        val cancellation = CancellationException("cancelled")
+
+        val thrown = assertThrows<CancellationException> {
+            runCommandSafelySync(sender) { throw cancellation }
+        }
+
+        assertSame(cancellation, thrown)
+        verify(sender, never()).sendMessage(any<Component>())
+    }
+
+    private fun response(): String {
+        val message = argumentCaptor<Component>()
+        verify(sender).sendMessage(message.capture())
+        return PlainTextComponentSerializer.plainText().serialize(message.firstValue)
     }
 }

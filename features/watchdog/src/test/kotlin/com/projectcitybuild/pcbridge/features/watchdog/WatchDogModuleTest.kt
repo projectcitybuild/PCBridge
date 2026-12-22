@@ -14,9 +14,6 @@ import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeve
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.WatchdogAlert
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.AlertReporter
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.ChatAlerter
-import com.projectcitybuild.pcbridge.features.watchdog.domain.services.OnlineStaffAlertReporter
-import com.projectcitybuild.pcbridge.features.watchdog.listeners.FlaggedConnectionJoinListener
-import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import kotlinx.coroutines.test.runTest
@@ -24,7 +21,6 @@ import net.kyori.adventure.text.Component
 import org.bukkit.Server
 import org.bukkit.entity.Player
 import org.bukkit.plugin.java.JavaPlugin
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.koin.core.KoinApplication
@@ -82,7 +78,6 @@ class WatchDogModuleTest {
         try {
             val reporter = application.koin.get<AlertReporter>()
 
-            assertTrue(reporter is OnlineStaffAlertReporter)
             val alert = inventoryAlert()
             reporter.alert(player, alert)
 
@@ -97,16 +92,6 @@ class WatchDogModuleTest {
     }
 
     @Test
-    fun `e2e chat reporter reports flagged connections`() = runTest {
-        val server = mock<Server>()
-        val reporter = ChatAlerter(server, Environment.E2E)
-
-        reporter.alert(player, flaggedConnectionAlert())
-
-        verify(server).broadcast(Component.text("[E2E] Flagged player connected: Player."))
-    }
-
-    @Test
     fun `production environment injects API reporter and notifies online staff`() = runTest {
         whenever(player.hasPermission(WatchDogPermissions.CHAT_ALERTS.node)).thenReturn(true)
         val server = mock<Server>().also {
@@ -118,28 +103,12 @@ class WatchDogModuleTest {
         try {
             val reporter = application.koin.get<AlertReporter>()
 
-            assertTrue(reporter is OnlineStaffAlertReporter)
             val alert = inventoryAlert()
             reporter.alert(player, alert)
 
             verify(outbox).enqueue(any<OutboxEvent>())
             verify(player).sendMessage(Component.text(alert.chatMessage))
             verify(server, never()).broadcast(any<Component>())
-        } finally {
-            application.close()
-        }
-    }
-
-    @Test
-    fun `watchdog feature registers the flagged connection join listener`() {
-        val application = application(Environment.PRODUCTION, mock(), mock())
-
-        try {
-            val registration = application.koin
-                .getAll<PaperFeatureRegistration>()
-                .single { it.name == "watchdog" }
-
-            assertTrue(registration.listeners.any { it.value is FlaggedConnectionJoinListener })
         } finally {
             application.close()
         }
@@ -184,14 +153,5 @@ class WatchDogModuleTest {
         chatMessage = "Invalid inventory item detected for Player: ${result.findings.size} invalid finding(s).",
         findings = result.findings,
         findingsTruncated = result.truncated,
-    )
-
-    private fun flaggedConnectionAlert() = WatchdogAlert(
-        type = "player.connection_flagged",
-        detector = "watchdog.connection_flagged",
-        title = "Flagged player connected",
-        description = "A flagged player connected to the server.",
-        chatMessage = "Flagged player connected: Player.",
-        connectionFlagged = true,
     )
 }

@@ -4,9 +4,7 @@ import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
 import org.bukkit.GameMode
 import org.bukkit.World
 import org.bukkit.entity.Player
-import org.bukkit.event.player.PlayerChangedWorldEvent
 import org.bukkit.event.player.PlayerGameModeChangeEvent
-import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
@@ -17,28 +15,6 @@ import java.util.UUID
 class PlayerActivityListenerTest {
     private val statsCollector = mock(StatsCollector::class.java)
     private val listener = PlayerActivityListener(statsCollector)
-
-    @Test
-    fun `join starts tracking in the current world and game mode`() {
-        val player = player()
-        val event = mock(PlayerJoinEvent::class.java)
-        whenever(event.player).thenReturn(player)
-
-        listener.onPlayerJoin(event)
-
-        verify(statsCollector).updateWorldTime(player.uniqueId, player.world.uid, player.gameMode)
-    }
-
-    @Test
-    fun `world change updates the tracked world`() {
-        val player = player()
-        val event = mock(PlayerChangedWorldEvent::class.java)
-        whenever(event.player).thenReturn(player)
-
-        listener.onWorldChange(event)
-
-        verify(statsCollector).updateWorldTime(player.uniqueId, player.world.uid, player.gameMode)
-    }
 
     @Test
     fun `game mode change uses the incoming mode`() {

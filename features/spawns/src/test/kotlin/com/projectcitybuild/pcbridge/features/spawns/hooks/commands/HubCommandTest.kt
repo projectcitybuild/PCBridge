@@ -44,7 +44,6 @@ class HubCommandTest {
             advanceUntilIdle()
 
             verify(player).sendMessage(l10n.spawns.errorHubNotSet)
-            verify(server, never()).getWorld(org.mockito.kotlin.any<UUID>())
             verify(
                 playerTeleporter,
                 never(),

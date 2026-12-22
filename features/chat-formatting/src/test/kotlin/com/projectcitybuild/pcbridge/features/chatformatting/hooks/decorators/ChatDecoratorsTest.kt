@@ -3,8 +3,10 @@ package com.projectcitybuild.pcbridge.features.chatformatting.hooks.decorators
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKeyValues
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
 import com.projectcitybuild.pcbridge.features.chatformatting.domain.repositories.EmojiRepository
+import com.projectcitybuild.pcbridge.features.chatformatting.hooks.listeners.EmojiConfigListener
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatMessage
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
+import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfigUpdatedEvent
 import kotlinx.coroutines.test.runTest
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
@@ -35,6 +37,20 @@ class ChatDecoratorsTest {
 
             assertEquals("Hi 👋!", result.message.plainText())
         }
+
+    @Test
+    fun `emoji decorator uses the new emojis after a config update`() = runTest {
+        val before = RemoteConfigVersion(1, RemoteConfigKeyValues(emojis = mapOf(":wave:" to "👋")))
+        val after = RemoteConfigVersion(2, RemoteConfigKeyValues(emojis = mapOf(":smile:" to "😄")))
+        val remoteConfig = mock(RemoteConfig::class.java)
+        whenever(remoteConfig.latest).thenReturn(before)
+        val repository = EmojiRepository(remoteConfig)
+
+        EmojiConfigListener(repository).onRemoteConfigUpdated(RemoteConfigUpdatedEvent(prev = before, next = after))
+
+        val message = ChatMessage(mock(Player::class.java), Component.text(":wave: :smile:"))
+        assertEquals(":wave: 😄", ChatEmojiDecorator(repository).decorate(message).message.plainText())
+    }
 
     @Test
     fun `url decorator adds https to bare domains and preserves explicit schemes`() =

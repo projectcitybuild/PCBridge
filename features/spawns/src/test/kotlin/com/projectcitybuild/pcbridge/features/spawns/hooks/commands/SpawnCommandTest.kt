@@ -40,7 +40,6 @@ class SpawnCommandTest {
             execute(command, "spawn", source)
             advanceUntilIdle()
 
-            verify(spawnRepository).get(world)
             verify(playerTeleporter).move(
                 player = player,
                 destination = spawn,

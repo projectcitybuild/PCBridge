@@ -1,7 +1,5 @@
 package com.projectcitybuild.pcbridge.platform.paper.serialization
 
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.World
@@ -9,8 +7,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.UUID
 
@@ -40,26 +36,6 @@ class SerializableLocationTest {
     }
 
     @Test
-    fun `serializable location should round trip through json`() {
-        val location = SerializableLocation(
-            worldId = "51a62d2d-08e8-4bfa-938c-64ba71c4b81c",
-            worldName = "world",
-            x = 12.5,
-            y = 64.0,
-            z = -8.25,
-            yaw = 90.0f,
-            pitch = -15.0f,
-        )
-
-        val encoded = Json.encodeToString(location)
-
-        assertEquals(
-            location,
-            Json.decodeFromString<SerializableLocation>(encoded),
-        )
-    }
-
-    @Test
     fun `to location resolves world by uuid and preserves coordinates`() {
         val server = mock<Server>()
         val world = mock<World>()
@@ -83,6 +59,9 @@ class SerializableLocationTest {
     @Test
     fun `to location returns null for malformed or unavailable world uuid`() {
         val server = mock<Server>()
+        // A different world can have the same name, thus the name is not a fallback.
+        val sameName = mock<World>()
+        whenever(server.getWorld("world")).thenReturn(sameName)
         val malformed = SerializableLocation("not-a-uuid", "world", 0.0, 0.0, 0.0, 0.0f, 0.0f)
         val unavailable = SerializableLocation(
             UUID.randomUUID().toString(),
@@ -96,6 +75,5 @@ class SerializableLocationTest {
 
         assertNull(malformed.toLocation(server))
         assertNull(unavailable.toLocation(server))
-        verify(server, never()).getWorld("world")
     }
 }

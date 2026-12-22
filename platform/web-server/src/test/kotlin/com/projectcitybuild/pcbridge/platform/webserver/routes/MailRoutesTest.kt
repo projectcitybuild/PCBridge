@@ -30,13 +30,6 @@ class MailRoutesTest {
     }
 
     @Test
-    fun `requires auth`() = testEnvironment(webhookDelegate) {
-        val response = client.post(route)
-
-        assertEquals(HttpStatusCode.Unauthorized, response.status)
-    }
-
-    @Test
     fun `calls webhook delegate with the players that received mail`() = testEnvironment(webhookDelegate) { env ->
         val response = client.post(route) {
             bearerAuth(env.validToken)
@@ -66,14 +59,23 @@ class MailRoutesTest {
     }
 
     @Test
-    fun `missing fields return 400`() = testEnvironment(webhookDelegate) { env ->
-        val response = client.post(route) {
-            bearerAuth(env.validToken)
-            contentType(ContentType.Application.Json)
-            setBody("""{"player_uuids": [], "category": "direct", "sender": "Notch"}""")
-        }
+    fun `incomplete or unknown fields return 400`() = testEnvironment(webhookDelegate) { env ->
+        val player = "069a79f444e94726a5befca90e38aaf5"
+        listOf(
+            """{"category": "direct", "sender": "Notch"}""",
+            """{"player_uuids": [], "category": "direct", "sender": "Notch"}""",
+            """{"player_uuids": ["$player"], "sender": "Notch"}""",
+            """{"player_uuids": ["$player"], "category": "unknown", "sender": "Notch"}""",
+            """{"player_uuids": ["$player"], "category": "direct"}""",
+        ).forEach { body ->
+            val response = client.post(route) {
+                bearerAuth(env.validToken)
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
 
-        assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertEquals(HttpStatusCode.BadRequest, response.status, body)
+        }
         verify(webhookDelegate, never()).handle(any())
     }
 

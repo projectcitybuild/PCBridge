@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
@@ -474,6 +475,16 @@ class WorldBorderCommandTest {
         execute(fill, "fill status", source())
         advanceUntilIdle()
         verify(player).sendMessage(l10n.worlds.fillNoActiveJob)
+    }
+
+    @Test
+    fun `a player without permission cannot change or fill a border`() = runTest {
+        listOf("border set square 96", "border clear", "border fill", "border fill confirm").forEach {
+            assertThrows<CommandSyntaxException>(it) { execute(command(this), it, source()) }
+        }
+        advanceUntilIdle()
+
+        verifyNoInteractions(worldBorderService, worldBorderRepository)
     }
 
     private fun command(scope: CoroutineScope): WorldBorderCommand {

@@ -271,6 +271,23 @@ class SessionHandoverTest {
         oldStore.mutate { it.copy(players = mapOf(uuid to validSession.copy(entityId = 7))) }
         val player = mock<Player>()
         whenever(player.uniqueId).thenReturn(uuid)
+        // The player quits during the resume. Only the handover knows the entity.
+        whenever(player.isOnline).thenReturn(false)
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        val newStore = SessionStore()
+
+        handover(newStore).resume(handover(oldStore).export())
+
+        assertEquals(7, newStore.state.players[uuid]?.entityId)
+    }
+
+    @Test
+    fun `a session without an entity gets the entity of the online player`() = runTest {
+        val uuid = UUID.randomUUID()
+        val oldStore = SessionStore()
+        oldStore.mutate { it.copy(players = mapOf(uuid to validSession)) }
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(uuid)
         whenever(player.entityId).thenReturn(7)
         whenever(player.isOnline).thenReturn(true)
         whenever(server.onlinePlayers).thenReturn(listOf(player))
@@ -279,5 +296,34 @@ class SessionHandoverTest {
         handover(newStore).resume(handover(oldStore).export())
 
         assertEquals(7, newStore.state.players[uuid]?.entityId)
+    }
+
+    @Test
+    fun `failures for some players do not prevent the resume of other players`() = runTest {
+        val departed = UUID.randomUUID()
+        val denied = UUID.randomUUID()
+        val continuing = UUID.randomUUID()
+        val oldStore = SessionStore()
+        oldStore.mutate { it.copy(players = mapOf(departed to validSession, continuing to validSession)) }
+        val location = mock<Location>()
+        val offlinePlayer = mock<OfflinePlayer>()
+        whenever(offlinePlayer.location).thenReturn(location)
+        whenever(server.getOfflinePlayer(departed)).thenReturn(offlinePlayer)
+        whenever(connectionRepository.end(departed, 60, location)).thenThrow(IllegalStateException("API down"))
+        val deniedPlayer = mock<Player>()
+        whenever(deniedPlayer.uniqueId).thenReturn(denied)
+        whenever(deniedPlayer.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenThrow(IllegalStateException("API down"))
+        val continuingPlayer = mock<Player>()
+        whenever(continuingPlayer.uniqueId).thenReturn(continuing)
+        whenever(continuingPlayer.isOnline).thenReturn(true)
+        whenever(server.onlinePlayers).thenReturn(listOf(deniedPlayer, continuingPlayer))
+        val newStore = SessionStore()
+
+        handover(newStore).resume(handover(oldStore).export())
+
+        assertEquals(setOf(continuing), newStore.state.players.keys)
+        assertEquals(listOf(continuing), resumed)
+        verify(deniedPlayer).kick(any())
     }
 }

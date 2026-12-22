@@ -77,7 +77,8 @@ class EnabledPluginDispatcherTest {
         bukkitAsync.enabled = false
         whenever(plugin.isEnabled).thenReturn(false)
 
-        withTimeout(5.seconds) { timer.shutdownAndJoin() }
+        // The timer continues after its own timeout. Thus that timeout must be longer.
+        withTimeout(5.seconds) { timer.shutdownAndJoin(timeout = 60.seconds) }
 
         assertTrue(timer.isClosed)
     }

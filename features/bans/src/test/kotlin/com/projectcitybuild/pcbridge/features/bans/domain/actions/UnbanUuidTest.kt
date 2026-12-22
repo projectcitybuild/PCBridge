@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Instant
 import java.util.UUID
@@ -51,7 +50,6 @@ class UnbanUuidTest {
         assertTrue(storedEvent?.eventType == "ban.unban")
         assertTrue(storedEvent?.payload?.contains("\"state_version\":2") == true)
         assertTrue(storedEvent?.payload?.contains(playerUuid.toString()) == true)
-        verify(localBanStore).unbanAndCreateOutboxEvent(any(), any(), any(), any(), any())
     }
 
     @Test

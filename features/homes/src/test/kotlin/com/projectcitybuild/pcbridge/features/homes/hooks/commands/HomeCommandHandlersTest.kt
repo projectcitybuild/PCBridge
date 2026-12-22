@@ -128,7 +128,7 @@ class HomeCommandHandlersTest {
         }
 
     @Test
-    fun `HomeRenameCommand looks up the home before building its rename dialog`() =
+    fun `HomeRenameCommand opens the rename dialog for the named home`() =
         runTest {
             val executor = CoroutineScopeCommandTaskExecutor(this)
             whenever(repository.get(playerId, "Cabin")).thenReturn(home(name = "Cabin"))
@@ -144,7 +144,6 @@ class HomeCommandHandlersTest {
                 "homes rename Cabin",
             )
 
-            verify(repository).get(playerId, "Cabin")
             assertEquals(1 to "Cabin", dialogBuiltFor)
         }
 
@@ -191,16 +190,12 @@ class HomeCommandHandlersTest {
         }
 
     @Test
-    fun `HomesCommand executes its default list handler through the dispatcher`() =
+    fun `homes without a subcommand lists the first page`() =
         runTest {
             val executor = CoroutineScopeCommandTaskExecutor(this)
             whenever(repository.all(playerId, 1, 15)).thenReturn(PaginatedList(emptyList(), 1, 15, 0, 0))
             val command = homesCommand(executor)
 
-            assertEquals(
-                setOf("create", "delete", "list", "move", "limit", "rename"),
-                command.literal().children.map { it.name }.toSet(),
-            )
             runCommand(this, command, "homes")
 
             verify(repository).all(playerId, 1, 15)

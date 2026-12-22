@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.entity.Player
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
@@ -64,6 +65,31 @@ class ConnectionLifecycleServiceTest {
             sessionSeconds = 42,
             location = location,
         )
+    }
+
+    @Test
+    fun `shutdown ends the other connections when one connection cannot end`() = runBlocking {
+        val connectionRepository = mock<ConnectionRepository>()
+        val server = mock<Server>()
+        val session = SessionStore()
+        val location = mock<Location>()
+        val players = List(2) {
+            val playerUUID = UUID.randomUUID()
+            addSession(session, playerUUID)
+            mock<Player>().also {
+                whenever(it.uniqueId).thenReturn(playerUUID)
+                whenever(it.location).thenReturn(location)
+            }
+        }
+        whenever(server.onlinePlayers).thenReturn(players)
+        val failure = IllegalStateException("API down")
+        whenever(connectionRepository.end(players[0].uniqueId, 42, location)).thenThrow(failure)
+        val service = createService(connectionRepository, session, server)
+
+        val thrown = runCatching { service.onShutdown(ShutdownReason.SERVER_STOP) }.exceptionOrNull()
+
+        verify(connectionRepository).end(players[1].uniqueId, 42, location)
+        assertEquals(listOf(failure), thrown?.suppressed?.toList())
     }
 
     @Test

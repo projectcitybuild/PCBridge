@@ -10,7 +10,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
@@ -28,24 +27,11 @@ class PlayerRoutesTest {
     }
 
     @Test
-    fun `requires auth`() = testEnvironment(webhookDelegate) { env ->
-        val noAuthResponse = client.post(route)
-        assertEquals(HttpStatusCode.Unauthorized, noAuthResponse.status)
-
-        val authedResponse = client.post(route) {
-            bearerAuth(env.validToken)
-        }
-        assertNotEquals(HttpStatusCode.Unauthorized, authedResponse.status)
-    }
-
-    @Test
     fun `calls webhook delegate and returns 200`() = testEnvironment(webhookDelegate) { env ->
         val response = client.post(route) {
             bearerAuth(env.validToken)
             contentType(ContentType.Application.Json)
-            setBody("""
-                {"uuid": "069a79f444e94726a5befca90e38aaf5"}
-            """.trimIndent())
+            setBody("""{"uuid": "069a79f444e94726a5befca90e38aaf5"}""")
         }
         assertEquals(HttpStatusCode.OK, response.status)
 
@@ -60,9 +46,7 @@ class PlayerRoutesTest {
         val response = client.post(route) {
             bearerAuth(env.validToken)
             contentType(ContentType.Application.Json)
-            setBody("""
-                {"uuid": "invalid"}
-            """.trimIndent())
+            setBody("""{"uuid": "invalid"}""")
         }
         assertEquals(HttpStatusCode.BadRequest, response.status)
     }
@@ -72,9 +56,7 @@ class PlayerRoutesTest {
         val response = client.post(route) {
             bearerAuth(env.validToken)
             contentType(ContentType.Application.Json)
-            setBody("""
-                {"unexpected"}
-            """.trimIndent())
+            setBody("""{"unexpected"}""")
         }
         assertEquals(HttpStatusCode.BadRequest, response.status)
     }

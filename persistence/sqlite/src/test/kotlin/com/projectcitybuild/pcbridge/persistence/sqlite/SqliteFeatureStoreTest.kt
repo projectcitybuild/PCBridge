@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.persistence.sqlite
 
 import com.google.gson.JsonParser
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
+import com.projectcitybuild.pcbridge.core.outbox.contracts.PersistenceFailure
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxMetrics
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxStatus
@@ -9,6 +10,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpSe
 import com.projectcitybuild.pcbridge.core.persistence.sqlite.SqlitePersistenceStore
 import com.projectcitybuild.pcbridge.features.bans.domain.data.BanSyncStatus
 import com.projectcitybuild.pcbridge.features.bans.domain.data.LocalBan
+import com.projectcitybuild.pcbridge.features.bans.domain.data.LocalBanAlreadyExists
 import com.projectcitybuild.pcbridge.features.bans.domain.services.BanOutboxHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -21,10 +23,12 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import java.net.InetAddress
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
@@ -56,6 +60,65 @@ class SqliteFeatureStoreTest {
             assertEquals(OutboxStatus.PENDING, store.findById(event.id)?.status)
             assertNotNull(store.claim(event.id, recoveredAt, recoveredAt.plusSeconds(30)))
             assertNull(store.claim(event.id, recoveredAt, recoveredAt.plusSeconds(30)))
+        }
+    }
+
+    @Test
+    fun `enqueueing a stored event again does not reset its progress`() = runTest {
+        withStore { store ->
+            val event = event(START)
+            store.enqueue(event)
+            val lease = store.claim(event.id, START, START.plusSeconds(30))!!
+            store.markDelivered(event.id, lease, START)
+
+            store.enqueue(event)
+
+            assertEquals(OutboxStatus.DELIVERED, store.findById(event.id)?.status)
+            assertTrue(store.findDueEvents(10, START.plusSeconds(60)).isEmpty())
+        }
+    }
+
+    @Test
+    fun `event ID cannot be reused for different content`() = runTest {
+        withStore { store ->
+            val event = event(START)
+            store.enqueue(event)
+
+            assertThrows<IllegalArgumentException> { store.enqueue(event.copy(payload = "{}")) }
+
+            assertEquals(event, store.findById(event.id))
+        }
+    }
+
+    @Test
+    fun `due events are limited, oldest first, and exclude leased and later events`() = runTest {
+        withStore { store ->
+            val leased = event(START)
+            val oldest = event(START.plusSeconds(1))
+            val newer = event(START.plusSeconds(2))
+            val newest = event(START.plusSeconds(3))
+            val later = event(START.plusSeconds(60))
+            listOf(newest, later, leased, newer, oldest).forEach { store.enqueue(it) }
+            store.claim(leased.id, START, START.plusSeconds(120))
+
+            val due = store.findDueEvents(limit = 2, now = START.plusSeconds(10))
+
+            assertEquals(listOf(oldest.id, newer.id), due.map { it.id })
+        }
+    }
+
+    @Test
+    fun `recovery does not release a lease that is still active`() = runTest {
+        withStore { store ->
+            val event = event(START)
+            store.enqueue(event)
+            val lease = store.claim(event.id, START, START.plusSeconds(30))!!
+
+            store.recoverExpiredLeases(START.plusSeconds(29))
+
+            assertNull(store.claim(event.id, START.plusSeconds(29), START.plusSeconds(59)))
+            store.markDelivered(event.id, lease, START.plusSeconds(29))
+            assertEquals(OutboxStatus.DELIVERED, store.findById(event.id)?.status)
         }
     }
 
@@ -160,9 +223,10 @@ class SqliteFeatureStoreTest {
     }
 
     @Test
-    fun `version one database resets unfenced leases during migration`() = runTest {
+    fun `version one migration resets unfenced leases and keeps bans active`() = runTest {
         val now = Instant.parse("2026-01-01T00:00:00Z")
         val event = event(now)
+        val bannedPlayerUuid = UUID.randomUUID()
 
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
             database.connection.createStatement().use { statement ->
@@ -218,6 +282,14 @@ class SqliteFeatureStoreTest {
                     )
                     """.trimIndent(),
                 )
+                statement.execute(
+                    """
+                    INSERT INTO local_bans (event_id, player_uuid, player_alias, reason, created_at, sync_status)
+                    VALUES (
+                        '${event.id}', '$bannedPlayerUuid', 'Player', 'Griefing', ${now.toEpochMilli()}, 'PENDING_SYNC'
+                    )
+                    """.trimIndent(),
+                )
             }
         }
 
@@ -228,6 +300,7 @@ class SqliteFeatureStoreTest {
             assertEquals(OutboxStatus.PENDING, migrated.status)
             assertNull(migrated.leaseUntil)
             assertNull(migrated.leaseToken)
+            assertEquals("Griefing", store.findActiveByUuid(bannedPlayerUuid, now)?.reason)
         }
     }
 
@@ -393,24 +466,12 @@ class SqliteFeatureStoreTest {
                 additionalInfo = null,
                 createdAt = now,
             )
-            database.connection.createStatement().use { statement ->
-                statement.execute(
-                    """
-                    CREATE TRIGGER reject_ban_outbox
-                    BEFORE INSERT ON outbox_events
-                    WHEN NEW.event_type = 'ban.create'
-                    BEGIN
-                        SELECT RAISE(ABORT, 'forced outbox failure');
-                    END
-                    """.trimIndent(),
-                )
+            database.rejectOutboxEvents("ban.create")
+
+            assertThrows<PersistenceFailure> {
+                store.createBanAndOutboxEvent(ban) { banEvent(it) }
             }
 
-            val failure = runCatching {
-                store.createBanAndOutboxEvent(ban) { banEvent(it) }
-            }.exceptionOrNull()
-
-            assertNotNull(failure)
             assertNull(store.findActiveByUuid(ban.playerUuid, now))
             assertNull(store.findById(ban.eventId))
         }
@@ -494,16 +555,7 @@ class SqliteFeatureStoreTest {
 
             assertEquals(OutboxDelivery.Delivered, handler.deliver(store.findById(ban.eventId)!!))
             assertNull(store.findActiveByUuid(ban.playerUuid, reconciliationTime))
-            val syncStatus = database.connection.prepareStatement(
-                "SELECT sync_status FROM local_bans WHERE event_id = ?",
-            ).use { statement ->
-                statement.setString(1, ban.eventId.toString())
-                statement.executeQuery().use { result ->
-                    check(result.next())
-                    result.getString("sync_status")
-                }
-            }
-            assertEquals(BanSyncStatus.SYNCED.name, syncStatus)
+            assertTrue(store.listPendingSync(10).isEmpty())
         }
     }
 
@@ -563,6 +615,122 @@ class SqliteFeatureStoreTest {
     }
 
     @Test
+    fun `second ban for a banned player is rejected without a second event`() = runTest {
+        withStore { store ->
+            val first = ban(createdAt = START)
+            val second = first.copy(eventId = UUID.randomUUID(), createdAt = START.plusSeconds(1))
+            store.createBanAndOutboxEvent(first) { banEvent(it) }
+
+            assertThrows<LocalBanAlreadyExists> {
+                store.createBanAndOutboxEvent(second) { banEvent(it) }
+            }
+
+            assertNull(store.findById(second.eventId))
+            assertEquals(first.eventId, store.findActiveByUuid(first.playerUuid, START.plusSeconds(1))?.eventId)
+        }
+    }
+
+    @Test
+    fun `player can be banned again after a temporary ban expires`() = runTest {
+        withStore { store ->
+            val expired = ban(createdAt = START).copy(expiresAt = START.plusSeconds(10))
+            val next = expired.copy(
+                eventId = UUID.randomUUID(),
+                createdAt = START.plusSeconds(10),
+                expiresAt = null,
+            )
+            store.createBanAndOutboxEvent(expired) { banEvent(it) }
+
+            store.createBanAndOutboxEvent(next) { banEvent(it) }
+
+            assertEquals(next.eventId, store.findActiveByUuid(next.playerUuid, START.plusSeconds(20))?.eventId)
+        }
+    }
+
+    @Test
+    fun `state version increases when the system clock moves backwards`() = runTest {
+        withStore { store ->
+            val ban = ban(createdAt = START)
+            val banned = store.createBanAndOutboxEvent(ban) { banEvent(it) }
+
+            val unbanned = store.unban(ban, at = START.minusSeconds(60))!!
+
+            assertTrue(unbanned.stateVersion > banned.stateVersion)
+        }
+    }
+
+    @Test
+    fun `player without local history can be unbanned once`() = runTest {
+        withStore { store ->
+            val remotelyBanned = ban(createdAt = START)
+            val eventId = UUID.randomUUID()
+
+            assertNotNull(store.unban(remotelyBanned, at = START, eventId = eventId))
+            assertEquals(OutboxStatus.PENDING, store.findById(eventId)?.status)
+            assertNull(store.unban(remotelyBanned, at = START.plusSeconds(1)))
+        }
+    }
+
+    @Test
+    fun `outbox insert failure rolls back the local unban`() = runTest {
+        SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            val store = SqliteOutboxStore(database)
+            val ban = ban(createdAt = START)
+            store.createBanAndOutboxEvent(ban) { banEvent(it) }
+            database.rejectOutboxEvents("ban.unban")
+
+            assertThrows<PersistenceFailure> { store.unban(ban, at = START.plusSeconds(1)) }
+
+            assertNotNull(store.findActiveByUuid(ban.playerUuid, START.plusSeconds(1)))
+        }
+    }
+
+    @Test
+    fun `ban stays active when its synchronization fails permanently`() = runTest {
+        withStore { store ->
+            val ban = ban(createdAt = START)
+            store.createBanAndOutboxEvent(ban) { banEvent(it) }
+
+            store.markSyncFailed(ban.eventId, "HTTP 422")
+
+            assertEquals(
+                BanSyncStatus.SYNC_FAILED,
+                store.findActiveByUuid(ban.playerUuid, START.plusSeconds(1))?.syncStatus,
+            )
+        }
+    }
+
+    @Test
+    fun `confirmation of a superseded ban does not confirm the unban`() = runTest {
+        withStore { store ->
+            val ban = ban(createdAt = START)
+            val unbanEventId = UUID.randomUUID()
+            store.createBanAndOutboxEvent(ban) { banEvent(it) }
+            store.unban(ban, at = START.plusSeconds(1), eventId = unbanEventId)
+
+            store.removeAfterRemoteConfirmation(ban.eventId)
+            assertEquals(listOf(ban.playerUuid), store.listPendingSync(10).map { it.playerUuid })
+
+            store.removeAfterRemoteConfirmation(unbanEventId)
+            assertTrue(store.listPendingSync(10).isEmpty())
+        }
+    }
+
+    @Test
+    fun `active ban is found by its IP address`() = runTest {
+        withStore { store ->
+            val ban = ban(createdAt = START).copy(ipAddress = "203.0.113.10")
+            store.createBanAndOutboxEvent(ban) { banEvent(it) }
+
+            assertEquals(
+                ban.eventId,
+                store.findActiveByIp(InetAddress.getByName("203.0.113.10"), START)?.eventId,
+            )
+            assertNull(store.findActiveByIp(InetAddress.getByName("203.0.113.11"), START))
+        }
+    }
+
+    @Test
     fun `expired local ban is not active`() = runTest {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
             val store = SqliteOutboxStore(database)
@@ -585,6 +753,49 @@ class SqliteFeatureStoreTest {
             assertNull(store.findActiveByUuid(ban.playerUuid, now.plusSeconds(10)))
         }
     }
+
+    private suspend fun withStore(block: suspend (SqliteOutboxStore) -> Unit) {
+        SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            block(SqliteOutboxStore(database))
+        }
+    }
+
+    private fun SqlitePersistenceStore.rejectOutboxEvents(eventType: String) {
+        connection.createStatement().use { statement ->
+            statement.execute(
+                """
+                CREATE TRIGGER reject_outbox_event
+                BEFORE INSERT ON outbox_events
+                WHEN NEW.event_type = '$eventType'
+                BEGIN
+                    SELECT RAISE(ABORT, 'forced outbox failure');
+                END
+                """.trimIndent(),
+            )
+        }
+    }
+
+    private suspend fun SqliteOutboxStore.unban(
+        ban: LocalBan,
+        at: Instant,
+        eventId: UUID = UUID.randomUUID(),
+    ) = unbanAndCreateOutboxEvent(
+        eventId = eventId,
+        playerUuid = ban.playerUuid,
+        playerAlias = ban.playerAlias,
+        unbannedAt = at,
+    ) { banEvent(it, "ban.unban", eventId) }
+
+    private fun ban(createdAt: Instant) = LocalBan(
+        eventId = UUID.randomUUID(),
+        playerUuid = UUID.randomUUID(),
+        playerAlias = "Player",
+        bannerUuid = null,
+        bannerAlias = null,
+        reason = "Test",
+        additionalInfo = null,
+        createdAt = createdAt,
+    )
 
     private fun event(createdAt: Instant): OutboxEvent {
         val id = UUID.randomUUID()
@@ -619,4 +830,8 @@ class SqliteFeatureStoreTest {
         payloadVersion = 1,
         createdAt = ban.createdAt,
     )
+
+    private companion object {
+        val START: Instant = Instant.parse("2026-01-01T00:00:00Z")
+    }
 }

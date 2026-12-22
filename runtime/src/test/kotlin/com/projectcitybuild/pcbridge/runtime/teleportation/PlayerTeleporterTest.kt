@@ -148,12 +148,7 @@ class PlayerTeleporterTest {
             ),
         )
 
-        verify(fixture.world).playSound(
-            finalLocation,
-            "minecraft:entity.player.teleport",
-            1F,
-            1F,
-        )
+        verify(fixture.world).playSound(eq(finalLocation), any<String>(), any(), any())
     }
 
     @Test

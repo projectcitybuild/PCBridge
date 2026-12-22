@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.features.teleportation.domain.services
 
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.permissions.PermissionNode
+import com.projectcitybuild.pcbridge.features.teleportation.FakeMinecraftDispatcher
 import com.projectcitybuild.pcbridge.features.teleportation.TeleportationPermissions
 import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportFlags
 import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportRequest
@@ -9,10 +10,15 @@ import com.projectcitybuild.pcbridge.features.teleportation.domain.validation.Te
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.runtime.cooldowns.Cooldown
 import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.SafeDestinationNotFoundException
 import com.projectcitybuild.pcbridge.runtime.teleportation.storage.TeleportHistoryStorage
-import java.util.UUID
-import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
 import org.bukkit.Server
@@ -24,7 +30,6 @@ import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doNothing
@@ -35,7 +40,10 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TeleportServiceTest {
     private val server = mock<Server>()
     private val plugin = mock<JavaPlugin>()
@@ -95,6 +103,57 @@ class TeleportServiceTest {
             ),
         )
         verify(player).sendMessage(l10n.teleportation.teleportedToCoordinate(12, 64, -8))
+    }
+
+    @Test
+    fun `random teleport tries the next candidate when a location is not safe`() = runBlocking {
+        val world = mock<World>()
+        val player = player("Steve", TeleportationPermissions.RANDOM)
+        val unsafe = Location(world, 1.0, 0.0, 1.0)
+        val safe = Location(world, 2.0, 0.0, 2.0)
+        whenever(player.location).thenReturn(Location(world, 2.5, 64.0, 2.5))
+        whenever(findRandomLocation.candidates(player, attempts = 5)).thenReturn(listOf(unsafe, safe))
+        whenever(playerTeleporter.move(any(), eq(unsafe), any(), any()))
+            .thenAnswer { throw SafeDestinationNotFoundException("unsafe") }
+
+        application.random(player)
+
+        verify(playerTeleporter).move(eq(player), eq(safe), any(), any())
+        verify(player).sendMessage(l10n.teleportation.teleportedToCoordinate(2, 64, 2))
+        verify(player, never()).sendMessage(l10n.teleportation.errorCouldNotFindSafeLocation)
+    }
+
+    @Test
+    fun `a request that nobody answers expires and tells both players`() = runTest {
+        val (service, realTimer) = serviceWithVirtualTime()
+        val requester = onlinePlayer("Steve", TeleportationPermissions.REQUEST)
+        val target = onlinePlayer("Alex")
+
+        service.to(requester, target)
+        advanceTimeBy(61.seconds)
+        runCurrent()
+
+        verify(requester).sendMessage(l10n.teleportation.teleportRequestSentExpired(target.name))
+        verify(target).sendMessage(l10n.teleportation.teleportRequestExpired(requester.name))
+        service.accept(target, requesterId = null)
+        verifyNoInteractions(playerTeleporter)
+        realTimer.shutdown()
+    }
+
+    @Test
+    fun `an answered request does not expire later`() = runTest {
+        val (service, realTimer) = serviceWithVirtualTime()
+        val requester = onlinePlayer("Steve", TeleportationPermissions.REQUEST)
+        val target = onlinePlayer("Alex")
+
+        service.to(requester, target)
+        service.deny(target, requester.uniqueId)
+        advanceTimeBy(61.seconds)
+        runCurrent()
+
+        verify(requester, never()).sendMessage(l10n.teleportation.teleportRequestSentExpired(target.name))
+        verify(target, never()).sendMessage(l10n.teleportation.teleportRequestExpired(requester.name))
+        realTimer.shutdown()
     }
 
     @Test
@@ -179,11 +238,6 @@ class TeleportServiceTest {
 
         application.to(requester, target)
         application.here(hereRequester, hereTarget)
-
-        assertEquals(
-            2,
-            mockingDetails(timer).invocations.count { it.method.name.startsWith("scheduleOnce") },
-        )
 
         val toRequest = requests.takeIncoming(target.uniqueId, requester.uniqueId)
             as TeleportRequestService.TakeResult.Taken
@@ -438,6 +492,33 @@ class TeleportServiceTest {
         )
         Assertions.assertEquals(180.0f, destination.firstValue.yaw)
         Assertions.assertEquals(-45.0f, destination.firstValue.pitch)
+    }
+
+    private fun TestScope.serviceWithVirtualTime(): Pair<TeleportService, SpigotTimer> {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        FakeMinecraftDispatcher.install(dispatcher)
+        val realTimer = SpigotTimer(plugin, dispatcher, mock())
+        val service = TeleportService(
+            plugin = plugin,
+            server = server,
+            playerTeleporter = playerTeleporter,
+            historyStorage = historyStorage,
+            validator = validator,
+            requestService = requests,
+            timer = realTimer,
+            cooldown = cooldown,
+            findRandomLocation = findRandomLocation,
+        )
+        return service to realTimer
+    }
+
+    private fun onlinePlayer(
+        name: String,
+        vararg permissions: PermissionNode,
+    ): Player {
+        val player = player(name, *permissions)
+        whenever(server.getPlayer(player.uniqueId)).thenReturn(player)
+        return player
     }
 
     private fun player(

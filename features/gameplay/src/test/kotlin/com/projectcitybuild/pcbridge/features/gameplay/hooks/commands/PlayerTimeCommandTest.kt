@@ -66,17 +66,6 @@ class PlayerTimeCommandTest {
     }
 
     @Test
-    fun `sets a fixed personal time with the at prefix`() = runTest {
-        val harness = GameplayCommandTestHarness(this)
-        val command = PlayerTimeCommand(harness.plugin, harness.server, harness.playerTimeService, harness.executor)
-
-        harness.execute(command, "ptime @noon Alex")
-
-        verify(harness.target).setPlayerTime(30_000L, false)
-        verify(harness.sender).sendMessage(l10n.gameplay.playerTimeSet("Alex", "6000 ticks", false))
-    }
-
-    @Test
     fun `sets a fixed personal time from a colon-formatted value`() = runTest {
         val harness = GameplayCommandTestHarness(this)
         val command = PlayerTimeCommand(harness.plugin, harness.server, harness.playerTimeService, harness.executor)

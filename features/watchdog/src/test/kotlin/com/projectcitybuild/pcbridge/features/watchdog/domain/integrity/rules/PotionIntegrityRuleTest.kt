@@ -2,28 +2,18 @@ package com.projectcitybuild.pcbridge.features.watchdog.domain.integrity.rules
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKeyValues
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.InventoryItemReference
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemInspectionContext
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.PotionEffectInspection
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.ExcessivePotionEffectRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.IncompatiblePotionEffectsRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidPotionBaseTypeRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidPotionEffectRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidPotionMaterialRule
-import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.OutOfRangeStackSizeRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.potionIntegrityRules
-import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryIntegrityScanner
 import org.bukkit.Material
-import org.bukkit.inventory.ItemStack
-import org.bukkit.inventory.meta.PotionMeta
-import org.bukkit.potion.PotionType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
 import java.util.logging.Logger
 
 class PotionIntegrityRuleTest {
@@ -59,36 +49,6 @@ class PotionIntegrityRuleTest {
             "base_type=unknown,reason=unknown_base_type",
             rule.inspectBaseType(true, null, "unknown_base_type", 0, false).single().evidence,
         )
-    }
-
-    @Test
-    fun `inspection reads potion metadata once for the configured rules`() {
-        val meta = mock<PotionMeta>()
-        whenever(meta.hasBasePotionType()).thenReturn(true)
-        whenever(meta.basePotionType).thenReturn(PotionType.WATER)
-        whenever(meta.customEffects).thenReturn(emptyList())
-        val item = mock<ItemStack>()
-        whenever(item.type).thenReturn(Material.POTION)
-        whenever(item.itemMeta).thenReturn(meta)
-        val context = ItemInspectionContext(
-            location = "inventory[0]",
-            isNested = false,
-            nestingDepth = 0,
-            remainingInspectionBudget = 8,
-            material = Material.POTION,
-            amount = 1,
-            maxStackSize = 1,
-            item = item,
-            potionTypeIdentifier = { it.key.toString() },
-            effectTypeIdentifier = { it.key.toString() },
-        )
-
-        assertTrue(InvalidPotionBaseTypeRule().inspect(item, context).isEmpty())
-        assertTrue(InvalidPotionMaterialRule().inspect(item, context).isEmpty())
-
-        verify(item).itemMeta
-        verify(meta).hasBasePotionType()
-        verify(meta).customEffects
     }
 
     @Test
@@ -228,39 +188,13 @@ class PotionIntegrityRuleTest {
     }
 
     @Test
-    fun `metadata failure does not stop scanning later items and effect evidence is bounded`() {
-        val broken = mock<ItemStack>()
-        whenever(broken.type).thenReturn(Material.POTION)
-        whenever(broken.amount).thenReturn(1)
-        whenever(broken.maxStackSize).thenReturn(1)
-        whenever(broken.enchantments).thenReturn(emptyMap())
-        whenever(broken.itemMeta).thenThrow(IllegalArgumentException("malformed potion metadata"))
-        val laterItem = mock<ItemStack>()
-        whenever(laterItem.type).thenReturn(Material.STONE)
-        whenever(laterItem.amount).thenReturn(65)
-        whenever(laterItem.maxStackSize).thenReturn(64)
-        whenever(laterItem.enchantments).thenReturn(emptyMap())
-        val scanner = InventoryIntegrityScanner(
-            logger = Logger.getLogger("PotionIntegrityRuleTest"),
-            itemIntegrityRules = listOf(OutOfRangeStackSizeRule),
-        )
+    fun `effect findings are bounded and show that some are missing`() {
+        val effects = List(20) { effect(index = it, amplifier = 11) }
 
-        val result = scanner.scan(
-            listOf(
-                InventoryItemReference("inventory[0]", broken),
-                InventoryItemReference("inventory[1]", laterItem),
-            ),
-        )
-        val bounded = ExcessivePotionEffectRule().inspectEffects(
-            customEffects = List(20) { effect(index = it, amplifier = 11) },
-            allEffects = List(20) { effect(index = it, amplifier = 11) },
-        )
+        val findings = ExcessivePotionEffectRule().inspectEffects(effects, effects)
 
-        assertTrue(result.findings.any { it.ruleIdentifier == "item.metadata_parse_failure" })
-        assertTrue(result.findings.any { it.ruleIdentifier == "item.stack_size_out_of_range" })
-        assertEquals(16, bounded.size)
-        assertTrue(bounded.last().evidence.contains("truncated=true"))
-        assertEquals(1, result.failedItems)
+        assertEquals(16, findings.size)
+        assertTrue(findings.last().evidence.contains("truncated=true"))
     }
 
     private fun effect(

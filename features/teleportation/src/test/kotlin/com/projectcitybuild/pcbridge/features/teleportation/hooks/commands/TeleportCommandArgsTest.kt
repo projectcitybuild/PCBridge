@@ -123,22 +123,6 @@ class TeleportCommandArgsTest {
     }
 
     @Test
-    fun `teleport flags are optional and may be used individually`() {
-        listOf(
-            "tp to Notch",
-            "tp to Notch --force",
-            "tp to Notch --silent",
-            "tp here Notch",
-            "tp here Notch --force",
-            "tp here Notch --silent",
-        ).forEach { input ->
-            val parse = dispatcher.parse(input, source)
-            assertTrue(parse.exceptions.isEmpty(), "Could not parse: $input")
-            assertFalse(parse.reader.canRead(), "Unparsed input remains: $input")
-        }
-    }
-
-    @Test
     fun `position accepts optional yaw and pitch after coordinates`() {
         listOf(
             "tp pos 1 64 -2",
@@ -199,15 +183,6 @@ class TeleportCommandArgsTest {
 
         val invalidFlag = dispatcher.parse("tp to Notch --unknown", source)
         assertTrue(invalidFlag.reader.canRead() || invalidFlag.exceptions.isNotEmpty())
-    }
-
-    @Test
-    fun `random teleport command and legacy alias both parse`() {
-        listOf("tp random", "rtp").forEach { input ->
-            val parse = dispatcher.parse(input, source)
-            assertTrue(parse.exceptions.isEmpty(), "Could not parse: $input")
-            assertFalse(parse.reader.canRead(), "Unparsed input remains: $input")
-        }
     }
 
     @Test

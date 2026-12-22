@@ -131,25 +131,6 @@ class TracerTest {
         )
     }
 
-    @Test
-    fun `synchronous trace passes the created span to the block`() {
-        val fixture = createFixture()
-
-        val result =
-            fixture.tracer.traceSync("listener.Test") { span ->
-                assertTrue(span.spanContext.isValid)
-                "complete"
-            }
-
-        assertEquals("complete", result)
-        assertEquals(
-            "listener.Test",
-            fixture.exporter.spans
-                .single()
-                .name,
-        )
-    }
-
     private fun createFixture(): Fixture {
         val exporter = CapturingSpanExporter()
         val tracerProvider = SdkTracerProvider

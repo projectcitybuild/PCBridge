@@ -1,6 +1,6 @@
 package com.projectcitybuild.pcbridge.features.bans.hooks.listeners
 
-import com.projectcitybuild.pcbridge.core.l10n.l10n
+import com.projectcitybuild.pcbridge.core.outbox.contracts.PersistenceFailure
 import com.projectcitybuild.pcbridge.features.bans.domain.actions.CreateUuidBan
 import com.projectcitybuild.pcbridge.features.bans.domain.data.LocalBan
 import com.projectcitybuild.pcbridge.features.bans.hooks.dialogs.CreateBanDialog
@@ -9,75 +9,105 @@ import io.papermc.paper.dialog.DialogResponseView
 import io.papermc.paper.event.player.PlayerCustomClickEvent
 import kotlinx.coroutines.test.runTest
 import net.kyori.adventure.key.Key
+import net.kyori.adventure.text.Component
 import org.bukkit.Server
 import org.bukkit.entity.Player
+import org.bukkit.event.player.PlayerKickEvent
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.never
-import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.time.Instant
 import java.util.UUID
 
 class BanDialogListenerTest {
-    private val createUuidBan = mock(CreateUuidBan::class.java)
-    private val server = mock(Server::class.java)
+    private val createUuidBan = mock<CreateUuidBan>()
+    private val server = mock<Server>()
     private val listener = BanDialogListener(server, createUuidBan)
-    private val player = mock(Player::class.java)
-    private val connection = mock(PlayerGameConnection::class.java)
+    private val moderatorId = UUID.randomUUID()
+    private val moderator = mock<Player>()
+    private val targetId = UUID.randomUUID()
+    private val target = mock<Player>()
 
-    @Test
-    fun `ignores unrelated dialog clicks`() = runTest {
-        val event = mock(PlayerCustomClickEvent::class.java)
-        whenever(event.identifier).thenReturn(Key.key("pcbridge:other"))
-
-        listener.onPlayerCustomClickEvent(event)
-
-        verify(createUuidBan, never()).create(any(), any(), any(), any(), any())
+    @BeforeEach
+    fun setUp() {
+        whenever(moderator.uniqueId).thenReturn(moderatorId)
+        whenever(moderator.name).thenReturn("Moderator")
+        whenever(target.uniqueId).thenReturn(targetId)
+        whenever(server.onlinePlayers).thenReturn(setOf(moderator, target))
     }
 
     @Test
-    fun `trims submitted fields and creates a ban`() = runTest {
-        val response = mock(DialogResponseView::class.java)
-        val event = mock(PlayerCustomClickEvent::class.java)
-        val playerId = UUID.randomUUID()
-        val bannedUuid = UUID.randomUUID()
+    fun `ignores unrelated dialog clicks`() = runTest {
+        listener.onPlayerCustomClickEvent(submission(identifier = Key.key("pcbridge:other")))
+
+        verifyNoInteractions(createUuidBan)
+    }
+
+    @Test
+    fun `submission bans the trimmed player name and kicks only the banned player`() = runTest {
         val ban = LocalBan(
             eventId = UUID.randomUUID(),
-            playerUuid = bannedUuid,
+            playerUuid = targetId,
             playerAlias = "Steve",
-            bannerUuid = playerId,
+            bannerUuid = moderatorId,
             bannerAlias = "Moderator",
             reason = "Griefing",
             additionalInfo = "Context",
-            createdAt = Instant.parse("2024-01-01T00:00:00Z"),
+            createdAt = Instant.EPOCH,
         )
-        val creation = CreateUuidBan.Creation(ban, bannedUuid, ban.eventId)
-        whenever(event.identifier).thenReturn(CreateBanDialog.submitBanButtonKey)
-        whenever(event.dialogResponseView).thenReturn(response)
-        whenever(event.commonConnection).thenReturn(connection)
-        whenever(connection.player).thenReturn(player)
-        whenever(player.uniqueId).thenReturn(playerId)
-        whenever(player.name).thenReturn("Moderator")
-        whenever(response.getText(CreateBanDialog.PLAYER_NAME_KEY)).thenReturn(" Steve ")
-        whenever(response.getText(CreateBanDialog.REASON_KEY)).thenReturn(" Griefing ")
-        whenever(response.getText(CreateBanDialog.ADDITIONAL_INFO_KEY)).thenReturn(" Context ")
-        whenever(
-            createUuidBan.create(
-                bannedAlias = "Steve",
-                bannerUuid = playerId,
-                bannerAlias = "Moderator",
-                reason = "Griefing",
-                additionalInfo = "Context",
-            ),
-        ).thenReturn(creation)
-        whenever(server.onlinePlayers).thenReturn(emptySet())
+        whenever(createUuidBan.create("Steve", moderatorId, "Moderator", "Griefing", "Context"))
+            .thenReturn(CreateUuidBan.Creation(ban, targetId, ban.eventId))
 
-        listener.onPlayerCustomClickEvent(event)
+        listener.onPlayerCustomClickEvent(submission(player = " Steve ", reason = " Griefing ", info = " Context "))
 
-        verify(createUuidBan).create("Steve", playerId, "Moderator", "Griefing", "Context")
-        verify(server).broadcast(l10n.bans.playerHasBeenBanned("Steve"))
-        verify(player).sendMessage(l10n.bans.banSavedLocallyRemoteSyncPending("Steve"))
+        verify(target).kick(any(), eq(PlayerKickEvent.Cause.BANNED))
+        verify(moderator, never()).kick(any(), any())
+        verify(server).broadcast(any<Component>())
+    }
+
+    @Test
+    fun `ban that cannot be created is reported to the moderator and has no effect on players`() = runTest {
+        listOf(
+            PersistenceFailure("disk full"),
+            CreateUuidBan.PlayerNotFound(),
+            CreateUuidBan.PlayerAlreadyBanned(),
+        ).forEach { failure ->
+            clearInvocations(moderator)
+            whenever(createUuidBan.create(any(), anyOrNull(), anyOrNull(), any(), anyOrNull()))
+                .thenAnswer { throw failure }
+
+            listener.onPlayerCustomClickEvent(submission())
+
+            verify(moderator).sendMessage(any<Component>())
+        }
+        verify(target, never()).kick(any(), any())
+        verify(server, never()).broadcast(any<Component>())
+    }
+
+    private fun submission(
+        identifier: Key = CreateBanDialog.submitBanButtonKey,
+        player: String = "Steve",
+        reason: String = "Griefing",
+        info: String = "Context",
+    ): PlayerCustomClickEvent {
+        val response = mock<DialogResponseView>()
+        whenever(response.getText(CreateBanDialog.PLAYER_NAME_KEY)).thenReturn(player)
+        whenever(response.getText(CreateBanDialog.REASON_KEY)).thenReturn(reason)
+        whenever(response.getText(CreateBanDialog.ADDITIONAL_INFO_KEY)).thenReturn(info)
+        val connection = mock<PlayerGameConnection>()
+        whenever(connection.player).thenReturn(moderator)
+        return mock<PlayerCustomClickEvent>().also {
+            whenever(it.identifier).thenReturn(identifier)
+            whenever(it.dialogResponseView).thenReturn(response)
+            whenever(it.commonConnection).thenReturn(connection)
+        }
     }
 }

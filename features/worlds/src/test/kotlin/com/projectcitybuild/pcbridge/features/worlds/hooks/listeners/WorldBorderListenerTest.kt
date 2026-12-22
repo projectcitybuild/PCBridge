@@ -4,9 +4,12 @@ import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.features.worlds.domain.data.WorldBorder
 import com.projectcitybuild.pcbridge.features.worlds.domain.repositories.WorldBorderRepository
 import com.projectcitybuild.pcbridge.features.worlds.domain.services.WorldBorderService
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
+import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.bukkit.Location
+import org.bukkit.Server
 import org.bukkit.World
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
@@ -34,6 +37,7 @@ import org.bukkit.event.player.PlayerRespawnEvent
 import org.bukkit.event.player.PlayerTeleportEvent
 import org.bukkit.event.vehicle.VehicleMoveEvent
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
@@ -44,7 +48,6 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.UUID
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class WorldBorderListenerTest {
     private val world = mock(World::class.java).also {
         whenever(it.uid).thenReturn(UUID.randomUUID())
@@ -59,14 +62,35 @@ class WorldBorderListenerTest {
     )
 
     @Test
-    fun `join relocation delegates to the shared safe teleport workflow`() = runTest {
+    fun `moves a player who joins outside the border back inside`() = runTest {
+        val server = mock(Server::class.java)
+        val teleporter = mock(PlayerTeleporter::class.java)
         val player = mock(Player::class.java)
+        var location = Location(world, 50.0, 64.0, 0.0)
+        whenever(borderRepository.get(world)).thenReturn(border)
+        whenever(server.getWorld(world.uid)).thenReturn(world)
+        whenever(player.world).thenReturn(world)
+        whenever(player.isOnline).thenReturn(true)
+        whenever(player.location).thenAnswer { location }
+        whenever(teleporter.moveValidated(any(), any(), any(), any(), any())).thenAnswer {
+            location = it.getArgument(1)
+        }
+        val listener = WorldBorderListener(
+            borderRepository,
+            WorldBorderService(
+                server,
+                borderRepository,
+                mock(SpigotEventBroadcaster::class.java),
+                teleporter,
+                Dispatchers.Unconfined,
+            ),
+        )
         val event = mock(PlayerJoinEvent::class.java)
         whenever(event.player).thenReturn(player)
 
         listener.onPlayerJoin(event)
 
-        verify(borderService).relocateIfOutside(player)
+        assertTrue(border.geometry.contains(location.x, location.z), "The player is still at $location")
     }
 
     @Test
@@ -87,66 +111,52 @@ class WorldBorderListenerTest {
         assertEquals(10.0 - 0.3 * kotlin.math.sqrt(2.0), requireNotNull(event.to).x, 1e-9)
         assertEquals(73.0, event.to?.y)
         verify(player).sendMessage(l10n.worlds.borderReached)
-        verify(player).playSound(event.from, "minecraft:entity.player.teleport", 1F, 1F)
     }
 
     @Test
-    fun `skips move events without horizontal movement`() {
-        val event = PlayerMoveEvent(
-            mock(Player::class.java),
-            Location(world, 9.0, 64.0, 0.0),
-            Location(world, 9.0, 65.0, 0.0),
-        )
-
-        listener.onPlayerMove(event)
-
-        verify(borderRepository, never()).get(world)
-    }
-
-    @Test
-    fun `clamps square border movement and notifies the player`() {
-        whenever(borderRepository.get(world)).thenReturn(WorldBorder.Square(0.0, 0.0, 10.0))
-
+    fun `does not move a player outside the border who only moves vertically`() {
+        whenever(borderRepository.get(world)).thenReturn(border)
         val player = mock(Player::class.java)
-        whenever(player.uniqueId).thenReturn(UUID.randomUUID())
-
-        val event = PlayerMoveEvent(
-            player,
-            Location(world, 9.0, 64.0, 0.0),
-            Location(world, 12.0, 64.0, 0.0),
-        )
+        val destination = Location(world, 12.0, 65.0, 0.0)
+        val event = PlayerMoveEvent(player, Location(world, 12.0, 64.0, 0.0), destination)
 
         listener.onPlayerMove(event)
 
-        assertEquals(9.7, event.to?.x)
-        assertEquals(64.0, event.to?.y)
-        verify(player).sendMessage(l10n.worlds.borderReached)
-        verify(player).playSound(event.from, "minecraft:entity.player.teleport", 1F, 1F)
+        assertEquals(destination, event.to)
+        verify(player, never()).sendMessage(l10n.worlds.borderReached)
     }
 
     @Test
-    fun `clamps rectangular border movement using width and depth`() {
-        whenever(borderRepository.get(world)).thenReturn(
-            WorldBorder.Rectangle(
-                centerX = 0.0,
-                centerZ = 0.0,
-                width = 32.0,
-                depth = 16.0,
-            ),
-        )
+    fun `does not restrict activity inside the border`() {
+        whenever(borderRepository.get(world)).thenReturn(border)
         val player = mock(Player::class.java)
-        whenever(player.uniqueId).thenReturn(UUID.randomUUID())
-        val event = PlayerMoveEvent(
-            player,
-            Location(world, 15.0, 64.0, 7.0),
-            Location(world, 20.0, 64.0, 12.0),
-        )
+        val block = mock(Block::class.java)
+        whenever(block.world).thenReturn(world)
+        whenever(block.x).thenReturn(5)
+        whenever(block.z).thenReturn(-5)
+        val creature = mock(Creature::class.java)
+        whenever(creature.location).thenReturn(Location(world, 5.0, 64.0, -5.0))
+        val destination = Location(world, 5.0, 64.0, -5.0)
+        val move = PlayerMoveEvent(player, Location(world, 4.0, 64.0, -5.0), destination)
+        val spawn = CreatureSpawnEvent(creature, CreatureSpawnEvent.SpawnReason.NATURAL)
+        val blockBreak = BlockBreakEvent(block, player)
+        val blockPlace = mock(BlockPlaceEvent::class.java)
+        whenever(blockPlace.blockPlaced).thenReturn(block)
+        val flow = mock(BlockFromToEvent::class.java)
+        whenever(flow.block).thenReturn(block)
+        whenever(flow.toBlock).thenReturn(block)
 
-        listener.onPlayerMove(event)
+        listener.onPlayerMove(move)
+        listener.onEntitySpawn(spawn)
+        listener.onBlockBreak(blockBreak)
+        listener.onBlockPlace(blockPlace)
+        listener.onFluidFlow(flow)
 
-        assertEquals(15.7, event.to?.x)
-        assertEquals(7.7, event.to?.z)
-        assertEquals(64.0, event.to?.y)
+        assertEquals(destination, move.to)
+        assertFalse(spawn.isCancelled)
+        assertFalse(blockBreak.isCancelled)
+        verify(blockPlace, never()).isCancelled = true
+        verify(flow, never()).isCancelled = true
     }
 
     @Test
@@ -164,25 +174,6 @@ class WorldBorderListenerTest {
         listener.onPlayerTeleport(event)
         assertEquals(9.7, event.to?.x)
         assertEquals(64.0, event.to?.y)
-    }
-
-    @Test
-    fun `maintains y while clamping a border crossing`() {
-        whenever(borderRepository.get(world)).thenReturn(border)
-        val player = mock(Player::class.java)
-        whenever(player.uniqueId).thenReturn(UUID.randomUUID())
-        val event = PlayerMoveEvent(
-            player,
-            Location(world, 9.0, 64.0, 0.0),
-            Location(world, 12.0, 64.0, 0.0),
-        )
-
-        listener.onPlayerMove(event)
-
-        assertEquals(10.0 - 0.3 * kotlin.math.sqrt(2.0), requireNotNull(event.to).x, 1e-9)
-        assertEquals(64.0, event.to?.y)
-        verify(player).sendMessage(l10n.worlds.borderReached)
-        verify(player).playSound(event.from, "minecraft:entity.player.teleport", 1F, 1F)
     }
 
     @Test
@@ -219,7 +210,6 @@ class WorldBorderListenerTest {
         listener.onPlayerMove(repeatedAttempt)
 
         verify(player, times(1)).sendMessage(l10n.worlds.borderReached)
-        verify(player, times(1)).playSound(firstAttempt.from, "minecraft:entity.player.teleport", 1F, 1F)
     }
 
     @Test
@@ -286,7 +276,7 @@ class WorldBorderListenerTest {
     }
 
     @Test
-    fun `cancels fluid flow only when crossing the configured border`() {
+    fun `cancels fluid flow that crosses the configured border`() {
         whenever(borderRepository.get(world)).thenReturn(border)
         val source = mock(Block::class.java)
         val destination = mock(Block::class.java)

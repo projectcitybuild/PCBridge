@@ -9,13 +9,14 @@ import io.papermc.paper.event.player.PlayerCustomClickEvent
 import kotlinx.coroutines.test.runTest
 import net.kyori.adventure.key.Key
 import org.bukkit.entity.Player
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
+import java.io.IOException
 
 class HomeRenameDialogListenerTest {
     private val repository = mock(HomeRepository::class.java)
@@ -24,7 +25,10 @@ class HomeRenameDialogListenerTest {
 
     @Test
     fun `ignores custom clicks not sent by the home rename dialog`() = runTest {
-        val event = mock(PlayerCustomClickEvent::class.java)
+        val view = mock(DialogResponseView::class.java)
+        whenever(view.getText(HomeRenameDialog.idKey)).thenReturn("27")
+        whenever(view.getText(HomeRenameDialog.newNameKey)).thenReturn("Workshop")
+        val event = eventWithResponse(view)
         whenever(event.identifier).thenReturn(Key.key("other:button"))
 
         listener.onPlayerCustomClickEvent(event)
@@ -72,19 +76,24 @@ class HomeRenameDialogListenerTest {
         val view = mock(DialogResponseView::class.java)
         whenever(view.getText(HomeRenameDialog.idKey)).thenReturn(null)
         whenever(view.getText(HomeRenameDialog.newNameKey)).thenReturn("Workshop")
-        val event = eventWithResponse(view)
-        var thrown: Exception? = null
 
-        try {
-            listener.onPlayerCustomClickEvent(event)
-        } catch (failure: Exception) {
-            thrown = failure
-        } finally {
-            verify(repository, never()).rename(any(), any(), any())
-            verify(player).sendMessage(l10n.homes.errorRenameHomeNotFound)
-        }
+        assertThrows<Exception> { listener.onPlayerCustomClickEvent(eventWithResponse(view)) }
 
-        assertEquals("Rename failed: home id was null", thrown?.message)
+        verify(repository, never()).rename(any(), any(), any())
+        verify(player).sendMessage(l10n.homes.errorRenameHomeNotFound)
+    }
+
+    @Test
+    fun `reports a failed rename instead of claiming success`() = runTest {
+        val view = mock(DialogResponseView::class.java)
+        whenever(view.getText(HomeRenameDialog.idKey)).thenReturn("27")
+        whenever(view.getText(HomeRenameDialog.newNameKey)).thenReturn("Workshop")
+        whenever(repository.rename(27, "Workshop", player)).thenAnswer { throw IOException("offline") }
+
+        assertThrows<IOException> { listener.onPlayerCustomClickEvent(eventWithResponse(view)) }
+
+        verify(player).sendMessage(l10n.errors.errorWithMessage("offline"))
+        verify(player, never()).sendMessage(l10n.homes.homeRenamed("Workshop"))
     }
 
     @Test

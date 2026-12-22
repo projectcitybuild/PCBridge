@@ -17,6 +17,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.io.IOException
 import java.util.UUID
 
 class SendMailDialogListenerTest {
@@ -47,6 +48,7 @@ class SendMailDialogListenerTest {
 
     @Test
     fun `ignores unrelated dialog clicks`() = runTest {
+        submit(recipient = "Steve", subject = "Hi", body = "Hello there")
         whenever(event.identifier).thenReturn(Key.key("pcbridge:other"))
 
         listener.onPlayerCustomClickEvent(event)
@@ -95,6 +97,18 @@ class SendMailDialogListenerTest {
         listener.onPlayerCustomClickEvent(event)
 
         verify(sender).sendMessage(l10n.mail.errorSendingTooQuickly)
+    }
+
+    @Test
+    fun `reports an unexpected failure instead of claiming that the mail was sent`() = runTest {
+        submit(recipient = "Steve", subject = "Hi", body = "Hello there")
+        whenever(repository.send(senderUUID, "Steve", "Hi", "Hello there"))
+            .thenAnswer { throw IOException("offline") }
+
+        listener.onPlayerCustomClickEvent(event)
+
+        verify(sender).sendMessage(l10n.errors.commandUnexpectedError)
+        verify(sender, never()).sendMessage(l10n.mail.mailSent("Steve"))
     }
 
     private fun submit(

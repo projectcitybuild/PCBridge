@@ -1,6 +1,5 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.integrity
 
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.EnchantmentIntegrityData
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityRuleFinding
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityScanLimits
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
@@ -8,17 +7,16 @@ import com.projectcitybuild.pcbridge.features.watchdog.domain.data.InventoryItem
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemInspectionContext
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemIntegrityRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidAttributeModifierRule
-import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidDurabilityRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidMaterialRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.OutOfRangeEnchantmentLevelRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.OutOfRangeStackSizeRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryIntegrityScanner
 import org.bukkit.Material
 import org.bukkit.entity.Player
+import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.PlayerInventory
 import org.bukkit.inventory.meta.BundleMeta
-import org.bukkit.inventory.meta.Damageable
 import org.bukkit.inventory.meta.ItemMeta
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -32,20 +30,27 @@ class InventoryIntegrityScannerTest {
     private val logger = Logger.getLogger("InventoryIntegrityScannerTest")
 
     @Test
-    fun `valid player inventory produces no findings and includes configured sections`() {
+    fun `finds an invalid item in each part of the inventory of a player`() {
         val player = mock<Player>()
         val inventory = mock<PlayerInventory>()
+        val enderChest = mock<Inventory>()
         whenever(player.inventory).thenReturn(inventory)
-        val validStack = item(Material.STONE, amount = 1)
-        whenever(inventory.storageContents).thenReturn(arrayOf(validStack))
-        whenever(inventory.armorContents).thenReturn(emptyArray())
-        whenever(inventory.itemInOffHand).thenReturn(null)
+        whenever(player.enderChest).thenReturn(enderChest)
+        val valid = item(Material.STONE, amount = 64)
+        val invalid = item(Material.STONE, amount = 65)
+        whenever(inventory.storageContents).thenReturn(arrayOf(valid, null, invalid))
+        whenever(inventory.armorContents).thenReturn(arrayOf(null, invalid))
+        whenever(inventory.itemInOffHand).thenReturn(invalid)
+        whenever(enderChest.contents).thenReturn(arrayOf(valid, invalid))
 
-        val result = InventoryIntegrityScanner(logger, itemIntegrityRules = scannerRules).scan(player)
+        val result = scanner().scan(player)
 
-        assertTrue(result.findings.isEmpty())
-        assertEquals(1, result.inspectedItems)
-        assertTrue(result.durationNanos >= 0)
+        assertEquals(
+            listOf("inventory[2]", "armor[1]", "offhand", "ender_chest[1]"),
+            result.findings.map { it.location },
+        )
+        assertEquals(6, result.inspectedItems)
+        assertFalse(result.truncated)
     }
 
     @Test
@@ -53,6 +58,7 @@ class InventoryIntegrityScannerTest {
         val result = InventoryIntegrityScanner(
             logger,
             itemIntegrityRules = listOf(InvalidMaterialRule),
+            nanoTime = { 0L },
         ).scan(
             listOf(
                 InventoryItemReference("inventory[0]", item(Material.AIR, amount = 0)),
@@ -65,54 +71,19 @@ class InventoryIntegrityScannerTest {
     }
 
     @Test
-    fun `existing stack size and enchantment checks remain active`() {
+    fun `a finding identifies the item and the problem`() {
         val overstacked = item(Material.STONE, amount = 65)
-        val scanner = InventoryIntegrityScanner(logger, itemIntegrityRules = scannerRules)
-        val result = scanner.scan(listOf(InventoryItemReference("inventory[0]", overstacked)))
 
-        val finding = result.findings.single()
+        val finding = scanner()
+            .scan(listOf(InventoryItemReference("inventory[0]", overstacked)))
+            .findings
+            .single()
+
         assertEquals("item.stack_size_out_of_range", finding.ruleIdentifier)
         assertEquals(IntegritySeverity.HIGH, finding.severity)
         assertEquals("inventory[0]", finding.location)
         assertEquals("minecraft:stone", finding.itemMetadata["material"])
         assertEquals("amount=65,max_stack_size=64", finding.evidence)
-        assertEquals(64, finding.itemFingerprint.length)
-
-        val enchantmentFindings = OutOfRangeEnchantmentLevelRule.inspect(
-            listOf(
-                EnchantmentIntegrityData(
-                    key = "minecraft:sharpness",
-                    level = 6,
-                    minimumLevel = 1,
-                    maximumLevel = 5,
-                ),
-            ),
-        )
-        assertEquals("enchantment=minecraft:sharpness,level=6,allowed=1..5", enchantmentFindings.single().evidence)
-    }
-
-    @Test
-    fun `durability outside its material range produces a finding`() {
-        val damageable = mock<Damageable>()
-        whenever(damageable.damage).thenReturn(-1)
-        whenever(damageable.hasDamage()).thenReturn(true)
-        val sword = item(Material.DIAMOND_SWORD, amount = 1, meta = damageable)
-        val findings = InvalidDurabilityRule.inspect(
-            sword,
-            ItemInspectionContext(
-                location = "inventory[0]",
-                isNested = false,
-                nestingDepth = 0,
-                remainingInspectionBudget = 10,
-                material = Material.DIAMOND_SWORD,
-                amount = 1,
-                maxStackSize = 1,
-                maxDurability = 1561,
-                item = sword,
-            ),
-        )
-
-        assertEquals("damage=-1,max_durability=1561", findings.single().evidence)
     }
 
     @Test
@@ -122,11 +93,7 @@ class InventoryIntegrityScannerTest {
         whenever(broken.amount).thenReturn(1)
         whenever(broken.maxStackSize).thenReturn(64)
         whenever(broken.itemMeta).thenThrow(IllegalArgumentException("private metadata"))
-        val result = InventoryIntegrityScanner(
-            logger,
-            limits = IntegrityScanLimits(maxDurationNanos = 1_000_000_000),
-            itemIntegrityRules = scannerRules,
-        ).scan(
+        val result = scanner().scan(
             listOf(
                 InventoryItemReference("inventory[0]", broken),
                 InventoryItemReference("inventory[1]", item(Material.STONE, amount = 65)),
@@ -158,6 +125,7 @@ class InventoryIntegrityScannerTest {
         val scanner = InventoryIntegrityScanner(
             logger = logger,
             itemIntegrityRules = listOf(failingRule, OutOfRangeStackSizeRule),
+            nanoTime = { 0L },
         )
 
         val result = scanner.scan(listOf(InventoryItemReference("inventory[0]", item(Material.STONE, amount = 65))))
@@ -185,6 +153,7 @@ class InventoryIntegrityScannerTest {
             logger = logger,
             limits = IntegrityScanLimits(maxFindings = 1),
             itemIntegrityRules = listOf(duplicateRule),
+            nanoTime = { 0L },
         )
         val result = limitedScanner.scan(
             listOf(
@@ -212,12 +181,9 @@ class InventoryIntegrityScannerTest {
     @Test
     fun `nested containers are not inspected by default and mark the scan incomplete`() {
         val child = item(Material.STONE, amount = 65)
-        val bundleMeta = mock<BundleMeta>()
-        whenever(bundleMeta.items).thenReturn(listOf(child))
-        val bundle = item(Material.BUNDLE, amount = 1, meta = bundleMeta)
 
-        val result = InventoryIntegrityScanner(logger, itemIntegrityRules = scannerRules).scan(
-            listOf(InventoryItemReference("inventory[0]", bundle)),
+        val result = scanner().scan(
+            listOf(InventoryItemReference("inventory[0]", bundle(listOf(child)))),
         )
 
         assertEquals(1, result.inspectedItems)
@@ -226,13 +192,50 @@ class InventoryIntegrityScannerTest {
     }
 
     @Test
-    fun `scanner enforces the total inspected item limit`() {
+    fun `nested containers are inspected only to the configured depth`() {
+        val deepest = item(Material.STONE, amount = 65)
+        val inner = bundle(listOf(deepest))
+        val outer = bundle(listOf(item(Material.STONE, amount = 65), inner))
+
+        val result = scanner(IntegrityScanLimits(maxDepth = 1)).scan(
+            listOf(InventoryItemReference("inventory[0]", outer)),
+        )
+
+        assertEquals(listOf("inventory[0]/bundle[0]"), result.findings.map { it.location })
+        assertEquals(3, result.inspectedItems)
+        assertTrue(result.truncated)
+    }
+
+    @Test
+    fun `a scan stops at the time limit and keeps the findings it has`() {
+        var now = 0L
+        val slowRule = object : ItemIntegrityRule by OutOfRangeStackSizeRule {
+            override fun inspect(
+                item: ItemStack,
+                context: ItemInspectionContext,
+            ): List<IntegrityRuleFinding> {
+                now += 60
+                return OutOfRangeStackSizeRule.inspect(item, context)
+            }
+        }
         val scanner = InventoryIntegrityScanner(
             logger = logger,
-            limits = IntegrityScanLimits(maxItems = 1),
-            itemIntegrityRules = scannerRules,
+            limits = IntegrityScanLimits(maxDurationNanos = 100),
+            itemIntegrityRules = listOf(slowRule),
+            nanoTime = { now },
         )
+
         val result = scanner.scan(
+            List(3) { InventoryItemReference("inventory[$it]", item(Material.STONE, amount = 65)) },
+        )
+
+        assertEquals(listOf("inventory[0]", "inventory[1]"), result.findings.map { it.location })
+        assertTrue(result.truncated)
+    }
+
+    @Test
+    fun `scanner enforces the total inspected item limit`() {
+        val result = scanner(IntegrityScanLimits(maxItems = 1)).scan(
             listOf(
                 InventoryItemReference("inventory[0]", item(Material.STONE, amount = 65)),
                 InventoryItemReference("inventory[1]", item(Material.STONE, amount = 65)),
@@ -242,6 +245,22 @@ class InventoryIntegrityScannerTest {
         assertEquals(1, result.inspectedItems)
         assertEquals(1, result.findings.size)
         assertTrue(result.truncated)
+    }
+
+    /**
+     * The time does not change, thus a slow computer cannot cause the time limit.
+     */
+    private fun scanner(limits: IntegrityScanLimits = IntegrityScanLimits()) = InventoryIntegrityScanner(
+        logger = logger,
+        limits = limits,
+        itemIntegrityRules = scannerRules,
+        nanoTime = { 0L },
+    )
+
+    private fun bundle(items: List<ItemStack>): ItemStack {
+        val meta = mock<BundleMeta>()
+        whenever(meta.items).thenReturn(items)
+        return item(Material.BUNDLE, amount = 1, meta = meta)
     }
 
     private fun item(

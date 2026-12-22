@@ -13,48 +13,32 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.Mockito.mock
-import org.mockito.Mockito.verify
 import org.mockito.kotlin.whenever
 import java.io.File
 import java.util.UUID
-import org.bukkit.WorldBorder as BukkitWorldBorder
 
 class WorldBorderRepositoryTest {
     @TempDir
     lateinit var temporaryDirectory: File
 
     @Test
-    fun `stores border data in the world's meta folder`() = runTest {
-        val world = mock(World::class.java)
-        val worldId = UUID.randomUUID()
-        val server = mock(Server::class.java)
-        val worldBorder = mock(BukkitWorldBorder::class.java)
-        whenever(world.uid).thenReturn(worldId)
-        whenever(world.worldFolder).thenReturn(temporaryDirectory)
-        whenever(world.worldBorder).thenReturn(worldBorder)
-        whenever(server.onlinePlayers).thenReturn(emptyList())
-        val border =
-            WorldBorder.Square(
-                centerX = 12.5,
-                centerZ = -8.0,
-                radius = 96.0,
-            )
-        val repository =
-            WorldBorderRepository(
-                server,
-                borderFileStorage(),
-            )
+    fun `each border shape is the same after a restart`() = runTest {
+        listOf(
+            WorldBorder.Square(12.5, -8.0, radius = 96.0),
+            WorldBorder.Circle(12.5, -8.0, radius = 96.0),
+            WorldBorder.Rectangle(12.5, -8.0, width = 160.0, depth = 80.0),
+        ).forEach { border ->
+            val world = mock(World::class.java)
+            whenever(world.uid).thenReturn(UUID.randomUUID())
+            whenever(world.worldFolder).thenReturn(File(temporaryDirectory, border.shape.name))
 
-        repository.set(world, border)
+            WorldBorderRepository(mock(Server::class.java), borderFileStorage()).set(world, border)
 
-        val borderFile = File(temporaryDirectory, "meta/border.json")
-        assertTrue(borderFile.exists())
-        val loaded =
-            WorldBorderRepository(
-                server,
-                borderFileStorage(),
-            ).get(world)
-        assertEquals(border, loaded)
+            assertEquals(
+                border,
+                WorldBorderRepository(mock(Server::class.java), borderFileStorage()).get(world),
+            )
+        }
     }
 
     @Test
@@ -131,95 +115,11 @@ class WorldBorderRepositoryTest {
     }
 
     @Test
-    fun `evicts a cached border when its world unloads`() {
-        val world = mock(World::class.java)
-        whenever(world.uid).thenReturn(UUID.randomUUID())
-        whenever(world.worldFolder).thenReturn(temporaryDirectory)
-        val borderFile = File(temporaryDirectory, "meta/border.json")
-        borderFile.parentFile.mkdirs()
-        borderFile.writeText("""{"center_x":0.0,"center_z":0.0,"shape":"SQUARE","radius":10.0}""")
-        val repository = WorldBorderRepository(
-            mock(Server::class.java),
-            borderFileStorage(),
-        )
-        assertEquals(WorldBorder.Square(0.0, 0.0, 10.0), repository.get(world))
-
-        borderFile.delete()
-        repository.unload(world)
-
-        assertEquals(null, repository.get(world))
-    }
-
-    @Test
-    fun `stores rectangular dimensions without applying platform behavior`() = runTest {
-        val world = mock(World::class.java)
-        val server = mock(Server::class.java)
-        val worldBorder = mock(BukkitWorldBorder::class.java)
-        whenever(world.uid).thenReturn(UUID.randomUUID())
-        whenever(world.worldFolder).thenReturn(temporaryDirectory)
-        whenever(world.worldBorder).thenReturn(worldBorder)
-        whenever(server.onlinePlayers).thenReturn(emptyList())
-        val border =
-            WorldBorder.Rectangle(
-                centerX = 12.5,
-                centerZ = -8.0,
-                width = 160.0,
-                depth = 80.0,
-            )
-        val repository =
-            WorldBorderRepository(
-                server,
-                borderFileStorage(),
-            )
-
-        repository.set(world, border)
-
-        val loaded =
-            WorldBorderRepository(
-                server,
-                borderFileStorage(),
-            ).get(world)
-        assertEquals(border, loaded)
-        verify(worldBorder, org.mockito.Mockito.never()).setCenter(0.0, 0.0)
-    }
-
-    @Test
-    fun `persists circle without applying native border`() = runTest {
-        val world = mock(World::class.java)
-        val server = mock(Server::class.java)
-        val worldBorder = mock(BukkitWorldBorder::class.java)
-        whenever(world.uid).thenReturn(UUID.randomUUID())
-        whenever(world.worldFolder).thenReturn(temporaryDirectory)
-        whenever(world.worldBorder).thenReturn(worldBorder)
-        whenever(server.onlinePlayers).thenReturn(emptyList())
-        val border = WorldBorder.Circle(
-            centerX = 12.5,
-            centerZ = -8.0,
-            radius = 96.0,
-        )
-        val repository = WorldBorderRepository(
-            server,
-            borderFileStorage(),
-        )
-
-        repository.set(world, border)
-
-        assertEquals(
-            border,
-            WorldBorderRepository(server, borderFileStorage()).get(world),
-        )
-        verify(worldBorder, org.mockito.Mockito.never()).setCenter(0.0, 0.0)
-    }
-
-    @Test
     fun `clears the configured border from storage`() = runTest {
         val world = mock(World::class.java)
         val server = mock(Server::class.java)
-        val worldBorder = mock(BukkitWorldBorder::class.java)
         whenever(world.uid).thenReturn(UUID.randomUUID())
         whenever(world.worldFolder).thenReturn(temporaryDirectory)
-        whenever(world.worldBorder).thenReturn(worldBorder)
-        whenever(server.onlinePlayers).thenReturn(emptyList())
         val repository =
             WorldBorderRepository(
                 server,
@@ -240,7 +140,6 @@ class WorldBorderRepositoryTest {
 
         assertFalse(borderFile.exists())
         assertEquals(null, repository.get(world))
-        verify(worldBorder, org.mockito.Mockito.never()).setCenter(0.0, 0.0)
     }
 
     private fun borderFileStorage() = JsonFileStorage(object : TypeToken<SerializableWorldBorder>() {})

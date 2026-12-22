@@ -5,49 +5,71 @@ import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.StatsHttpService
 import kotlinx.coroutines.test.runTest
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.verifyNoMoreInteractions
+import org.mockito.kotlin.whenever
+import retrofit2.HttpException
+import retrofit2.Response
+import java.io.IOException
 import java.time.Instant
 import java.util.UUID
 import java.util.logging.Logger
 
 class StatsOutboxHandlerTest {
-    @Test
-    fun `dispatches each event type to the matching API endpoint`() = runTest {
-        val service = mock<StatsHttpService>()
-        val handler = StatsOutboxHandler(service, Logger.getLogger("StatsOutboxHandlerTest"))
+    private val service = mock<StatsHttpService>()
+    private val handler = StatsOutboxHandler(
+        service,
+        Logger.getLogger("StatsOutboxHandlerTest").apply { useParentHandlers = false },
+    )
 
-        listOf(
-            event("minecraft.player_stats"),
-            event("minecraft.player_kill"),
-            event("minecraft.player_world_time"),
-        ).forEach { event ->
+    @Test
+    fun `sends the stored payload to the endpoint for its event type`() = runTest {
+        val stats = event("minecraft.player_stats")
+        val kill = event("minecraft.player_kill")
+        val worldTime = event("minecraft.player_world_time")
+
+        listOf(stats, kill, worldTime).forEach { event ->
             assertEquals(OutboxDelivery.Delivered, handler.deliver(event))
         }
 
-        verify(service).incrementStatsEvent(any())
-        verify(service).recordPlayerKillEvent(any())
-        verify(service).incrementWorldTimesEvent(any())
+        verify(service).incrementStatsEvent(stats.payload)
+        verify(service).recordPlayerKillEvent(kill.payload)
+        verify(service).incrementWorldTimesEvent(worldTime.payload)
+        verifyNoMoreInteractions(service)
+    }
+
+    @Test
+    fun `only temporary API failures are retried`() = runTest {
+        mapOf(
+            IOException("offline") to OutboxDelivery.Retryable::class.java,
+            httpFailure(429) to OutboxDelivery.Retryable::class.java,
+            httpFailure(503) to OutboxDelivery.Retryable::class.java,
+            httpFailure(400) to OutboxDelivery.PermanentFailure::class.java,
+        ).forEach { (failure, expected) ->
+            whenever(service.incrementStatsEvent(any())).thenAnswer { throw failure }
+
+            assertInstanceOf(expected, handler.deliver(event("minecraft.player_stats")), failure.toString())
+        }
     }
 
     @Test
     fun `rejects events whose persisted envelope identity does not match`() = runTest {
-        val service = mock<StatsHttpService>()
-        val handler = StatsOutboxHandler(service, Logger.getLogger("StatsOutboxHandlerTest"))
         val invalid = event("minecraft.player_stats").let { original ->
             original.copy(payload = original.payload.replace(original.id.toString(), UUID.randomUUID().toString()))
         }
 
-        assertEquals(
-            OutboxDelivery.PermanentFailure("Stored stats event is invalid"),
-            handler.deliver(invalid),
-        )
-        verify(service, never()).incrementStatsEvent(any())
+        assertInstanceOf(OutboxDelivery.PermanentFailure::class.java, handler.deliver(invalid))
+        verifyNoInteractions(service)
     }
+
+    private fun httpFailure(code: Int) = HttpException(Response.error<Any>(code, "".toResponseBody()))
 
     private fun event(eventType: String): OutboxEvent {
         val eventId = UUID.randomUUID()

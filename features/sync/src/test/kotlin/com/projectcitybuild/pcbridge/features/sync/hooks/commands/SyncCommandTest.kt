@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.features.sync.hooks.commands
 
 import com.mojang.brigadier.CommandDispatcher
+import com.mojang.brigadier.exceptions.CommandSyntaxException
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.features.sync.domain.actions.SyncPlayer
 import com.projectcitybuild.pcbridge.platform.paper.commands.CoroutineScopeCommandTaskExecutor
@@ -13,8 +14,10 @@ import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
 import java.util.UUID
@@ -79,6 +82,21 @@ class SyncCommandTest {
             verify(player).sendMessage(l10n.sync.syncFetchingPlayerData)
             verify(syncPlayer).execute(playerUUID = playerId)
         }
+
+    @Test
+    fun `a player without permission cannot sync another player`() = runTest {
+        whenever(plugin.server).thenReturn(server)
+        whenever(server.onlinePlayers).thenReturn(setOf(player))
+        whenever(player.name).thenReturn("Steve")
+        val dispatcher = dispatcher(CoroutineScopeCommandTaskExecutor(this))
+
+        assertThrows<CommandSyntaxException> {
+            dispatcher.execute("sync Steve", source(mock(Player::class.java)))
+        }
+        advanceUntilIdle()
+
+        verifyNoInteractions(syncPlayer)
+    }
 
     private fun dispatcher(executor: CoroutineScopeCommandTaskExecutor): CommandDispatcher<CommandSourceStack> {
         val command = SyncCommand(plugin, syncPlayer, executor)

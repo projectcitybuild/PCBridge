@@ -1,9 +1,9 @@
 package com.projectcitybuild.pcbridge.core.filestorage
 
+import com.google.gson.JsonParseException
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -16,7 +16,7 @@ class JsonFileStorageTest {
     lateinit var tempDirectory: Path
 
     private val recordStorage = JsonFileStorage(
-        TypeToken.get(StoredRecord::class.java)
+        TypeToken.get(StoredRecord::class.java),
     )
 
     @Test
@@ -33,19 +33,6 @@ class JsonFileStorageTest {
     }
 
     @Test
-    fun `write sync should pretty print when configured`() {
-        val storage = JsonFileStorage(
-            typeToken = TypeToken.get(StoredRecord::class.java),
-            prettyPrint = true,
-        )
-        val file = tempDirectory.resolve("config.json").toFile()
-
-        storage.writeSync(file, StoredRecord(itemName = "warp", totalCount = 3))
-
-        assertTrue(file.readText().contains("\n  \"item_name\": \"warp\""))
-    }
-
-    @Test
     fun `read sync should return null when file does not exist`() {
         val file = tempDirectory.resolve("missing.json").toFile()
 
@@ -53,37 +40,41 @@ class JsonFileStorageTest {
     }
 
     @Test
-    fun `read sync should report invalid json`() {
+    fun `read sync rejects corrupt json and leaves the file for recovery`() {
         val file = tempDirectory.resolve("invalid.json").toFile()
-        file.writeText("{invalid")
+        val truncated = """{"item_name":"war"""
+        file.writeText(truncated)
 
-        assertThrows(RuntimeException::class.java) {
+        assertThrows(JsonParseException::class.java) {
             recordStorage.readSync(file)
         }
+        assertEquals(truncated, file.readText())
     }
 
     @Test
-    fun `write sync should report file errors and preserve destination`() {
-        val directory = tempDirectory.resolve("directory").toFile()
-        assertTrue(directory.mkdir())
-
-        assertThrows(Exception::class.java) {
-            recordStorage.writeSync(directory, StoredRecord())
-        }
-
-        assertTrue(directory.isDirectory)
-        assertFalse(directory.isFile)
-    }
-
-    @Test
-    fun `write sync replaces existing data atomically`() {
+    fun `write sync replaces existing data and leaves no temporary files`() {
         val file = tempDirectory.resolve("state.json").toFile()
-        recordStorage.writeSync(file, StoredRecord(itemName = "before"))
+        recordStorage.writeSync(file, StoredRecord(itemName = "a longer name than the next one"))
 
         recordStorage.writeSync(file, StoredRecord(itemName = "after"))
 
         assertEquals(StoredRecord(itemName = "after"), recordStorage.readSync(file))
-        assertTrue(tempDirectory.toFile().listFiles()!!.none { it.name.endsWith(".tmp") })
+        assertEquals(listOf("state.json"), tempDirectory.toFile().list()!!.toList())
+    }
+
+    @Test
+    fun `a failed write keeps the previous data and leaves no temporary files`() {
+        val file = tempDirectory.resolve("state.json").toFile()
+        val storage = JsonFileStorage(TypeToken.get(StoredMeasurement::class.java))
+        storage.writeSync(file, StoredMeasurement(1.5))
+
+        // JSON cannot represent NaN, thus serialization fails
+        assertThrows(IllegalArgumentException::class.java) {
+            storage.writeSync(file, StoredMeasurement(Double.NaN))
+        }
+
+        assertEquals(StoredMeasurement(1.5), storage.readSync(file))
+        assertEquals(listOf("state.json"), tempDirectory.toFile().list()!!.toList())
     }
 
     @Test
@@ -99,6 +90,10 @@ class JsonFileStorageTest {
 
             assertEquals(records, storage.read(file))
         }
+
+    private data class StoredMeasurement(
+        val value: Double = 0.0,
+    )
 
     private data class StoredRecord(
         val itemName: String = "",

@@ -1,14 +1,15 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.integrity.rules
 
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.AttributeModifierIntegrityData
+import com.projectcitybuild.pcbridge.features.watchdog.domain.data.EnchantmentIntegrityData
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemInspectionContext
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidAttributeModifierRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidDurabilityRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidMaterialRule
+import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.OutOfRangeEnchantmentLevelRule
 import org.bukkit.Material
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.Damageable
-import org.bukkit.inventory.meta.ItemMeta
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -83,21 +84,6 @@ class IntegrityRuleTest {
     }
 
     @Test
-    fun `durability metadata on a non-damageable item is not treated as corruption`() {
-        val meta = mock<ItemMeta>()
-        val item = mock<ItemStack>()
-        whenever(item.itemMeta).thenReturn(meta)
-
-        assertTrue(
-            InvalidDurabilityRule
-                .inspect(
-                    item,
-                    context(item, material = Material.STONE, maxDurability = 0),
-                ).isEmpty(),
-        )
-    }
-
-    @Test
     fun `damage metadata on a material without durability is ignored`() {
         val meta = mock<Damageable>()
         whenever(meta.damage).thenReturn(3)
@@ -128,6 +114,42 @@ class IntegrityRuleTest {
                     item,
                     context(item, material = Material.DIAMOND_SWORD, maxDurability = 1561),
                 ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun `negative damage is invalid`() {
+        val meta = mock<Damageable>()
+        whenever(meta.damage).thenReturn(-1)
+        whenever(meta.hasDamage()).thenReturn(true)
+        val item = mock<ItemStack>()
+        whenever(item.itemMeta).thenReturn(meta)
+
+        assertEquals(
+            "damage=-1,max_durability=1561",
+            InvalidDurabilityRule
+                .inspect(
+                    item,
+                    context(item, material = Material.DIAMOND_SWORD, maxDurability = 1561),
+                ).single()
+                .evidence,
+        )
+    }
+
+    @Test
+    fun `only enchantment levels outside the supported range are reported`() {
+        val findings = OutOfRangeEnchantmentLevelRule.inspect(
+            listOf(0, 1, 5, 6).map { level ->
+                EnchantmentIntegrityData("minecraft:sharpness", level, minimumLevel = 1, maximumLevel = 5)
+            },
+        )
+
+        assertEquals(
+            listOf(
+                "enchantment=minecraft:sharpness,level=0,allowed=1..5",
+                "enchantment=minecraft:sharpness,level=6,allowed=1..5",
+            ),
+            findings.map { it.evidence },
         )
     }
 

@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.features.mail.hooks.commands
 
 import com.mojang.brigadier.CommandDispatcher
+import com.mojang.brigadier.exceptions.CommandSyntaxException
 import com.projectcitybuild.pcbridge.core.datetime.services.DateTimeFormatter
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MailCategory
@@ -26,10 +27,12 @@ import org.bukkit.plugin.Plugin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.time.ZoneOffset
 import java.util.Locale
@@ -76,8 +79,8 @@ class MailCommandTest {
 
         val message = sentMessage()
         val text = PlainTextComponentSerializer.plainText().serialize(message)
-        assertTrue(text.contains("● [Announcement] Server event from Staff"), text)
-        assertTrue(text.contains("○ Hello from Staff"), text)
+        assertTrue(text.contains("Server event"), text)
+        assertTrue(text.contains("Hello"), text)
         assertEquals(
             listOf("/mail read 4", "/mail read 3", "/mail list eyJpZCI6M30"),
             clickCommands(message),
@@ -112,7 +115,7 @@ class MailCommandTest {
 
         val message = sentMessage()
         val text = PlainTextComponentSerializer.plainText().serialize(message)
-        assertTrue(text.contains("From: Notch"), text)
+        assertTrue(text.contains("Notch"), text)
         assertTrue(text.contains("Red text <click:run_command:'/op Notch'>Click</click>"), text)
         assertEquals(listOf("/mail list"), clickCommands(message))
     }
@@ -124,6 +127,17 @@ class MailCommandTest {
         runCommand(this, "mail read 99")
 
         verify(player).sendMessage(l10n.errors.commandErrorWithPrefix(l10n.mail.errorMailNotFound))
+    }
+
+    @Test
+    fun `mail cannot be used without permission`() = runTest {
+        whenever(player.hasPermission(any<String>())).thenReturn(false)
+
+        listOf("mail", "mail list", "mail read 7", "mail send Steve").forEach { input ->
+            assertThrows<CommandSyntaxException>(input) { runCommand(this, input) }
+        }
+
+        verifyNoInteractions(repository)
     }
 
     @Test

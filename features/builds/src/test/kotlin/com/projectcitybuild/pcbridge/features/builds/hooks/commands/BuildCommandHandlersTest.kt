@@ -1,9 +1,11 @@
 package com.projectcitybuild.pcbridge.features.builds.hooks.commands
 
 import com.mojang.brigadier.CommandDispatcher
+import com.mojang.brigadier.exceptions.CommandSyntaxException
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Build
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
+import com.projectcitybuild.pcbridge.features.builds.BuildsPermissions
 import com.projectcitybuild.pcbridge.features.builds.domain.data.EditableBuildField
 import com.projectcitybuild.pcbridge.features.builds.domain.repositories.BuildRepository
 import com.projectcitybuild.pcbridge.features.builds.hooks.commands.builds.BuildCreateCommand
@@ -21,6 +23,7 @@ import io.papermc.paper.command.brigadier.CommandSourceStack
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.title.Title
 import org.bukkit.Location
 import org.bukkit.Server
@@ -30,9 +33,12 @@ import org.bukkit.event.player.PlayerTeleportEvent
 import org.bukkit.plugin.Plugin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
@@ -67,7 +73,7 @@ class BuildCommandHandlersTest {
 
             verify(repository).create("Sky Base", "world", location, player)
             verify(player).sendMessage(l10n.builds.buildCreated("Sky Base"))
-            verify(server).broadcast(any<Component>())
+            verify(server).broadcast(l10n.builds.buildCreatedAnnouncement("builder", "Sky Base"))
         }
 
     @Test
@@ -89,19 +95,7 @@ class BuildCommandHandlersTest {
 
             runCommand(this, buildsCommand(executor), "builds edit Missing")
 
-            verify(repository).get("Missing")
             verify(player).sendMessage(l10n.errors.commandErrorWithPrefix("Build not found"))
-        }
-
-    @Test
-    fun `BuildEditCommand presents editable fields for a found build`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.get("Main Base")).thenReturn(build(name = "Main Base"))
-
-            runCommand(this, buildsCommand(executor), "builds edit Main Base")
-
-            verify(player).sendMessage(any<Component>())
         }
 
     @Test
@@ -168,7 +162,7 @@ class BuildCommandHandlersTest {
 
             verify(repository).vote("Main Base", player)
             verify(player).sendMessage(l10n.builds.buildVoteRecorded("Main Base"))
-            verify(server).broadcast(any<Component>())
+            verify(server).broadcast(l10n.builds.buildVoteAnnouncement("builder", "Main Base"))
         }
 
     @Test
@@ -194,21 +188,64 @@ class BuildCommandHandlersTest {
         }
 
     @Test
-    fun `BuildsCommand executes its default list handler through the dispatcher`() =
+    fun `builds without a subcommand lists the first page`() =
         runTest {
             val executor = CoroutineScopeCommandTaskExecutor(this)
             whenever(repository.all(1)).thenReturn(PaginatedList(emptyList(), 1, 10, 0, 0))
 
             val command = buildsCommand(executor)
-            assertEquals(
-                setOf("create", "delete", "edit", "list", "move", "set", "unvote", "vote"),
-                command.literal().children.map { it.name }.toSet(),
-            )
             runCommand(this, command, "builds")
 
             verify(repository).all(1)
             verify(player).sendMessage(l10n.builds.errorNoBuildsFound)
         }
+
+    @Test
+    fun `BuildEditCommand prefills the current value of each field`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(repository.get("Main Base")).thenReturn(build(name = "Main Base"))
+
+        runCommand(this, buildsCommand(executor), "builds edit Main Base")
+
+        val message = argumentCaptor<Component>().also { verify(player).sendMessage(it.capture()) }.firstValue
+        assertEquals(
+            listOf(
+                "/builds set 42 NAME Main Base",
+                "/builds set 42 DESCRIPTION A description",
+                "/builds set 42 LORE A legend",
+            ),
+            suggestedCommands(message),
+        )
+    }
+
+    @Test
+    fun `players who can only teleport cannot change or vote for builds`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(player.hasPermission(any<String>())).thenAnswer {
+            it.getArgument<String>(0) == BuildsPermissions.TELEPORT.node
+        }
+
+        listOf(
+            "builds create Base",
+            "builds delete Base",
+            "builds edit Base",
+            "builds move Base",
+            "builds set 42 NAME Base",
+            "builds unvote Base",
+            "builds vote Base",
+        ).forEach { input ->
+            assertThrows<CommandSyntaxException>(input) { runCommand(this, buildsCommand(executor), input) }
+        }
+
+        verifyNoInteractions(repository)
+    }
+
+    private fun suggestedCommands(component: Component): List<String> {
+        val own = component.clickEvent()
+            ?.takeIf { it.action() == ClickEvent.Action.SUGGEST_COMMAND }
+            ?.let { (it.payload() as ClickEvent.Payload.Text).value() }
+        return listOfNotNull(own) + component.children().flatMap(::suggestedCommands)
+    }
 
     private fun buildsCommand(executor: CoroutineScopeCommandTaskExecutor) =
         BuildsCommand(

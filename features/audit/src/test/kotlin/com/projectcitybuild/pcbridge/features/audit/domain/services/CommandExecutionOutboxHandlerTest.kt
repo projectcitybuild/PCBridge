@@ -8,9 +8,12 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutio
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Test
 import retrofit2.HttpException
 import retrofit2.Response
+import java.io.IOException
 import java.time.Instant
 import java.util.UUID
 
@@ -28,28 +31,30 @@ class CommandExecutionOutboxHandlerTest {
     }
 
     @Test
-    fun `retries a server failure`() = runTest {
-        val failure = HttpException(Response.error<okhttp3.ResponseBody>(503, "".toResponseBody()))
-        val sendBatch: suspend (CommandExecutionBatchRequest) -> Unit = { throw failure }
-        val handler = CommandExecutionOutboxHandler(sendBatch)
+    fun `only temporary API failures are retried`() = runTest {
+        mapOf(
+            IOException("offline") to OutboxDelivery.Retryable::class.java,
+            httpFailure(429) to OutboxDelivery.Retryable::class.java,
+            httpFailure(503) to OutboxDelivery.Retryable::class.java,
+            httpFailure(400) to OutboxDelivery.PermanentFailure::class.java,
+        ).forEach { (failure, expected) ->
+            val handler = CommandExecutionOutboxHandler(sendBatch = { throw failure })
 
-        assertEquals(
-            OutboxDelivery.Retryable("HTTP 503 while synchronizing command execution"),
-            handler.deliver(outboxEvent()),
-        )
+            assertInstanceOf(expected, handler.deliver(outboxEvent()), failure.toString())
+        }
     }
 
     @Test
     fun `rejects invalid stored event identity without sending it`() = runTest {
         val event = outboxEvent().copy(payload = """{"id":"${UUID.randomUUID()}"}""")
-        val sendBatch: suspend (CommandExecutionBatchRequest) -> Unit = { error("must not send invalid event") }
-        val handler = CommandExecutionOutboxHandler(sendBatch)
+        var sent = false
+        val handler = CommandExecutionOutboxHandler(sendBatch = { sent = true })
 
-        assertEquals(
-            OutboxDelivery.PermanentFailure("Stored command execution event is invalid"),
-            handler.deliver(event),
-        )
+        assertInstanceOf(OutboxDelivery.PermanentFailure::class.java, handler.deliver(event))
+        assertFalse(sent)
     }
+
+    private fun httpFailure(code: Int) = HttpException(Response.error<Any>(code, "".toResponseBody()))
 
     private fun outboxEvent(): OutboxEvent {
         val eventId = UUID.randomUUID()

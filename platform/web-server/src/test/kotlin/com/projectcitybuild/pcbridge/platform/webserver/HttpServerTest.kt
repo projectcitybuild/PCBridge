@@ -1,47 +1,78 @@
 package com.projectcitybuild.pcbridge.platform.webserver
 
 import com.projectcitybuild.pcbridge.platform.webserver.data.HttpServerConfig
+import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import java.net.ConnectException
+import java.net.ServerSocket
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.util.concurrent.CopyOnWriteArrayList
 
 class HttpServerTest {
-    @Test
-    fun `start explains how to replace the default webhook token`() {
-        val server = HttpServer(
-            config = HttpServerConfig(
-                host = "127.0.0.1",
-                port = 8080,
-                authToken = "REPLACE_WITH_A_RANDOM_SECRET",
-            ),
-            webhookDelegate = {},
-        )
+    private val port = ServerSocket(0).use { it.localPort }
+    private val received = CopyOnWriteArrayList<WebhookEvent>()
 
-        val failure = assertThrows(IllegalArgumentException::class.java) { server.start() }
+    private fun server(authToken: String) = HttpServer(
+        config = HttpServerConfig(host = "127.0.0.1", port = port, authToken = authToken),
+        webhookDelegate = { received.add(it) },
+    )
 
-        assertEquals(
-            "web_server.token in config.json still uses the default placeholder. " +
-                "Replace it with a unique secret before starting the web server",
-            failure.message,
-        )
+    private fun post(): Int = HttpClient.newHttpClient().use { client ->
+        client
+            .send(
+                HttpRequest
+                    .newBuilder(URI("http://127.0.0.1:$port/events/player/sync"))
+                    .header("Authorization", "Bearer secret")
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("""{"uuid": "069a79f444e94726a5befca90e38aaf5"}"""))
+                    .build(),
+                HttpResponse.BodyHandlers.discarding(),
+            ).statusCode()
     }
 
     @Test
-    fun `start explains how to configure a missing webhook token`() {
-        val server = HttpServer(
-            config = HttpServerConfig(
-                host = "127.0.0.1",
-                port = 8080,
-                authToken = "",
-            ),
-            webhookDelegate = {},
-        )
+    fun `does not start without a secret token`() {
+        listOf("REPLACE_WITH_A_RANDOM_SECRET", "", "  ").forEach { token ->
+            val server = server(authToken = token)
+            try {
+                val failure = assertThrows<IllegalArgumentException>("token: '$token'") { server.start() }
+                assertTrue("web_server.token" in failure.message.orEmpty())
+            } finally {
+                server.stop()
+            }
+        }
+    }
 
-        val failure = assertThrows(IllegalArgumentException::class.java) { server.start() }
+    @Test
+    fun `accepts webhooks only while ready and releases its port for the next engine`() {
+        val old = server(authToken = "secret")
+        val next = server(authToken = "secret")
+        try {
+            old.start()
+            assertNotEquals(200, post())
+            assertEquals(0, received.size)
 
-        assertEquals(
-            "Set web_server.token in config.json to a non-empty secret before starting the web server",
-            failure.message,
-        )
+            old.acceptIngress()
+            assertEquals(200, post())
+            assertEquals(1, received.size)
+
+            old.stop()
+            assertThrows<ConnectException> { post() }
+
+            next.start()
+            next.acceptIngress()
+            assertEquals(200, post())
+            assertEquals(2, received.size)
+        } finally {
+            old.stop()
+            next.stop()
+        }
     }
 }

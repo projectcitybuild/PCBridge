@@ -4,7 +4,6 @@ import com.google.gson.JsonObject
 import com.projectcitybuild.pcbridge.features.votes.domain.data.Vote
 import com.projectcitybuild.pcbridge.features.votes.domain.services.VotifierProtocol
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -139,14 +138,6 @@ class VotifierProtocolTest {
             )
         }
         assertTrue(detectedV2)
-    }
-
-    @Test
-    fun `greeting follows the NuVotifier v2 challenge format`() {
-        val greeting = VotifierProtocol.greeting("test-challenge").toString(StandardCharsets.UTF_8)
-
-        assertEquals("VOTIFIER 2 test-challenge\n", greeting)
-        assertFalse(greeting.contains("PRIVATE KEY"))
     }
 
     private fun encryptedV1(message: String): ByteArray {

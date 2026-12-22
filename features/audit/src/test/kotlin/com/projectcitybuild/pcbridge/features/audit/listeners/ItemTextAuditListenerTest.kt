@@ -23,6 +23,7 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
+import org.mockito.Mockito.verifyNoMoreInteractions
 import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
 import java.util.UUID
@@ -188,6 +189,7 @@ class ItemTextAuditListenerTest {
         whenever(wrongInventory.whoClicked).thenReturn(player)
         whenever(wrongInventory.inventory).thenReturn(mock(Inventory::class.java))
         listener.onInventoryClick(wrongInventory)
+        verifyNoMoreInteractions(auditService)
     }
 
     private fun mockPlayer(): Player {
