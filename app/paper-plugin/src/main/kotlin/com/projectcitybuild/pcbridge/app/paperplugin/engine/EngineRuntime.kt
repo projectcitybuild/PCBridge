@@ -8,9 +8,12 @@ import com.projectcitybuild.pcbridge.app.paperplugin.commands.MirroredCommand
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.logging.Level
 import java.util.logging.Logger
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Owns the active engine, and replaces it without a server restart.
@@ -30,12 +33,30 @@ class EngineRuntime(
      */
     private var baseline: CommandFingerprint? = null
 
+    @Volatile
     private var active: LoadedEngine? = null
 
     /**
      * An engine that a hot reload started, but did not make active yet.
      */
+    @Volatile
     private var starting: LoadedEngine? = null
+
+    /**
+     * True after [disable] starts. A hot reload cannot be cancelled during the
+     * swap, thus it must read this value before it makes an engine active.
+     *
+     * When the plugin is disabled, a hot reload continues on a different
+     * thread. Thus, this value and the engines are volatile.
+     */
+    @Volatile
+    private var disabled = false
+
+    /**
+     * The engine that [disable] stopped while a hot reload started it.
+     */
+    @Volatile
+    private var stoppedByDisable: LoadedEngine? = null
 
     /**
      * The handover of the last engine, if no engine uses it. The next engine
@@ -108,6 +129,11 @@ class EngineRuntime(
                 return HotReloadResult.CommandsChanged(candidate.label, diff)
             }
 
+            if (disabled) {
+                discard(candidate, failure = null)
+                return HotReloadResult.NoEngineActive(pluginDisabled())
+            }
+
             // Do not stop part of the way through the swap.
             return withContext(NonCancellable) { swap(candidate) }
         } finally {
@@ -119,26 +145,38 @@ class EngineRuntime(
      * Stops the active engine when Paper disables the plugin.
      */
     suspend fun disable() {
-        if (!mutex.tryLock()) {
-            logger.warning("A hot reload is in progress. Stopping the engines that it uses.")
-        } else {
-            mutex.unlock()
-        }
+        disabled = true
         mirror.unbind()
 
-        val failures = mutableListOf<Throwable>()
-        listOfNotNull(starting, active).forEach { engine ->
-            stop(engine, StopReason.SERVER_STOP)?.let(failures::add)
-            unload(engine)?.let(failures::add)
-            engine.deleteFiles()
+        if (mutex.isLocked) {
+            logger.warning("A hot reload is in progress. Stopping the engines that it uses.")
+            // The start of an engine possibly does not complete until the
+            // engine stops. In all other steps, wait for the hot reload to end.
+            if (starting == null) awaitHotReloadEnd()
         }
+
+        val interrupted = starting
+        stoppedByDisable = interrupted
+        val engines = listOfNotNull(interrupted, active)
         starting = null
         active = null
         orphanedHandover = null
 
+        val failures = mutableListOf<Throwable>()
+        engines.forEach { engine ->
+            stop(engine, StopReason.SERVER_STOP)?.let(failures::add)
+            unload(engine)?.let(failures::add)
+            engine.deleteFiles()
+        }
+
         val first = failures.firstOrNull() ?: return
         failures.drop(1).forEach(first::addSuppressed)
         throw first
+    }
+
+    private suspend fun awaitHotReloadEnd() {
+        withTimeoutOrNull(HOT_RELOAD_END_TIMEOUT) { mutex.withLock { } }
+            ?: logger.warning("The hot reload did not end in $HOT_RELOAD_END_TIMEOUT. Continuing without it.")
     }
 
     private suspend fun swap(candidate: LoadedEngine): HotReloadResult {
@@ -157,9 +195,19 @@ class EngineRuntime(
             handover
         }
         orphanedHandover = null
+        if (disabled) {
+            discard(candidate, failure = null)
+            previous?.deleteFiles()
+            return HotReloadResult.NoEngineActive(pluginDisabled())
+        }
         serverHooks.reset()
 
         val startFailure = start(candidate, handover)
+        if (disabled) {
+            abandon(candidate)
+            previous?.deleteFiles()
+            return HotReloadResult.NoEngineActive(pluginDisabled())
+        }
         if (startFailure == null) {
             active = candidate
             previous?.deleteFiles()
@@ -191,7 +239,15 @@ class EngineRuntime(
     ): HotReloadResult {
         try {
             val restored = provider.reload(previous)
+            if (disabled) {
+                discard(restored, failure = null)
+                throw pluginDisabled()
+            }
             val failure = start(restored, handover)
+            if (disabled) {
+                abandon(restored)
+                throw pluginDisabled()
+            }
             if (failure != null) {
                 stop(restored, StopReason.SWAP)?.let(failure::addSuppressed)
                 unload(restored)?.let(failure::addSuppressed)
@@ -209,9 +265,24 @@ class EngineRuntime(
             return HotReloadResult.NoEngineActive(startFailure)
         } finally {
             previous.deleteFiles()
-            serverHooks.refreshCommands()
+            if (!disabled) serverHooks.refreshCommands()
         }
     }
+
+    /**
+     * Stops [engine] when its start completed after the plugin was disabled,
+     * unless [disable] stopped it.
+     */
+    private suspend fun abandon(engine: LoadedEngine) {
+        mirror.unbind()
+        if (engine === stoppedByDisable) return
+
+        stop(engine, StopReason.SERVER_STOP)
+        unload(engine)
+        engine.deleteFiles()
+    }
+
+    private fun pluginDisabled() = IllegalStateException("The plugin is disabled")
 
     /**
      * Binds the commands to [engine] and starts it.
@@ -302,5 +373,13 @@ class EngineRuntime(
             failure?.addSuppressed(closeFailure)
                 ?: logger.log(Level.WARNING, "Could not unload engine ${engine.label}", closeFailure)
         }
+    }
+
+    private companion object {
+        /**
+         * An engine has 30 seconds to stop. The extra time lets the hot reload
+         * complete after that.
+         */
+        val HOT_RELOAD_END_TIMEOUT = 35.seconds
     }
 }

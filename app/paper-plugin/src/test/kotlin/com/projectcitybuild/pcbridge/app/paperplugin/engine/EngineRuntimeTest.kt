@@ -394,4 +394,78 @@ class EngineRuntimeTest {
         assertTrue("v2:stop" in eventsAfterDisable)
         assertTrue("v2:closeClassLoader" in eventsAfterDisable)
     }
+
+    @Test
+    fun `disable waits for the old engine to stop and does not start the new engine`() = runTest {
+        val allowStop = CompletableDeferred<Unit>()
+        enableWith(FakeEngine("v1", whileStopping = { allowStop.await() }))
+        provider.newest.add { FakeEngine("v2") }
+        val reload = launch { runtime.hotReload() }
+        runCurrent()
+
+        val disable = launch { runtime.disable() }
+        runCurrent()
+        val returnedEarly = disable.isCompleted
+        allowStop.complete(Unit)
+        reload.join()
+        disable.join()
+
+        assertFalse(returnedEarly)
+        assertFalse(runtime.isEngineActive)
+        assertFalse(events.any { it.startsWith("v2:start") })
+        assertTrue(listOf("v1:closeClassLoader", "v1:deleteFiles", "v2:discard", "v2:deleteFiles").all { it in events })
+    }
+
+    @Test
+    fun `disable does not wait forever for an old engine that does not stop`() = runTest {
+        val allowStop = CompletableDeferred<Unit>()
+        enableWith(FakeEngine("v1", whileStopping = { allowStop.await() }))
+        provider.newest.add { FakeEngine("v2") }
+        val reload = launch { runtime.hotReload() }
+        runCurrent()
+
+        runtime.disable()
+
+        allowStop.complete(Unit)
+        reload.join()
+        assertFalse(runtime.isEngineActive)
+    }
+
+    @Test
+    fun `an engine that completes its start after disable does not become active`() = runTest {
+        val allowStart = CompletableDeferred<Unit>()
+        enableWith(FakeEngine("v1"))
+        provider.newest.add { FakeEngine("v2", whileStarting = { allowStart.await() }) }
+        val reload = launch { runtime.hotReload() }
+        runCurrent()
+
+        runtime.disable()
+        allowStart.complete(Unit)
+        reload.join()
+
+        assertFalse(runtime.isEngineActive)
+    }
+
+    @Test
+    fun `an engine that fails its start after disable does not cause a rollback`() = runTest {
+        val allowStart = CompletableDeferred<Unit>()
+        enableWith(FakeEngine("v1"))
+        provider.newest.add {
+            FakeEngine(
+                "v2",
+                startFailure = IllegalStateException("plugin is disabled"),
+                whileStarting = { allowStart.await() },
+            )
+        }
+        provider.reloaded = { FakeEngine("v1-restored") }
+        val reload = launch { runtime.hotReload() }
+        runCurrent()
+
+        runtime.disable()
+        allowStart.complete(Unit)
+        reload.join()
+
+        assertFalse(runtime.isEngineActive)
+        assertFalse("reload:v1" in events)
+    }
 }
