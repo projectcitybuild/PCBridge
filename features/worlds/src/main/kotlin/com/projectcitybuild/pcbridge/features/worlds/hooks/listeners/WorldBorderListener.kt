@@ -284,7 +284,8 @@ class WorldBorderListener(
         event: BlockPistonEvent,
         extending: Boolean,
     ) {
-        val movement = if (extending) event.direction else event.direction.oppositeFace
+        // For a retraction, this is also the direction in which the blocks move
+        val movement = event.direction
         val movedBlocks = when (event) {
             is BlockPistonExtendEvent -> event.blocks
             is BlockPistonRetractEvent -> event.blocks

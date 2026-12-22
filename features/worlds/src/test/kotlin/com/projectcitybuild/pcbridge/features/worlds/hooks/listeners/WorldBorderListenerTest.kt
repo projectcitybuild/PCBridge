@@ -23,6 +23,7 @@ import org.bukkit.event.block.BlockBreakEvent
 import org.bukkit.event.block.BlockExplodeEvent
 import org.bukkit.event.block.BlockFromToEvent
 import org.bukkit.event.block.BlockPistonExtendEvent
+import org.bukkit.event.block.BlockPistonRetractEvent
 import org.bukkit.event.block.BlockPlaceEvent
 import org.bukkit.event.entity.CreatureSpawnEvent
 import org.bukkit.event.entity.EntityExplodeEvent
@@ -323,6 +324,36 @@ class WorldBorderListenerTest {
     }
 
     @Test
+    fun `sticky piston can pull a block at the border inwards`() {
+        whenever(borderRepository.get(world)).thenReturn(border)
+        val piston = blockAt(x = 7)
+        val pulled = blockAt(x = 9)
+        val destination = blockAt(x = 8)
+        val outside = blockAt(x = 10)
+        whenever(pulled.getRelative(BlockFace.WEST)).thenReturn(destination)
+        whenever(pulled.getRelative(BlockFace.EAST)).thenReturn(outside)
+
+        // For a retraction, Paper gives the direction in which the blocks move
+        val event = BlockPistonRetractEvent(piston, listOf(pulled), BlockFace.WEST)
+        listener.onPistonRetract(event)
+
+        assertFalse(event.isCancelled)
+    }
+
+    @Test
+    fun `sticky piston cannot pull a block from outside the border`() {
+        whenever(borderRepository.get(world)).thenReturn(border)
+        val pulled = blockAt(x = 10)
+        val destination = blockAt(x = 9)
+        whenever(pulled.getRelative(BlockFace.WEST)).thenReturn(destination)
+
+        val event = BlockPistonRetractEvent(blockAt(x = 8), listOf(pulled), BlockFace.WEST)
+        listener.onPistonRetract(event)
+
+        assertTrue(event.isCancelled)
+    }
+
+    @Test
     fun `clamps non-player entity teleports to the configured border`() {
         whenever(borderRepository.get(world)).thenReturn(border)
         val entity = mock(Entity::class.java)
@@ -425,5 +456,11 @@ class WorldBorderListenerTest {
         listener.onBlockExplode(event)
 
         verify(event).setCancelled(true)
+    }
+
+    private fun blockAt(x: Int) = mock(Block::class.java).also {
+        whenever(it.world).thenReturn(world)
+        whenever(it.x).thenReturn(x)
+        whenever(it.z).thenReturn(0)
     }
 }
