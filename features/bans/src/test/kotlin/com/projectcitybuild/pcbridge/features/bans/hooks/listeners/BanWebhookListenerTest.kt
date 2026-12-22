@@ -54,6 +54,29 @@ class BanWebhookListenerTest {
     }
 
     @Test
+    fun `ip ban kicks every player with that address`() {
+        val players = List(2) { index ->
+            mock(Player::class.java).also {
+                whenever(it.address).thenReturn(InetSocketAddress(InetAddress.getByName("2001:db8::1"), 25565))
+                whenever(it.name).thenReturn("Player$index")
+            }
+        }
+        whenever(server.onlinePlayers).thenReturn(players)
+        val ban = IPBan(
+            id = 1,
+            ipAddress = "2001:db8::1",
+            bannerPlayerId = 10,
+            reason = "Abuse",
+            createdAt = LocalDateTime.parse("2024-01-01T00:00:00"),
+            updatedAt = LocalDateTime.parse("2024-01-01T00:00:00"),
+        )
+
+        listener.onIpBanned(WebhookReceivedEvent(WebhookEvent.IPBanRequested(ban)))
+
+        players.forEach { verify(it).kick(any(), eq(PlayerKickEvent.Cause.IP_BANNED)) }
+    }
+
+    @Test
     fun `uuid ban kicks only the banned player`() {
         val id = java.util.UUID.randomUUID()
         val onlinePlayer = mock(Player::class.java)

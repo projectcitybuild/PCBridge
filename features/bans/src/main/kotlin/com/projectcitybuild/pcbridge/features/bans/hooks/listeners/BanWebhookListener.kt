@@ -28,21 +28,24 @@ class BanWebhookListener(
         if (webhook !is WebhookEvent.IPBanRequested) return@tracedSync
 
         val ban = webhook.ban
-        val matchingPlayer = server.onlinePlayers.firstOrNull {
-            it.address?.address?.hostAddress == SpigotSanitizer.ipAddress(ban.ipAddress)
+        val bannedAddress = SpigotSanitizer.ipAddress(ban.ipAddress)
+        val matchingPlayers = server.onlinePlayers.filter {
+            it.address?.address?.hostAddress == bannedAddress
         }
-        if (matchingPlayer == null) {
+        if (matchingPlayers.isEmpty()) {
             logSync.info { "Skipping ban fulfillment, ip address (${ban.ipAddress}) not found" }
             return@tracedSync
         }
 
-        logSync.info { "Player found matching ip address (${ban.ipAddress}), banning ${matchingPlayer.name}" }
+        matchingPlayers.forEach { player ->
+            logSync.info { "Player found matching ip address (${ban.ipAddress}), banning ${player.name}" }
 
-        matchingPlayer.kick(
-            ban.toMiniMessage(),
-            PlayerKickEvent.Cause.IP_BANNED,
-        )
-        server.broadcast(l10n.bans.playerBannedAnnouncement(matchingPlayer.name))
+            player.kick(
+                ban.toMiniMessage(),
+                PlayerKickEvent.Cause.IP_BANNED,
+            )
+            server.broadcast(l10n.bans.playerBannedAnnouncement(player.name))
+        }
     }
 
     @EventHandler
