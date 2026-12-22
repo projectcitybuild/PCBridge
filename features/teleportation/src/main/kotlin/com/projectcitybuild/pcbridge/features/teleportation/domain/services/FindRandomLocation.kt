@@ -3,6 +3,7 @@ package com.projectcitybuild.pcbridge.features.teleportation.domain.services
 import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.entity.Player
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.random.Random
 
@@ -57,16 +58,27 @@ class FindRandomLocation(
         return RandomTeleportPosition(
             x = xRange.random(random).toDouble(),
             z = zRange.random(random).toDouble(),
-        )
+        ).blockCenter()
     }
 
+    /**
+     * Gets the block coordinates that are fully inside the border on one axis.
+     *
+     * @param size The full width of the border, not the distance from its center.
+     */
     private fun clampToBounds(
         center: Double,
         size: Double,
-    ) = IntRange(
-        (center - size).coerceAtLeast(BORDER_MIN).toInt(),
-        (center + size).coerceAtMost(BORDER_MAX).toInt(),
-    )
+    ): IntRange {
+        val radius = size / 2
+        val first = ceil((center - radius).coerceAtLeast(BORDER_MIN)).toInt()
+        val last = floor((center + radius).coerceAtMost(BORDER_MAX)).toInt() - 1
+        if (first <= last) return first..last
+
+        // The border is smaller than one block, or is outside the limits
+        val centerBlock = floor(center).toInt()
+        return centerBlock..centerBlock
+    }
 
     private companion object {
         const val BORDER_MAX = 15_000.0

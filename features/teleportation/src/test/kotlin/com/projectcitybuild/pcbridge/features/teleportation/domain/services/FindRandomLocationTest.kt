@@ -68,7 +68,7 @@ class FindRandomLocationTest {
     }
 
     @Test
-    fun `preserves native border sampling when no custom constraint exists`() {
+    fun `every candidate block is inside the native border when no custom constraint exists`() {
         val world = mock<World>()
         val player = mock<Player>()
         whenever(world.uid).thenReturn(UUID.randomUUID())
@@ -82,9 +82,10 @@ class FindRandomLocationTest {
             FindRandomLocation(
                 constraintProvider = RandomTeleportConstraintProvider { null },
                 random = Random(42),
-            ).candidates(player, attempts = 20)
+            ).candidates(player, attempts = 200)
 
-        assertEquals(20, candidates.size)
-        assertTrue(candidates.all { it.x in -28.0..-12.0 && it.z in 32.0..48.0 })
+        assertEquals(200, candidates.size)
+        assertEquals((-24..-17).toSet(), candidates.map { it.blockX }.toSet())
+        assertEquals((36..43).toSet(), candidates.map { it.blockZ }.toSet())
     }
 }
