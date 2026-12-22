@@ -96,4 +96,25 @@ class LocalConfigKeyValuesTest {
         assertEquals(1.5, config.discord.console.refreshRateSeconds)
         assertEquals(listOf("info", "warn", "error"), config.discord.console.levels)
     }
+
+    @Test
+    fun `each environment is recognised in lowercase and in uppercase`() {
+        val storage = JsonFileStorage(
+            typeToken = object : TypeToken<LocalConfigKeyValues>() {},
+            instanceCreator = InstanceCreator { LocalConfigKeyValues.default() },
+        )
+        val configFile = tempDirectory.resolve("environment.json").toFile()
+
+        mapOf(
+            "dev" to Environment.DEV,
+            "production" to Environment.PRODUCTION,
+            "e2e" to Environment.E2E,
+        ).forEach { (name, environment) ->
+            listOf(name, name.uppercase()).forEach { text ->
+                configFile.writeText("""{"environment":"$text"}""")
+
+                assertEquals(environment, storage.readSync(configFile)!!.environment, text)
+            }
+        }
+    }
 }
