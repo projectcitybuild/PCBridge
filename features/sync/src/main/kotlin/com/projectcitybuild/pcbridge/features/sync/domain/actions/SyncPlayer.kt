@@ -32,11 +32,15 @@ class SyncPlayer(
             uuid = matchingPlayer.uniqueId,
             ip = matchingPlayer.address?.address,
         )
+        val prevState = session.state.players[playerUUID]
+        // A sync gets new player data, but it does not start a new session
         val playerSession = PlayerSession.fromPlayerData(
             playerData.player,
-            connectedAt = time.now(),
-        ).copy(entityId = matchingPlayer.entityId)
-        val prevState = session.state.players[playerUUID]
+            connectedAt = prevState?.connectedAt ?: time.now(),
+        ).copy(
+            afkStartedAt = prevState?.afkStartedAt,
+            entityId = matchingPlayer.entityId,
+        )
         session.mutate { state ->
             state.copy(players = state.players + mapOf(playerUUID to playerSession))
         }

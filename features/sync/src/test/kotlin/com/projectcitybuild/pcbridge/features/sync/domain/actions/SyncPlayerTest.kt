@@ -28,6 +28,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.IOException
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -116,4 +117,18 @@ class SyncPlayerTest {
         roleType = "build",
         displayPriority = 1,
     )
+
+    @Test
+    fun `keeps the connection time and the AFK state of the session`() = runTest {
+        online(player)
+        val previous = existingSession().copy(afkStartedAt = Instant.parse("2024-01-01T01:00:00Z"))
+        session.mutate { it.copy(players = mapOf(playerId to previous)) }
+        whenever(connectionRepository.auth(eq(playerId), anyOrNull())).thenReturn(Authorization(player = PlayerData()))
+
+        syncPlayer.execute(playerId)
+
+        val updated = session.state.players.getValue(playerId)
+        assertEquals(previous.connectedAt, updated.connectedAt)
+        assertEquals(previous.afkStartedAt, updated.afkStartedAt)
+    }
 }
