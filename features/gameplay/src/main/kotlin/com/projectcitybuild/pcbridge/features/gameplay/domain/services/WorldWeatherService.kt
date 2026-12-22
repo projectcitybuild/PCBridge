@@ -1,5 +1,6 @@
 package com.projectcitybuild.pcbridge.features.gameplay.domain.services
 
+import com.projectcitybuild.pcbridge.features.gameplay.domain.data.WeatherMode
 import org.bukkit.Server
 import org.bukkit.World
 
@@ -18,12 +19,15 @@ class WorldWeatherService(
 
     fun set(
         world: World,
-        isStorm: Boolean,
+        weather: WeatherMode,
         durationSeconds: Int?,
     ) {
-        world.setStorm(isStorm)
+        world.setStorm(weather != WeatherMode.CLEAR)
+        world.isThundering = weather == WeatherMode.THUNDER
         if (durationSeconds != null) {
-            world.weatherDuration = durationSeconds * TICKS_PER_SECOND
+            val ticks = durationSeconds * TICKS_PER_SECOND
+            world.weatherDuration = ticks
+            if (weather == WeatherMode.THUNDER) world.thunderDuration = ticks
         }
     }
 

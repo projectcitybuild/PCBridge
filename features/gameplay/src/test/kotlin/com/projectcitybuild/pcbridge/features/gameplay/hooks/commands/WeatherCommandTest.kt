@@ -22,8 +22,25 @@ class WeatherCommandTest {
         harness.execute(command, "weather thunder 30")
 
         verify(world).setStorm(true)
+        verify(world).isThundering = true
         verify(world).weatherDuration = 600
+        verify(world).thunderDuration = 600
         verify(harness.sender).sendMessage(l10n.gameplay.weatherSet("world", "thunder", 30))
+    }
+
+    @Test
+    fun `sets rain without thunder`() = runTest {
+        val harness = GameplayCommandTestHarness(this)
+        val world = mock(World::class.java)
+        whenever(world.name).thenReturn("world")
+        whenever(harness.sender.world).thenReturn(world)
+        val command = WeatherCommand(harness.plugin, harness.worldWeatherService, harness.executor)
+
+        harness.execute(command, "weather rain")
+
+        verify(world).setStorm(true)
+        verify(world).isThundering = false
+        verify(harness.sender).sendMessage(l10n.gameplay.weatherSet("world", "rain", null))
     }
 
     @Test

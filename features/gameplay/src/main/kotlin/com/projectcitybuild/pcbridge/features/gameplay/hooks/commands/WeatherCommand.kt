@@ -2,7 +2,6 @@ package com.projectcitybuild.pcbridge.features.gameplay.hooks.commands
 
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.features.gameplay.GameplayPermissions
-import com.projectcitybuild.pcbridge.features.gameplay.domain.data.WeatherMode
 import com.projectcitybuild.pcbridge.features.gameplay.domain.services.WorldWeatherResolution
 import com.projectcitybuild.pcbridge.features.gameplay.domain.services.WorldWeatherService
 import com.projectcitybuild.pcbridge.features.gameplay.gameplayTracer
@@ -69,7 +68,7 @@ class WeatherCommand(
             }
         val weather = weatherArg.get(commandContext)
         val seconds = durationArg.getOptional(commandContext)
-        weatherService.set(world, weather == WeatherMode.THUNDER, seconds)
+        weatherService.set(world, weather, seconds)
 
         commandContext.source.sender.sendMessage(
             l10n.gameplay.weatherSet(world.name, weather.name.lowercase(), seconds),
