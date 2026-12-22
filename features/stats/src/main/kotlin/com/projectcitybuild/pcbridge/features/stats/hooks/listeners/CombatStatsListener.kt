@@ -1,5 +1,6 @@
 package com.projectcitybuild.pcbridge.features.stats.hooks.listeners
 
+import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent
 import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -8,7 +9,6 @@ import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.entity.EntityDeathEvent
 import org.bukkit.event.entity.PlayerDeathEvent
-import org.bukkit.event.entity.ProjectileHitEvent
 import org.bukkit.event.entity.ProjectileLaunchEvent
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -33,7 +33,7 @@ class CombatStatsListener(
 
         val weapon = when (val directEntity = source.directEntity) {
             is Projectile -> {
-                projectileWeapons.remove(directEntity.uniqueId)
+                projectileWeapons[directEntity.uniqueId]
             }
             else -> {
                 attacker.inventory.itemInMainHand.type
@@ -63,8 +63,12 @@ class CombatStatsListener(
         projectileWeapons[projectile.uniqueId] = weapon
     }
 
+    /**
+     * Do not use the hit event for this. The server sends the hit event before
+     * the victim dies, and a projectile can hit more than one victim.
+     */
     @EventHandler
-    fun onProjectileHit(event: ProjectileHitEvent) {
+    fun onProjectileRemoved(event: EntityRemoveFromWorldEvent) {
         projectileWeapons.remove(event.entity.uniqueId)
     }
 

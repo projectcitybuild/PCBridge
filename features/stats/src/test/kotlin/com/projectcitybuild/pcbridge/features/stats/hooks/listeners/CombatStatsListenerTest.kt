@@ -1,13 +1,17 @@
 package com.projectcitybuild.pcbridge.features.stats.hooks.listeners
 
+import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent
 import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
 import org.bukkit.Material
 import org.bukkit.damage.DamageSource
 import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Player
 import org.bukkit.entity.Projectile
+import org.bukkit.event.Event
+import org.bukkit.event.EventHandler
 import org.bukkit.event.entity.EntityDeathEvent
 import org.bukkit.event.entity.PlayerDeathEvent
+import org.bukkit.event.entity.ProjectileHitEvent
 import org.bukkit.event.entity.ProjectileLaunchEvent
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.PlayerInventory
@@ -84,6 +88,59 @@ class CombatStatsListenerTest {
     }
 
     @Test
+    fun `a projectile keeps its weapon when it hits the victim before the death`() {
+        val victim = player()
+        val attacker = mock(
+            Player::class.java,
+            withSettings().extraInterfaces(ProjectileSource::class.java),
+        )
+        val arrow = mock(Projectile::class.java)
+        whenever(attacker.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(victim.uniqueId).thenReturn(UUID.randomUUID())
+        val attackerInventory = inventory(Material.BOW)
+        whenever(attacker.inventory).thenReturn(attackerInventory)
+        whenever(arrow.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(arrow.shooter).thenReturn(attacker as ProjectileSource)
+        val launch = mock(ProjectileLaunchEvent::class.java)
+        whenever(launch.entity).thenReturn(arrow)
+        val hit = mock(ProjectileHitEvent::class.java)
+        whenever(hit.entity).thenReturn(arrow)
+
+        // The server sends the hit event before it damages the victim
+        dispatch(launch)
+        dispatch(hit)
+        dispatch(playerDeathEvent(victim, damageSource(arrow, attacker)))
+
+        verify(statsCollector).recordPlayerKill(any(), any(), eq("minecraft:bow"), any())
+    }
+
+    @Test
+    fun `forgets the weapon when the projectile leaves the world`() {
+        val victim = player()
+        val attacker = mock(
+            Player::class.java,
+            withSettings().extraInterfaces(ProjectileSource::class.java),
+        )
+        val arrow = mock(Projectile::class.java)
+        whenever(attacker.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(victim.uniqueId).thenReturn(UUID.randomUUID())
+        val attackerInventory = inventory(Material.BOW)
+        whenever(attacker.inventory).thenReturn(attackerInventory)
+        whenever(arrow.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(arrow.shooter).thenReturn(attacker as ProjectileSource)
+        val launch = mock(ProjectileLaunchEvent::class.java)
+        whenever(launch.entity).thenReturn(arrow)
+        val removal = mock(EntityRemoveFromWorldEvent::class.java)
+        whenever(removal.entity).thenReturn(arrow)
+
+        dispatch(launch)
+        dispatch(removal)
+        dispatch(playerDeathEvent(victim, damageSource(arrow, attacker)))
+
+        verify(statsCollector).recordPlayerKill(any(), any(), eq(null), any())
+    }
+
+    @Test
     fun `does not attribute an environmental death to a player`() {
         val victim = player()
         val victimUuid = UUID.randomUUID()
@@ -129,6 +186,13 @@ class CombatStatsListenerTest {
 
         verify(statsCollector, never()).mobKilled(any())
     }
+
+    /**
+     * Calls each handler that the server calls for [event].
+     */
+    private fun dispatch(event: Event) = CombatStatsListener::class.java.declaredMethods
+        .filter { it.isAnnotationPresent(EventHandler::class.java) && it.parameterTypes.single().isInstance(event) }
+        .forEach { it.invoke(listener, event) }
 
     private fun player() = mock(Player::class.java)
 
