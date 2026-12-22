@@ -27,8 +27,16 @@ class SqlitePersistenceStore(
         }
     }
 
-    suspend fun <T> withConnection(block: () -> T): T = lock.withLock {
-        withContext(Dispatchers.IO) {
+    /**
+     * Runs [block] with exclusive access to the connection.
+     *
+     * The IO dispatcher must get and release the lock. If the thread of the
+     * caller releases it, a caller on the server thread keeps the lock when the
+     * server stops, because that thread does not continue coroutines then. The
+     * shutdown cannot use the database after that.
+     */
+    suspend fun <T> withConnection(block: () -> T): T = withContext(Dispatchers.IO) {
+        lock.withLock {
             block()
         }
     }
