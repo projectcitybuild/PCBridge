@@ -2,11 +2,13 @@ package com.projectcitybuild.pcbridge.features.warps.hooks.listeners
 
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
+import com.projectcitybuild.pcbridge.features.warps.WarpsPermissions
 import com.projectcitybuild.pcbridge.features.warps.domain.repositories.WarpRepository
 import com.projectcitybuild.pcbridge.features.warps.hooks.dialogs.WarpRenameDialog
 import com.projectcitybuild.pcbridge.features.warps.warpsTracer
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.runtime.listeners.traced
+import com.projectcitybuild.pcbridge.runtime.permissions.hasPermission
 import io.papermc.paper.connection.PlayerGameConnection
 import io.papermc.paper.event.player.PlayerCustomClickEvent
 import org.bukkit.event.EventHandler
@@ -19,6 +21,15 @@ class WarpRenameDialogListener(
     suspend fun onPlayerCustomClickEvent(event: PlayerCustomClickEvent) =
         event.traced(warpsTracer, this::class.java) {
             if (!event.identifier.equals(WarpRenameDialog.saveButtonKey)) return@traced
+
+            val connection = event.commonConnection as? PlayerGameConnection
+            val player = connection?.player ?: return@traced
+
+            // The client sends this event, thus a player can send it without the dialog.
+            if (!player.hasPermission(WarpsPermissions.MANAGE)) {
+                player.sendMessage(l10n.errors.commandErrorNotPermitted)
+                return@traced
+            }
 
             val view = event.dialogResponseView
             if (view == null) {
@@ -36,9 +47,6 @@ class WarpRenameDialogListener(
                     "warp_id" to warpId,
                 ),
             )
-
-            val connection = event.commonConnection as? PlayerGameConnection
-            val player = connection?.player ?: return@traced
 
             if (newName.isNullOrEmpty()) {
                 player.sendMessage(l10n.errors.errorNewNameCannotBeEmpty)

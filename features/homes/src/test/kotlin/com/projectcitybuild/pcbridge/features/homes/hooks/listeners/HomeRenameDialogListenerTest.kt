@@ -110,9 +110,24 @@ class HomeRenameDialogListenerTest {
         verify(repository, never()).rename(any(), any(), any())
     }
 
+    @Test
+    fun `player without permission cannot rename with a forged dialog click`() = runTest {
+        val view = mock(DialogResponseView::class.java)
+        whenever(view.getText(HomeRenameDialog.idKey)).thenReturn("27")
+        whenever(view.getText(HomeRenameDialog.newNameKey)).thenReturn("Market")
+        val event = eventWithResponse(view)
+        whenever(player.hasPermission("pcbridge.homes.use")).thenReturn(false)
+
+        listener.onPlayerCustomClickEvent(event)
+
+        verify(repository, never()).rename(any(), any(), any())
+        verify(player).sendMessage(l10n.errors.commandErrorNotPermitted)
+    }
+
     private fun eventWithResponse(view: DialogResponseView?): PlayerCustomClickEvent {
         val connection = mock(PlayerGameConnection::class.java)
         whenever(connection.player).thenReturn(player)
+        whenever(player.hasPermission("pcbridge.homes.use")).thenReturn(true)
         val event = mock(PlayerCustomClickEvent::class.java)
         whenever(event.identifier).thenReturn(HomeRenameDialog.saveButtonKey)
         whenever(event.dialogResponseView).thenReturn(view)

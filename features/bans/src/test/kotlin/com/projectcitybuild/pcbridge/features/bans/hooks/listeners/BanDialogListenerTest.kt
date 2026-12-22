@@ -40,6 +40,7 @@ class BanDialogListenerTest {
     fun setUp() {
         whenever(moderator.uniqueId).thenReturn(moderatorId)
         whenever(moderator.name).thenReturn("Moderator")
+        whenever(moderator.hasPermission("pcbridge.bans.manage")).thenReturn(true)
         whenever(target.uniqueId).thenReturn(targetId)
         whenever(server.onlinePlayers).thenReturn(setOf(moderator, target))
     }
@@ -90,6 +91,26 @@ class BanDialogListenerTest {
         }
         verify(target, never()).kick(any(), any())
         verify(server, never()).broadcast(any<Component>())
+    }
+
+    @Test
+    fun `player without permission cannot ban with a forged dialog click`() = runTest {
+        whenever(moderator.hasPermission("pcbridge.bans.manage")).thenReturn(false)
+
+        listener.onPlayerCustomClickEvent(submission())
+
+        verifyNoInteractions(createUuidBan)
+        verify(moderator).sendMessage(any<Component>())
+    }
+
+    @Test
+    fun `click without an in-game player cannot ban`() = runTest {
+        val event = submission()
+        whenever(event.commonConnection).thenReturn(null)
+
+        listener.onPlayerCustomClickEvent(event)
+
+        verifyNoInteractions(createUuidBan)
     }
 
     private fun submission(

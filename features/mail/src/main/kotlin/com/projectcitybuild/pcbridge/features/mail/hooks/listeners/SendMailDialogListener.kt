@@ -3,10 +3,12 @@ package com.projectcitybuild.pcbridge.features.mail.hooks.listeners
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParserError
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.logging.log
+import com.projectcitybuild.pcbridge.features.mail.MailPermissions
 import com.projectcitybuild.pcbridge.features.mail.domain.repositories.MailRepository
 import com.projectcitybuild.pcbridge.features.mail.hooks.dialogs.SendMailDialog
 import com.projectcitybuild.pcbridge.features.mail.mailTracer
 import com.projectcitybuild.pcbridge.runtime.listeners.traced
+import com.projectcitybuild.pcbridge.runtime.permissions.hasPermission
 import io.papermc.paper.connection.PlayerGameConnection
 import io.papermc.paper.event.player.PlayerCustomClickEvent
 import kotlinx.coroutines.CancellationException
@@ -26,6 +28,12 @@ class SendMailDialogListener(
         }
         val sender = (event.commonConnection as? PlayerGameConnection)?.player
             ?: return@traced
+
+        // The client sends this event, thus a player can send it without the dialog.
+        if (!sender.hasPermission(MailPermissions.USE)) {
+            sender.sendMessage(l10n.errors.commandErrorNotPermitted)
+            return@traced
+        }
 
         val view = event.dialogResponseView
         if (view == null) {

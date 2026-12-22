@@ -103,9 +103,24 @@ class WarpRenameDialogListenerTest {
         verify(player, never()).sendMessage(l10n.warps.warpRenamed("Market"))
     }
 
+    @Test
+    fun `player without permission cannot rename with a forged dialog click`() = runTest {
+        val view = mock(DialogResponseView::class.java)
+        whenever(view.getText(WarpRenameDialog.idKey)).thenReturn("11")
+        whenever(view.getText(WarpRenameDialog.newNameKey)).thenReturn("Market")
+        val event = eventWithResponse(view)
+        whenever(player.hasPermission("pcbridge.warp.manage")).thenReturn(false)
+
+        listener.onPlayerCustomClickEvent(event)
+
+        verify(repository, never()).rename(any(), any())
+        verify(player).sendMessage(l10n.errors.commandErrorNotPermitted)
+    }
+
     private fun eventWithResponse(view: DialogResponseView?): PlayerCustomClickEvent {
         val connection = mock(PlayerGameConnection::class.java)
         whenever(connection.player).thenReturn(player)
+        whenever(player.hasPermission("pcbridge.warp.manage")).thenReturn(true)
         val event = mock(PlayerCustomClickEvent::class.java)
         whenever(event.identifier).thenReturn(WarpRenameDialog.saveButtonKey)
         whenever(event.dialogResponseView).thenReturn(view)

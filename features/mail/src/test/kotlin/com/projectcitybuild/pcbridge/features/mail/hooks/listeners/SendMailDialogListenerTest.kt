@@ -44,6 +44,7 @@ class SendMailDialogListenerTest {
         whenever(connection.player).thenReturn(sender)
         whenever(sender.uniqueId).thenReturn(senderUUID)
         whenever(sender.name).thenReturn("Notch")
+        whenever(sender.hasPermission("pcbridge.mail.use")).thenReturn(true)
     }
 
     @Test
@@ -109,6 +110,17 @@ class SendMailDialogListenerTest {
 
         verify(sender).sendMessage(l10n.errors.commandUnexpectedError)
         verify(sender, never()).sendMessage(l10n.mail.mailSent("Steve"))
+    }
+
+    @Test
+    fun `player without permission cannot send mail with a forged dialog click`() = runTest {
+        submit(recipient = "Steve", subject = "Hi", body = "Hello there")
+        whenever(sender.hasPermission("pcbridge.mail.use")).thenReturn(false)
+
+        listener.onPlayerCustomClickEvent(event)
+
+        verify(repository, never()).send(any(), any(), any(), any())
+        verify(sender).sendMessage(l10n.errors.commandErrorNotPermitted)
     }
 
     private fun submit(

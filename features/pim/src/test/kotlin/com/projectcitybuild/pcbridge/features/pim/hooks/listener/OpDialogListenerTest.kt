@@ -55,6 +55,17 @@ class OpDialogListenerTest {
             verify(service).elevate(playerId, "building maintenance")
         }
 
+    @Test
+    fun `player without permission cannot elevate with a forged dialog click`() = runTest {
+        val event = validEvent("maintenance")
+        whenever(player.hasPermission("pcbridge.pim.op")).thenReturn(false)
+
+        listener.onPlayerCustomClickEvent(event)
+
+        verify(service, never()).elevate(any(), any())
+        verify(player).sendMessage(l10n.errors.commandErrorNotPermitted)
+    }
+
     private fun validEvent(reason: String): PlayerCustomClickEvent {
         val response = mock(DialogResponseView::class.java)
         val event = mock(PlayerCustomClickEvent::class.java)
@@ -65,6 +76,7 @@ class OpDialogListenerTest {
         whenever(event.commonConnection).thenReturn(connection)
         whenever(connection.player).thenReturn(player)
         whenever(player.uniqueId).thenReturn(playerId)
+        whenever(player.hasPermission("pcbridge.pim.op")).thenReturn(true)
         return event
     }
 }
