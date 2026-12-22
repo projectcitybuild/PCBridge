@@ -10,7 +10,7 @@ class StructuredLoggingInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
 
-        val requestBody = if (request.url.encodedPath.endsWith("/v3/server/votes")) {
+        val requestBody = if (REDACTED_PATHS.any(request.url.encodedPath::endsWith)) {
             "[redacted]"
         } else {
             request.body?.let { body ->
@@ -51,5 +51,16 @@ class StructuredLoggingInterceptor(
             ),
         )
         return response
+    }
+
+    private companion object {
+        /**
+         * The requests to these paths contain IP addresses, email addresses or
+         * registration codes.
+         */
+        val REDACTED_PATHS = listOf(
+            "/v3/server/votes",
+            "/v3/server/register",
+        )
     }
 }

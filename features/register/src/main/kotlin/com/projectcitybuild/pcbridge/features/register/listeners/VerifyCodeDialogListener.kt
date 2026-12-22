@@ -38,7 +38,8 @@ class VerifyCodeDialogListener(
 
         val code = view.getText(VerifyRegistrationCodeDialog.codeKey)?.trim()
 
-        logSync.info("Dialog response received", mapOf("code" to code))
+        // The code is a secret, thus do not log it
+        logSync.info("Dialog response received")
 
         val connection = event.commonConnection as? PlayerGameConnection
         val player = connection?.player ?: return@traced
