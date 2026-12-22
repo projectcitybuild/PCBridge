@@ -1,9 +1,12 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.services
 
-import com.google.gson.FieldNamingPolicy
 import com.google.gson.GsonBuilder
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SecurityAlertEvidence
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SecurityAlertFinding
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreSecurityAlertRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreSecurityAlertRequestPlayer
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityFinding
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.WatchdogAlert
 import org.bukkit.entity.Player
@@ -25,13 +28,13 @@ class OutboxAlerter(
         val eventId = UUID.randomUUID()
         val occurredAt = clock.instant()
         val findings = alert.findings.take(MAX_EVIDENCE_FINDINGS)
-        val payload = AlertPayload(
-            eventId = eventId.toString(),
+        val payload = StoreSecurityAlertRequest(
+            eventId = eventId,
             type = alert.type,
             detector = alert.detector,
             severity = alert.severity,
             occurredAt = occurredAt.toString(),
-            player = AlertPlayer(
+            player = StoreSecurityAlertRequestPlayer(
                 uuid = player.uniqueId.toString(),
                 name = player.name.take(MAX_TEXT_LENGTH),
             ),
@@ -39,7 +42,7 @@ class OutboxAlerter(
             description = alert.description
                 .take(MAX_TEXT_LENGTH),
             deduplicationKey = deduplicationKey(player.uniqueId, alert, findings, eventId),
-            evidence = AlertEvidencePayload(
+            evidence = SecurityAlertEvidence(
                 findings = emptyList(),
                 truncated = alert.findingsTruncated || alert.findings.size > findings.size,
                 includedFindings = 0,
@@ -81,7 +84,7 @@ class OutboxAlerter(
     } else {
         val identities = findings
             .map {
-                "${it.itemFingerprint}|${it.ruleIdentifier}|${it.location}|${it.evidence}|${it.severity.wireValue()}"
+                "${it.itemFingerprint}|${it.ruleIdentifier}|${it.location}|${it.evidence}|${it.severity.value}"
             }.distinct()
             .sorted()
             .joinToString("|")
@@ -89,7 +92,7 @@ class OutboxAlerter(
     }
 
     private fun serializeWithinBudgets(
-        payload: AlertPayload,
+        payload: StoreSecurityAlertRequest,
         findings: List<IntegrityFinding>,
         totalFindings: Int,
         findingsTruncated: Boolean,
@@ -161,11 +164,11 @@ class OutboxAlerter(
         metadataBudget: MetadataBudget,
         truncated: Boolean,
         connectionFlagged: Boolean?,
-    ): AlertEvidencePayload {
+    ): SecurityAlertEvidence {
         val alertFindings = findings.map { finding ->
-            AlertEvidence(
+            SecurityAlertFinding(
                 ruleIdentifier = finding.ruleIdentifier.take(MAX_TEXT_LENGTH),
-                severity = finding.severity.wireValue(),
+                severity = finding.severity,
                 explanation = finding.explanation.take(MAX_TEXT_LENGTH),
                 location = finding.location.take(MAX_LOCATION_LENGTH),
                 itemFingerprint = finding.itemFingerprint.take(MAX_FINGERPRINT_LENGTH),
@@ -178,7 +181,7 @@ class OutboxAlerter(
             )
         }
 
-        return AlertEvidencePayload(
+        return SecurityAlertEvidence(
             findings = alertFindings,
             truncated = truncated || findings.size < totalFindings,
             includedFindings = alertFindings.size,
@@ -200,12 +203,12 @@ class OutboxAlerter(
 
     private fun fitsBudgets(
         serializedPayload: String,
-        evidence: AlertEvidencePayload,
+        evidence: SecurityAlertEvidence,
     ): Boolean = GSON.toJson(evidence).toByteArray(StandardCharsets.UTF_8).size <= MAX_EVIDENCE_BYTES &&
         serializedPayload.toByteArray(StandardCharsets.UTF_8).size <= MAX_REQUEST_BYTES
 
-    private fun logEvidenceTruncation(evidence: AlertEvidencePayload) {
-        if (evidence.truncated) {
+    private fun logEvidenceTruncation(evidence: SecurityAlertEvidence) {
+        if (evidence.truncated == true) {
             logger.warning(
                 "Alert evidence was truncated: included ${evidence.includedFindings} of " +
                     "${evidence.totalFindings} finding(s).",
@@ -213,46 +216,9 @@ class OutboxAlerter(
         }
     }
 
-    private data class AlertPayload(
-        val eventId: String,
-        val type: String,
-        val detector: String,
-        val severity: String,
-        val occurredAt: String,
-        val player: AlertPlayer,
-        val title: String,
-        val description: String,
-        val deduplicationKey: String,
-        val evidence: AlertEvidencePayload,
-    )
-
-    private data class AlertEvidencePayload(
-        val findings: List<AlertEvidence>,
-        val truncated: Boolean,
-        val includedFindings: Int,
-        val totalFindings: Int,
-        val omittedFindings: Int,
-        val connectionFlagged: Boolean? = null,
-    )
-
     private data class MetadataBudget(
         val maxFields: Int,
         val maxValueLength: Int,
-    )
-
-    private data class AlertPlayer(
-        val uuid: String,
-        val name: String,
-    )
-
-    private data class AlertEvidence(
-        val ruleIdentifier: String,
-        val severity: String,
-        val explanation: String,
-        val location: String,
-        val itemFingerprint: String,
-        val itemMetadata: Map<String, String>,
-        val evidence: String,
     )
 
     private companion object {
@@ -266,7 +232,6 @@ class OutboxAlerter(
         const val MAX_REQUEST_BYTES = 48 * 1024
 
         val GSON = GsonBuilder()
-            .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
             .disableHtmlEscaping()
             .create()
     }

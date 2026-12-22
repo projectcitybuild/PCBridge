@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.integrity
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKeyValues
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SecurityAlertSeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.InventoryItemReference
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.InvalidMaterialRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.OutOfRangeStackSizeRule
@@ -82,9 +82,9 @@ class InventoryIntegrityRemoteConfigTest {
             .single()
 
         assertEquals("item.stack_size_out_of_range", finding.ruleIdentifier)
-        assertEquals(IntegritySeverity.CRITICAL, finding.severity)
+        assertEquals(SecurityAlertSeverity.critical, finding.severity)
         assertEquals(
-            IntegritySeverity.MEDIUM,
+            SecurityAlertSeverity.medium,
             watchdogItemIntegrityRules(config(), logger)
                 .single { it.identifier == "item.enchantment_level_out_of_range" }
                 .severity,

@@ -1,10 +1,11 @@
 package com.projectcitybuild.pcbridge.platform.webserver.data
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.IPBan
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerBan
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.GameIPBan
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MailCategory
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildNameIndex200ResponseInner
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayer
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBanData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameIndex200ResponseInner
 import java.util.UUID
 
 sealed class WebhookEvent {
@@ -13,15 +14,16 @@ sealed class WebhookEvent {
     ): WebhookEvent()
 
     data class UUIDBanRequested(
-        val ban: PlayerBan,
+        val ban: MinecraftPlayerBanData,
+        val bannedPlayer: MinecraftPlayer?,
     ): WebhookEvent()
 
     data class IPBanRequested(
-        val ban: IPBan,
+        val ban: GameIPBan,
     ): WebhookEvent()
 
     data class SyncWarps(
-        val warpNames: List<MinecraftBuildNameIndex200ResponseInner>,
+        val warpNames: List<MinecraftWarpNameIndex200ResponseInner>,
     ): WebhookEvent()
 
     data class SyncRemoteConfig(

@@ -1,36 +1,33 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services
 
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerKillStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftStatsRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.Retrofit
 
 class StatsHttpService(
     private val retrofit: Retrofit,
     private val responseParser: ResponseParser,
 ) {
-    suspend fun incrementStatsEvent(eventPayload: String) = withContext(Dispatchers.IO) {
+    suspend fun incrementStats(event: StoreMinecraftStatsRequest) = withContext(Dispatchers.IO) {
         responseParser.parse {
-            retrofit.pcb().incrementStats(eventPayload.toRequestBody(JSON_MEDIA_TYPE))
+            retrofit.pcb().incrementStats(event)
         }
     }
 
-    suspend fun recordPlayerKillEvent(eventPayload: String) = withContext(Dispatchers.IO) {
+    suspend fun recordPlayerKill(event: MinecraftPlayerKillStoreRequest) = withContext(Dispatchers.IO) {
         responseParser.parse {
-            retrofit.pcb().recordPlayerKill(eventPayload.toRequestBody(JSON_MEDIA_TYPE))
+            retrofit.pcb().recordPlayerKill(event)
         }
     }
 
-    suspend fun incrementWorldTimesEvent(eventPayload: String) = withContext(Dispatchers.IO) {
+    suspend fun incrementWorldTimes(event: StoreMinecraftPlayerWorldTimesRequest) = withContext(Dispatchers.IO) {
         responseParser.parse {
-            retrofit.pcb().incrementWorldTimes(eventPayload.toRequestBody(JSON_MEDIA_TYPE))
+            retrofit.pcb().incrementWorldTimes(event)
         }
-    }
-
-    private companion object {
-        val JSON_MEDIA_TYPE = "application/json".toMediaType()
     }
 }

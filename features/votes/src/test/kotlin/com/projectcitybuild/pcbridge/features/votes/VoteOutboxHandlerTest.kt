@@ -4,6 +4,8 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequestPayload
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.VoteHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.VoteRecordResult
 import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteOutboxHandler
@@ -49,22 +51,31 @@ class VoteOutboxHandlerTest {
     @Test
     fun `resolves player UUID and sends the stable event envelope`() = runTest {
         val event = voteEvent()
-        whenever(voteService.recordEvent(any())).thenReturn(VoteRecordResult.CREATED)
+        whenever(voteService.record(any())).thenReturn(VoteRecordResult.CREATED)
 
         assertEquals(OutboxDelivery.Delivered, handler.deliver(event))
 
-        val request = argumentCaptor<String>()
-        verify(voteService).recordEvent(request.capture())
-        val envelope = JsonParser.parseString(request.firstValue).asJsonObject
-        assertEquals(event.id.toString(), envelope.get("event_id").asString)
-        assertEquals("minecraft.vote", envelope.get("event_type").asString)
-        assertEquals(playerUuid.toString(), envelope.getAsJsonObject("payload").get("player_uuid").asString)
-        assertEquals(1735689600123, envelope.getAsJsonObject("payload").get("timestamp").asLong)
+        val request = argumentCaptor<MinecraftVoteStoreRequest>()
+        verify(voteService).record(request.capture())
+        assertEquals(
+            MinecraftVoteStoreRequest(
+                eventId = event.id,
+                eventType = MinecraftVoteStoreRequest.EventType.minecraftPeriodVote,
+                payload = MinecraftVoteStoreRequestPayload(
+                    playerUuid = playerUuid,
+                    serviceName = "ExampleVoteSite",
+                    address = "203.0.113.10",
+                    timestamp = 1735689600123,
+                    username = "ExamplePlayer",
+                ),
+            ),
+            request.firstValue,
+        )
     }
 
     @Test
     fun `vote is announced only the first time that it is recorded`() = runTest {
-        whenever(voteService.recordEvent(any()))
+        whenever(voteService.record(any()))
             .thenReturn(VoteRecordResult.CREATED, VoteRecordResult.ALREADY_RECORDED)
 
         repeat(2) { assertEquals(OutboxDelivery.Delivered, handler.deliver(voteEvent())) }
@@ -74,7 +85,7 @@ class VoteOutboxHandlerTest {
 
     @Test
     fun `failed announcement does not cause a recorded vote to be sent again`() = runTest {
-        whenever(voteService.recordEvent(any())).thenReturn(VoteRecordResult.CREATED)
+        whenever(voteService.record(any())).thenReturn(VoteRecordResult.CREATED)
         whenever(server.broadcast(any<Component>())).thenThrow(IllegalStateException("server is stopping"))
 
         assertEquals(OutboxDelivery.Delivered, handler.deliver(voteEvent()))
@@ -82,7 +93,7 @@ class VoteOutboxHandlerTest {
 
     @Test
     fun `temporary player lookup and API failures are retried`() = runTest {
-        whenever(voteService.recordEvent(any())).thenAnswer { throw IOException("offline") }
+        whenever(voteService.record(any())).thenAnswer { throw IOException("offline") }
         assertInstanceOf(OutboxDelivery.Retryable::class.java, handler.deliver(voteEvent()))
 
         whenever(playerLookup.findUuid(any())).thenAnswer { throw IOException("offline") }

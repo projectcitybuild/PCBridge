@@ -1,8 +1,9 @@
 package com.projectcitybuild.pcbridge.features.stats.domain
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.WorldTimeIncrement
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequestPayloadIncrementsInner
 import org.bukkit.GameMode
 import java.util.UUID
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequestPayloadIncrementsInner.GameMode as ApiGameMode
 
 internal class PlayerWorldTimeTracker(
     private val nanoTime: () -> Long = System::nanoTime,
@@ -39,9 +40,9 @@ internal class PlayerWorldTimeTracker(
         active.clear()
     }
 
-    fun takeWholeSeconds(): List<WorldTimeIncrement> = synchronized(lock) {
+    fun takeWholeSeconds(): List<StoreMinecraftPlayerWorldTimesRequestPayloadIncrementsInner> = synchronized(lock) {
         checkpointActiveIntervals()
-        val increments = mutableListOf<WorldTimeIncrement>()
+        val increments = mutableListOf<StoreMinecraftPlayerWorldTimesRequestPayloadIncrementsInner>()
         val iterator = pendingMillis.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next()
@@ -67,11 +68,11 @@ internal class PlayerWorldTimeTracker(
         increments
     }
 
-    fun restore(increments: List<WorldTimeIncrement>) = synchronized(lock) {
+    fun restore(increments: List<StoreMinecraftPlayerWorldTimesRequestPayloadIncrementsInner>) = synchronized(lock) {
         increments.forEach { increment ->
             val key = WorldTimeKey(
-                playerUuid = UUID.fromString(increment.playerUuid),
-                worldUuid = UUID.fromString(increment.worldUuid),
+                playerUuid = increment.playerUuid,
+                worldUuid = increment.worldUuid,
                 gameMode = increment.gameMode,
             )
             pendingMillis[key] = (pendingMillis[key] ?: 0) + increment.durationSeconds * MILLIS_PER_SECOND
@@ -112,30 +113,30 @@ internal class PlayerWorldTimeTracker(
         pendingMillis[key] = (pendingMillis[key] ?: 0) + millis
     }
 
-    private fun WorldTimeKey.toIncrement(seconds: Long) = WorldTimeIncrement(
-        playerUuid = playerUuid.toString(),
-        worldUuid = worldUuid.toString(),
+    private fun WorldTimeKey.toIncrement(seconds: Long) = StoreMinecraftPlayerWorldTimesRequestPayloadIncrementsInner(
+        playerUuid = playerUuid,
+        worldUuid = worldUuid,
         gameMode = gameMode,
         durationSeconds = seconds,
     )
 
     private fun GameMode.apiValue() = when (this) {
-        GameMode.SURVIVAL -> "survival"
-        GameMode.CREATIVE -> "creative"
-        GameMode.ADVENTURE -> "adventure"
-        GameMode.SPECTATOR -> "spectator"
+        GameMode.SURVIVAL -> ApiGameMode.survival
+        GameMode.CREATIVE -> ApiGameMode.creative
+        GameMode.ADVENTURE -> ApiGameMode.adventure
+        GameMode.SPECTATOR -> ApiGameMode.spectator
     }
 
     private data class ActiveInterval(
         val worldUuid: UUID,
-        val gameMode: String,
+        val gameMode: ApiGameMode,
         var lastCheckpointNanos: Long,
     )
 
     private data class WorldTimeKey(
         val playerUuid: UUID,
         val worldUuid: UUID,
-        val gameMode: String,
+        val gameMode: ApiGameMode,
     )
 
     private companion object {

@@ -8,9 +8,9 @@ import com.projectcitybuild.pcbridge.core.localconfig.default
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SecurityAlertSeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityFinding
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityScanResult
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.WatchdogAlert
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.AlertReporter
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.ChatAlerter
@@ -44,7 +44,7 @@ class WatchDogModuleTest {
         findings = listOf(
             IntegrityFinding(
                 ruleIdentifier = "item.stack_size_out_of_range",
-                severity = IntegritySeverity.HIGH,
+                severity = SecurityAlertSeverity.high,
                 explanation = "Invalid item property",
                 location = "inventory[0]",
                 itemFingerprint = "fingerprint-1",

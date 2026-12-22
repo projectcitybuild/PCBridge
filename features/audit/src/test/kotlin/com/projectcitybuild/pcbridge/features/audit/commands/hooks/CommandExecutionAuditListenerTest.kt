@@ -1,6 +1,8 @@
 package com.projectcitybuild.pcbridge.features.audit.commands.hooks
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.CommandActorType
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.CommandExecutionOutcome
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftCommandExecutionAuditStoreRequestEventsInner
 import com.projectcitybuild.pcbridge.features.audit.domain.services.CommandExecutionAuditService
 import com.projectcitybuild.pcbridge.runtime.state.data.OpElevation
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
@@ -68,22 +70,21 @@ class CommandExecutionAuditListenerTest {
 
         CommandExecutionAuditListener(session, service).onPlayerCommand(event)
 
-        val captured = argumentCaptor<CommandExecutionEvent>()
+        val captured = argumentCaptor<MinecraftCommandExecutionAuditStoreRequestEventsInner>()
         verify(service).record(captured.capture())
-        assertEquals(uuid.toString(), captured.firstValue.playerUUID)
-        assertEquals(82L, captured.firstValue.elevationId)
-        assertEquals(worldUUID.toString(), captured.firstValue.worldUUID)
-        assertEquals("player", captured.firstValue.actorType)
+        assertEquals(uuid.toString(), captured.firstValue.playerUuid)
+        assertEquals(82, captured.firstValue.elevationId)
+        assertEquals(worldUUID, captured.firstValue.worldUuid)
+        assertEquals(CommandActorType.player, captured.firstValue.actorType)
         assertEquals("time", captured.firstValue.commandRoot)
         assertEquals("minecraft:time set day", captured.firstValue.commandInput)
         assertEquals(12.5, captured.firstValue.x)
         assertEquals(64.0, captured.firstValue.y)
         assertEquals(-8.25, captured.firstValue.z)
-        assertEquals(30.0f, captured.firstValue.pitch)
-        assertEquals(180.0f, captured.firstValue.yaw)
+        assertEquals(30.0, captured.firstValue.pitch)
+        assertEquals(180.0, captured.firstValue.yaw)
         assertTrue(captured.firstValue.wasOp)
-        assertEquals("unknown", captured.firstValue.outcome)
-        assertTrue(runCatching { UUID.fromString(captured.firstValue.id) }.isSuccess)
+        assertEquals(CommandExecutionOutcome.unknown, captured.firstValue.outcome)
     }
 
     @Test
@@ -99,17 +100,17 @@ class CommandExecutionAuditListenerTest {
 
         CommandExecutionAuditListener(session, service).onServerCommand(event)
 
-        val captured = argumentCaptor<CommandExecutionEvent>()
+        val captured = argumentCaptor<MinecraftCommandExecutionAuditStoreRequestEventsInner>()
         verify(service).record(captured.capture())
-        assertNull(captured.firstValue.playerUUID)
+        assertNull(captured.firstValue.playerUuid)
         assertNull(captured.firstValue.elevationId)
-        assertNull(captured.firstValue.worldUUID)
+        assertNull(captured.firstValue.worldUuid)
         assertNull(captured.firstValue.x)
         assertNull(captured.firstValue.y)
         assertNull(captured.firstValue.z)
         assertNull(captured.firstValue.pitch)
         assertNull(captured.firstValue.yaw)
-        assertEquals("console", captured.firstValue.actorType)
+        assertEquals(CommandActorType.console, captured.firstValue.actorType)
         assertFalse(captured.firstValue.wasOp)
         assertEquals("say", captured.firstValue.commandRoot)
     }
@@ -204,7 +205,7 @@ class CommandExecutionAuditListenerTest {
 
         CommandExecutionAuditListener(session, service).onPlayerCommand(event)
 
-        val captured = argumentCaptor<CommandExecutionEvent>()
+        val captured = argumentCaptor<MinecraftCommandExecutionAuditStoreRequestEventsInner>()
         verify(service).record(captured.capture())
         assertNull(captured.firstValue.elevationId)
     }

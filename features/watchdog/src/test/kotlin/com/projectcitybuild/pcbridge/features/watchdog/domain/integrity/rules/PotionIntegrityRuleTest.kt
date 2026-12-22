@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.integrity.rules
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKeyValues
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SecurityAlertSeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.PotionEffectInspection
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.ExcessivePotionEffectRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.rules.IncompatiblePotionEffectsRule
@@ -181,7 +181,7 @@ class PotionIntegrityRuleTest {
 
         assertFalse(configured.any { it.identifier == "item.invalid_potion_effect" })
         assertEquals(
-            IntegritySeverity.MEDIUM,
+            SecurityAlertSeverity.medium,
             configured.single { it.identifier == "item.excessive_potion_effect" }.severity,
         )
         assertTrue(configured.any { it.identifier == "item.incompatible_potion_effects" })

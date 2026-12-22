@@ -1,6 +1,6 @@
 package com.projectcitybuild.pcbridge.runtime.features
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
 import com.projectcitybuild.pcbridge.platform.paper.commands.command
 import com.projectcitybuild.pcbridge.platform.paper.listeners.SpigotListenerRegistry
@@ -134,7 +134,7 @@ class PaperFeatureRegistrationTest {
     private suspend fun ConnectionMiddlewareChain.authorize() = pipe(
         UUID.randomUUID(),
         InetAddress.getLoopbackAddress(),
-        Authorization(),
+        MinecraftConnectionAuthData(bans = null, player = null),
     )
 
     private class DenyingMiddleware(
@@ -143,7 +143,7 @@ class PaperFeatureRegistrationTest {
         override suspend fun handle(
             uuid: UUID,
             ip: InetAddress,
-            authorization: Authorization,
+            authorization: MinecraftConnectionAuthData,
         ) = ConnectionResult.Denied(Component.text(reason))
     }
 

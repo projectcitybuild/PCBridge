@@ -4,12 +4,13 @@ import com.google.gson.JsonNull
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
-import com.google.gson.JsonPrimitive
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParserError
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequestPayload
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.VoteHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.VoteRecordResult
 import com.projectcitybuild.pcbridge.runtime.playerlookup.PlayerLookup
@@ -48,7 +49,7 @@ class VoteOutboxHandler(
         return try {
             val playerUuid = playerLookup.findUuid(eventData.username)
                 ?: return OutboxDelivery.PermanentFailure("Player not found")
-            when (voteHttpService.recordEvent(eventData.toApiEnvelope(event.id, playerUuid.toString()))) {
+            when (voteHttpService.record(eventData.toApiRequest(event.id, playerUuid))) {
                 VoteRecordResult.CREATED -> {
                     try {
                         withContext(minecraftDispatcher()) {
@@ -143,28 +144,21 @@ class VoteOutboxHandler(
             it.isJsonPrimitive && it.asJsonPrimitive.isString
         }?.asString
 
-    private fun VoteEvent.toApiEnvelope(
+    private fun VoteEvent.toApiRequest(
         eventId: UUID,
-        playerUuid: String,
-    ): String = JsonObject()
-        .apply {
-            addProperty("event_id", eventId.toString())
-            addProperty("event_type", EVENT_TYPE)
-            add(
-                "payload",
-                JsonObject().apply {
-                    addProperty("player_uuid", playerUuid)
-                    addProperty("username", this@toApiEnvelope.username)
-                    addProperty("service_name", this@toApiEnvelope.serviceName)
-                    addProperty("address", this@toApiEnvelope.address)
-                    addProperty("timestamp", this@toApiEnvelope.timestamp)
-                    add(
-                        "additional_data",
-                        this@toApiEnvelope.additionalData?.let(::JsonPrimitive) ?: JsonNull.INSTANCE,
-                    )
-                },
-            )
-        }.toString()
+        playerUuid: UUID,
+    ) = MinecraftVoteStoreRequest(
+        eventId = eventId,
+        eventType = MinecraftVoteStoreRequest.EventType.minecraftPeriodVote,
+        payload = MinecraftVoteStoreRequestPayload(
+            playerUuid = playerUuid,
+            username = username,
+            serviceName = serviceName,
+            address = address,
+            timestamp = timestamp,
+            additionalData = additionalData,
+        ),
+    )
 
     private fun Headers.retryAfter(clock: Clock): Duration? {
         val value = get("Retry-After") ?: return null

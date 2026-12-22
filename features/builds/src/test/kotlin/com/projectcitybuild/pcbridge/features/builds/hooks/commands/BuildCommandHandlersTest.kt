@@ -3,8 +3,9 @@ package com.projectcitybuild.pcbridge.features.builds.hooks.commands
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.exceptions.CommandSyntaxException
 import com.projectcitybuild.pcbridge.core.l10n.l10n
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Build
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
+import com.projectcitybuild.pcbridge.core.testsupport.apiBuild
+import com.projectcitybuild.pcbridge.core.testsupport.apiBuildOwner
 import com.projectcitybuild.pcbridge.features.builds.BuildsPermissions
 import com.projectcitybuild.pcbridge.features.builds.domain.data.EditableBuildField
 import com.projectcitybuild.pcbridge.features.builds.domain.repositories.BuildRepository
@@ -41,9 +42,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
-import java.time.LocalDateTime
 import java.util.UUID
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Player as BuildOwner
 
 class BuildCommandHandlersTest {
     private val plugin = mock(Plugin::class.java)
@@ -271,7 +270,7 @@ class BuildCommandHandlersTest {
     }
 
     private fun build(name: String) =
-        Build(
+        apiBuild(
             id = 42,
             name = name,
             description = "A description",
@@ -281,10 +280,8 @@ class BuildCommandHandlersTest {
             x = 1.5,
             y = 64.0,
             z = -2.0,
-            pitch = 20f,
-            yaw = 30f,
-            createdAt = LocalDateTime.MIN,
-            updatedAt = LocalDateTime.MIN,
-            player = BuildOwner(1, UUID.randomUUID().toString(), "builder"),
+            pitch = "20.0",
+            yaw = "30.0",
+            player = apiBuildOwner(alias = "builder"),
         )
 }

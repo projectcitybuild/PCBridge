@@ -1,11 +1,12 @@
 package com.projectcitybuild.pcbridge.persistence.sqlite
 
-import com.google.gson.JsonParser
+import com.google.gson.Gson
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.contracts.PersistenceFailure
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxMetrics
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxStatus
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanStore200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
 import com.projectcitybuild.pcbridge.core.persistence.sqlite.SqlitePersistenceStore
 import com.projectcitybuild.pcbridge.features.bans.domain.data.BanSyncStatus
@@ -542,8 +543,9 @@ class SqliteFeatureStoreTest {
             val storedBan = store.createBanAndOutboxEvent(ban) { banEvent(it) }
             val api = mock<UuidBanHttpService>()
             whenever(api.createEvent(any())).thenReturn(
-                JsonParser.parseString(
+                Gson().fromJson(
                     """{"status":"stale","state_version":${storedBan.stateVersion + 1},"is_banned":false}""",
+                    PlayerBanStore200Response::class.java,
                 ),
             )
             val handler = BanOutboxHandler(
@@ -592,8 +594,9 @@ class SqliteFeatureStoreTest {
             ) { banEvent(it) }
             val api = mock<UuidBanHttpService>()
             whenever(api.createEvent(any())).thenReturn(
-                JsonParser.parseString(
+                Gson().fromJson(
                     """{"status":"stale","state_version":${newerBan.stateVersion},"is_banned":true}""",
+                    PlayerBanStore200Response::class.java,
                 ),
             )
             val handler = BanOutboxHandler(

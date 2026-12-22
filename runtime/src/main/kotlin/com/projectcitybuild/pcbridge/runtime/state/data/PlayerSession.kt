@@ -1,11 +1,11 @@
 package com.projectcitybuild.pcbridge.runtime.state.data
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Account
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Badge
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Player
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Role
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Account
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionPlayerData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayer
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -35,7 +35,7 @@ data class PlayerSession(
 
     companion object {
         fun fromPlayerData(
-            data: PlayerData?,
+            data: MinecraftConnectionPlayerData?,
             connectedAt: LocalDateTime,
         ) = PlayerSession(
             connectedAt = connectedAt,
@@ -60,9 +60,9 @@ sealed class PlayerSyncedState {
 
     data class Valid(
         val account: Account? = null,
-        val player: Player? = null,
-        val roles: List<Role> = emptyList(),
-        val badges: List<Badge> = emptyList(),
+        val player: MinecraftPlayer? = null,
+        val roles: List<MinecraftConnectionRoleData> = emptyList(),
+        val badges: List<MinecraftConnectionBadgeData> = emptyList(),
         val opElevation: OpElevation? = null,
     ) : PlayerSyncedState()
 }

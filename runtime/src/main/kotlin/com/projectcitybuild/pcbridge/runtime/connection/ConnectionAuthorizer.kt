@@ -1,6 +1,6 @@
 package com.projectcitybuild.pcbridge.runtime.connection
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionPlayerData
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMiddlewareChain
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionResult
 import net.kyori.adventure.text.Component
@@ -40,7 +40,7 @@ class ConnectionAuthorizer(
 
 sealed interface ConnectionDecision {
     data class Allowed(
-        val playerData: PlayerData?,
+        val playerData: MinecraftConnectionPlayerData?,
     ) : ConnectionDecision
 
     data class Denied(

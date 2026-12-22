@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.features.roles.domain
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Role
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
 import com.projectcitybuild.pcbridge.features.roles.domain.data.RoleType
 
 class RolesFilter {
@@ -9,11 +9,11 @@ class RolesFilter {
      * Sorts the given collection of roles into a Map, where only
      * the highest display priority of a RoleType is present
      */
-    fun filter(roles: Set<Role>): Map<RoleType, Role> {
+    fun filter(roles: Set<MinecraftConnectionRoleData>): Map<RoleType, MinecraftConnectionRoleData> {
         if (roles.isEmpty()) {
             return emptyMap()
         }
-        val mapping = mutableMapOf<RoleType, Role>()
+        val mapping = mutableMapOf<RoleType, MinecraftConnectionRoleData>()
         for (role in roles) {
             val rawRoleType = role.roleType
             val displayPriority = role.displayPriority

@@ -3,8 +3,8 @@ package com.projectcitybuild.pcbridge.features.watchdog.domain.services
 import com.google.gson.JsonParser
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SecurityAlertSeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityFinding
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.WatchdogAlert
 import kotlinx.coroutines.test.runTest
 import org.bukkit.entity.Player
@@ -199,7 +199,7 @@ class OutboxAlerterTest {
 
     private fun finding(rule: String = "item.stack_size_out_of_range") = IntegrityFinding(
         ruleIdentifier = rule,
-        severity = IntegritySeverity.HIGH,
+        severity = SecurityAlertSeverity.high,
         explanation = "Invalid item property",
         location = "inventory[0]",
         itemFingerprint = "fingerprint-1",

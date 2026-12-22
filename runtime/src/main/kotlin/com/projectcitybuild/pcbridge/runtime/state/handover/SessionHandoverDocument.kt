@@ -1,13 +1,27 @@
+@file:UseSerializers(
+    AccountSerializer::class,
+    BadgeSerializer::class,
+    PlayerSerializer::class,
+    RoleSerializer::class,
+)
+
 package com.projectcitybuild.pcbridge.runtime.state.handover
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Account
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Badge
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Player
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Role
+import com.google.gson.Gson
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Account
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayer
 import com.projectcitybuild.pcbridge.runtime.state.data.OpElevation
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
@@ -25,7 +39,7 @@ internal data class SessionHandoverDocument(
     val players: List<PlayerSessionRecord>,
 ) {
     companion object {
-        const val CURRENT_VERSION = 1
+        const val CURRENT_VERSION = 2
     }
 }
 
@@ -62,9 +76,9 @@ internal data class PlayerSessionRecord(
 @Serializable
 internal data class SyncedRecord(
     val account: Account? = null,
-    val player: Player? = null,
-    val roles: List<Role> = emptyList(),
-    val badges: List<Badge> = emptyList(),
+    val player: MinecraftPlayer? = null,
+    val roles: List<MinecraftConnectionRoleData> = emptyList(),
+    val badges: List<MinecraftConnectionBadgeData> = emptyList(),
     val opElevation: OpElevationRecord? = null,
 ) {
     fun toState() = PlayerSyncedState.Valid(
@@ -86,10 +100,39 @@ internal data class SyncedRecord(
     }
 }
 
+/**
+ * Writes an OpenAPI model as a JSON string. The generated models support Gson
+ * only, thus kotlinx-serialization cannot write them.
+ */
+internal abstract class OpenApiModelSerializer<T : Any>(
+    private val type: Class<T>,
+) : KSerializer<T> {
+    override val descriptor = PrimitiveSerialDescriptor(type.name, PrimitiveKind.STRING)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: T,
+    ) = encoder.encodeString(GSON.toJson(value))
+
+    override fun deserialize(decoder: Decoder): T = GSON.fromJson(decoder.decodeString(), type)
+
+    private companion object {
+        val GSON = Gson()
+    }
+}
+
+internal object AccountSerializer : OpenApiModelSerializer<Account>(Account::class.java)
+
+internal object PlayerSerializer : OpenApiModelSerializer<MinecraftPlayer>(MinecraftPlayer::class.java)
+
+internal object RoleSerializer : OpenApiModelSerializer<MinecraftConnectionRoleData>(MinecraftConnectionRoleData::class.java)
+
+internal object BadgeSerializer : OpenApiModelSerializer<MinecraftConnectionBadgeData>(MinecraftConnectionBadgeData::class.java)
+
 @Serializable
 internal data class OpElevationRecord(
-    val id: Long,
-    val playerId: Long,
+    val id: Int,
+    val playerId: Int,
     val reason: String,
     val startedAt: String,
     val endsAt: String,

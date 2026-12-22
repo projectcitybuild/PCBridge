@@ -1,5 +1,7 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.data
 
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SecurityAlertSeverity
+
 data class WatchdogAlert(
     val type: String,
     val detector: String,
@@ -10,5 +12,5 @@ data class WatchdogAlert(
     val findingsTruncated: Boolean = false,
     val connectionFlagged: Boolean = false,
     val deduplicationKey: String? = null,
-    val severity: String = "high",
+    val severity: SecurityAlertSeverity = SecurityAlertSeverity.high,
 )

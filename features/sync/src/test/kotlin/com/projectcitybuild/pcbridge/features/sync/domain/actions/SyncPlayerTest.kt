@@ -1,9 +1,9 @@
 package com.projectcitybuild.pcbridge.features.sync.domain.actions
 
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Role
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
+import com.projectcitybuild.pcbridge.core.testsupport.apiPlayerData
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
@@ -55,7 +55,7 @@ class SyncPlayerTest {
         online(player)
         val previous = existingSession()
         whenever(connectionRepository.auth(eq(playerId), anyOrNull())).thenReturn(
-            Authorization(player = PlayerData(roles = listOf(role("staff")))),
+            MinecraftConnectionAuthData(bans = null, player = apiPlayerData(roles = listOf(role("staff")))),
         )
 
         syncPlayer.execute(playerId)
@@ -108,12 +108,12 @@ class SyncPlayerTest {
         return existing
     }
 
-    private fun role(name: String) = Role(
+    private fun role(name: String) = MinecraftConnectionRoleData(
         id = name.hashCode(),
         name = name,
         minecraftName = name,
-        hoverText = null,
-        displayName = name,
+        minecraftHoverText = null,
+        minecraftDisplayName = name,
         roleType = "build",
         displayPriority = 1,
     )
@@ -123,7 +123,9 @@ class SyncPlayerTest {
         online(player)
         val previous = existingSession().copy(afkStartedAt = Instant.parse("2024-01-01T01:00:00Z"))
         session.mutate { it.copy(players = mapOf(playerId to previous)) }
-        whenever(connectionRepository.auth(eq(playerId), anyOrNull())).thenReturn(Authorization(player = PlayerData()))
+        whenever(connectionRepository.auth(eq(playerId), anyOrNull())).thenReturn(
+            MinecraftConnectionAuthData(bans = null, player = apiPlayerData()),
+        )
 
         syncPlayer.execute(playerId)
 

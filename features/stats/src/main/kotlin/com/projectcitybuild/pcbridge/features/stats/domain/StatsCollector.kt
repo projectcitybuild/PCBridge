@@ -1,15 +1,19 @@
 package com.projectcitybuild.pcbridge.features.stats.domain
 
-import com.google.gson.JsonArray
-import com.google.gson.JsonNull
-import com.google.gson.JsonObject
+import com.google.gson.Gson
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerKill
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.WorldTimeIncrement
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerKillStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerKillStoreRequestPayload
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerStatsData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequestPayload
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequestPayloadIncrementsInner
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftStatsRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftStatsRequestPayload
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -54,7 +58,7 @@ class StatsCollector(
 ) {
     private val statsLock = Any()
     private val stats = mutableMapOf<UUID, CollectedStats>()
-    private val playerKills = mutableListOf<PlayerKill>()
+    private val playerKills = mutableListOf<MinecraftPlayerKillStoreRequest>()
     internal val worldTimeTracker = PlayerWorldTimeTracker(nanoTime)
     private var pendingSince: Instant? = null
     private var consecutiveFlushFailures = 0
@@ -105,12 +109,15 @@ class StatsCollector(
     ) {
         synchronized(statsLock) {
             markPending()
-            playerKills += PlayerKill(
-                eventId = UUID.randomUUID().toString(),
-                attackerUuid = attackerUuid.toString(),
-                victimUuid = victimUuid.toString(),
-                weapon = weapon,
-                killedAt = killedAt,
+            playerKills += MinecraftPlayerKillStoreRequest(
+                eventId = UUID.randomUUID(),
+                eventType = MinecraftPlayerKillStoreRequest.EventType.minecraftPeriodPlayer_kill,
+                payload = MinecraftPlayerKillStoreRequestPayload(
+                    attackerUuid = attackerUuid,
+                    victimUuid = victimUuid,
+                    killedAt = killedAt.toString(),
+                    weapon = weapon,
+                ),
             )
         }
     }
@@ -239,10 +246,16 @@ class StatsCollector(
         }
     }
 
-    private suspend fun enqueuePlayerKills(kills: List<PlayerKill>) {
+    private suspend fun enqueuePlayerKills(kills: List<MinecraftPlayerKillStoreRequest>) {
         kills.forEachIndexed { index, kill ->
             try {
-                outbox.enqueue(kill.toOutboxEvent())
+                outbox.enqueue(
+                    outboxEvent(
+                        id = kill.eventId,
+                        eventType = PLAYER_KILL_EVENT_TYPE,
+                        request = kill,
+                    ),
+                )
             } catch (failure: Throwable) {
                 synchronized(statsLock) {
                     playerKills.addAll(0, kills.drop(index))
@@ -253,7 +266,7 @@ class StatsCollector(
         }
     }
 
-    private suspend fun enqueueWorldTimes(increments: List<WorldTimeIncrement>) {
+    private suspend fun enqueueWorldTimes(increments: List<StoreMinecraftPlayerWorldTimesRequestPayloadIncrementsInner>) {
         increments.chunked(MAX_BATCH_SIZE).forEachIndexed { index, batch ->
             try {
                 outbox.enqueue(batch.toOutboxEvent())
@@ -267,75 +280,52 @@ class StatsCollector(
 
     private fun Map<UUID, CollectedStats>.toOutboxEvent(): OutboxEvent {
         val eventId = UUID.randomUUID()
-        val players = JsonObject()
-        forEach { (playerUuid, collected) ->
-            players.add(
-                playerUuid.toString(),
-                JsonObject().apply {
-                    addProperty("blocks_placed", collected.blocksPlaced)
-                    addProperty("blocks_destroyed", collected.blocksDestroyed)
-                    addProperty("afk_time", collected.afkTime)
-                    addProperty("blocks_travelled", collected.blocksTravelled.toLong())
-                    addProperty("deaths", collected.deaths)
-                    addProperty("mob_kills", collected.mobKills)
-                    addProperty("player_kills", collected.playerKills)
-                },
-            )
-        }
         return outboxEvent(
             id = eventId,
             eventType = PLAYER_STATS_EVENT_TYPE,
-            payload = JsonObject().apply { add("players", players) },
+            request = StoreMinecraftStatsRequest(
+                eventId = eventId,
+                eventType = StoreMinecraftStatsRequest.EventType.minecraftPeriodPlayer_stats,
+                payload = StoreMinecraftStatsRequestPayload(
+                    players = entries.associate { (playerUuid, collected) -> playerUuid.toString() to collected.toApiModel() },
+                ),
+            ),
         )
     }
 
-    private fun PlayerKill.toOutboxEvent(): OutboxEvent = outboxEvent(
-        id = UUID.fromString(eventId),
-        eventType = PLAYER_KILL_EVENT_TYPE,
-        payload = JsonObject().apply {
-            addProperty("attacker_uuid", attackerUuid)
-            addProperty("victim_uuid", victimUuid)
-            if (weapon == null) add("weapon", JsonNull.INSTANCE) else addProperty("weapon", weapon)
-            addProperty("killed_at", killedAt.toString())
-        },
+    private fun CollectedStats.toApiModel() = MinecraftPlayerStatsData(
+        blocksPlaced = blocksPlaced,
+        blocksDestroyed = blocksDestroyed,
+        afkTime = afkTime,
+        blocksTravelled = blocksTravelled.toLong(),
+        deaths = deaths,
+        mobKills = mobKills,
+        playerKills = playerKills,
     )
 
-    private fun List<WorldTimeIncrement>.toOutboxEvent(): OutboxEvent {
+    private fun List<StoreMinecraftPlayerWorldTimesRequestPayloadIncrementsInner>.toOutboxEvent(): OutboxEvent {
         val eventId = UUID.randomUUID()
-        val increments = JsonArray().apply {
-            this@toOutboxEvent.forEach { increment ->
-                add(
-                    JsonObject().apply {
-                        addProperty("player_uuid", increment.playerUuid)
-                        addProperty("world_uuid", increment.worldUuid)
-                        addProperty("game_mode", increment.gameMode)
-                        addProperty("duration_seconds", increment.durationSeconds)
-                    },
-                )
-            }
-        }
         return outboxEvent(
             id = eventId,
             eventType = WORLD_TIME_EVENT_TYPE,
-            payload = JsonObject().apply { add("increments", increments) },
+            request = StoreMinecraftPlayerWorldTimesRequest(
+                eventId = eventId,
+                eventType = StoreMinecraftPlayerWorldTimesRequest.EventType.minecraftPeriodPlayer_world_time,
+                payload = StoreMinecraftPlayerWorldTimesRequestPayload(increments = this),
+            ),
         )
     }
 
     private fun outboxEvent(
         id: UUID,
         eventType: String,
-        payload: JsonObject,
+        request: Any,
     ): OutboxEvent {
         val now = Instant.now()
-        val envelope = JsonObject().apply {
-            addProperty("event_id", id.toString())
-            addProperty("event_type", eventType)
-            add("payload", payload)
-        }
         return OutboxEvent(
             id = id,
             eventType = eventType,
-            payload = envelope.toString(),
+            payload = Gson().toJson(request),
             payloadVersion = PAYLOAD_VERSION,
             createdAt = now,
             nextAttemptAt = now,

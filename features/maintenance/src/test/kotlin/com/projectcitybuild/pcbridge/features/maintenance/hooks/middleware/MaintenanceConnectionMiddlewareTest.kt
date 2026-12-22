@@ -3,9 +3,9 @@ package com.projectcitybuild.pcbridge.features.maintenance.hooks.middleware
 import com.google.gson.JsonElement
 import com.google.gson.reflect.TypeToken
 import com.projectcitybuild.pcbridge.core.filestorage.JsonFileStorage
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Role
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
+import com.projectcitybuild.pcbridge.core.testsupport.apiPlayerData
+import com.projectcitybuild.pcbridge.core.testsupport.apiRole
 import com.projectcitybuild.pcbridge.features.maintenance.domain.data.MaintenanceState
 import com.projectcitybuild.pcbridge.features.maintenance.domain.data.maintenanceStateKey
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionResult
@@ -24,7 +24,7 @@ class MaintenanceConnectionMiddlewareTest {
 
     private val staff = playerWithRoles("member", "staff")
     private val member = playerWithRoles("member", null)
-    private val unknownPlayer = Authorization(player = null)
+    private val unknownPlayer = MinecraftConnectionAuthData(bans = null, player = null)
 
     @Test
     fun `only staff can connect during maintenance`() = runTest {
@@ -42,24 +42,17 @@ class MaintenanceConnectionMiddlewareTest {
         }
     }
 
-    private suspend fun connect(authorization: Authorization) = middleware.handle(
+    private suspend fun connect(authorization: MinecraftConnectionAuthData) = middleware.handle(
         uuid = UUID.randomUUID(),
         ip = InetAddress.getLoopbackAddress(),
         authorization = authorization,
     )
 
-    private fun playerWithRoles(vararg roleTypes: String?) = Authorization(
-        player = PlayerData(
+    private fun playerWithRoles(vararg roleTypes: String?) = MinecraftConnectionAuthData(
+        bans = null,
+        player = apiPlayerData(
             roles = roleTypes.mapIndexed { index, roleType ->
-                Role(
-                    id = index,
-                    name = "Role $index",
-                    minecraftName = null,
-                    hoverText = null,
-                    displayName = null,
-                    roleType = roleType,
-                    displayPriority = null,
-                )
+                apiRole(name = "Role $index", roleType = roleType)
             },
         ),
     )

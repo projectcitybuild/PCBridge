@@ -1,7 +1,8 @@
 package com.projectcitybuild.pcbridge.features.maintenance.hooks.middleware
 
 import com.projectcitybuild.pcbridge.core.l10n.l10n
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.isStaff
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
 import com.projectcitybuild.pcbridge.features.maintenance.domain.data.maintenanceStateKey
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMiddleware
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionResult
@@ -15,7 +16,7 @@ class MaintenanceConnectionMiddleware(
     override suspend fun handle(
         uuid: UUID,
         ip: InetAddress,
-        authorization: Authorization,
+        authorization: MinecraftConnectionAuthData,
     ): ConnectionResult {
         if (!store.state(maintenanceStateKey).enabled) return ConnectionResult.Allowed
 

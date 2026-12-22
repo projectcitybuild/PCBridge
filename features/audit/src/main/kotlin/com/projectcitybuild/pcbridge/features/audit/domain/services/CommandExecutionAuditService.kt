@@ -6,7 +6,7 @@ import com.projectcitybuild.pcbridge.core.filestorage.FileStorage
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftCommandExecutionAuditStoreRequestEventsInner
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import kotlinx.coroutines.CancellationException
@@ -24,13 +24,12 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import java.time.Instant
-import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 class CommandExecutionAuditService(
     private val outboxFile: File,
-    private val storage: FileStorage<List<CommandExecutionEvent>>,
+    private val storage: FileStorage<List<MinecraftCommandExecutionAuditStoreRequestEventsInner>>,
     private val outbox: ReliableEventOutbox,
     private val retryDelay: Duration = 2.seconds,
 ) : ShutdownAction {
@@ -38,7 +37,7 @@ class CommandExecutionAuditService(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var migrationWorker: Job? = scope.launch { retryLegacyMigration() }
 
-    suspend fun record(event: CommandExecutionEvent) {
+    suspend fun record(event: MinecraftCommandExecutionAuditStoreRequestEventsInner) {
         // The worker migrates the legacy file. A problem with that file must not
         // prevent the audit of new commands.
         outbox.enqueue(event.toOutboxEvent())
@@ -92,11 +91,10 @@ class CommandExecutionAuditService(
         logSync.error { "Could not migrate the legacy command execution audit file. Moved it to $target" }
     }
 
-    private fun CommandExecutionEvent.toOutboxEvent(): OutboxEvent {
-        val eventId = UUID.fromString(id)
+    private fun MinecraftCommandExecutionAuditStoreRequestEventsInner.toOutboxEvent(): OutboxEvent {
         val now = Instant.now()
         return OutboxEvent(
-            id = eventId,
+            id = id,
             eventType = EVENT_TYPE,
             payload = Gson().toJson(this),
             payloadVersion = PAYLOAD_VERSION,

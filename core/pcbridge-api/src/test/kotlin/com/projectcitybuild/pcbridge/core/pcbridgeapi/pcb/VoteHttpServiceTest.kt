@@ -2,7 +2,8 @@ package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb
 
 import com.google.gson.JsonParser
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.MinecraftVoteRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequestPayload
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.VoteHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.VoteRecordResult
 import io.opentelemetry.api.OpenTelemetry
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import retrofit2.HttpException
+import java.util.UUID
 
 class VoteHttpServiceTest {
     @Test
@@ -33,16 +35,7 @@ class VoteHttpServiceTest {
 
             assertEquals(
                 VoteRecordResult.CREATED,
-                service.record(
-                    MinecraftVoteRequest(
-                        eventId = "8a59bca2-3904-4a12-a146-0f73499e786d",
-                        playerUuid = "652a2bc4-e8cd-405d-b7b6-98156ee2dc09",
-                        username = "ExamplePlayer",
-                        serviceName = "ExampleVoteSite",
-                        address = "203.0.113.10",
-                        timestamp = 1735689600123,
-                    ),
-                ),
+                service.record(voteRequest()),
             )
 
             val request = server.takeRequest()
@@ -126,12 +119,15 @@ class VoteHttpServiceTest {
         }
     }
 
-    private fun voteRequest() = MinecraftVoteRequest(
-        eventId = "8a59bca2-3904-4a12-a146-0f73499e786d",
-        playerUuid = "652a2bc4-e8cd-405d-b7b6-98156ee2dc09",
-        username = "ExamplePlayer",
-        serviceName = "ExampleVoteSite",
-        address = "203.0.113.10",
-        timestamp = 1735689600123,
+    private fun voteRequest() = MinecraftVoteStoreRequest(
+        eventId = UUID.fromString("8a59bca2-3904-4a12-a146-0f73499e786d"),
+        eventType = MinecraftVoteStoreRequest.EventType.minecraftPeriodVote,
+        payload = MinecraftVoteStoreRequestPayload(
+            playerUuid = UUID.fromString("652a2bc4-e8cd-405d-b7b6-98156ee2dc09"),
+            username = "ExamplePlayer",
+            serviceName = "ExampleVoteSite",
+            address = "203.0.113.10",
+            timestamp = 1735689600123,
+        ),
     )
 }

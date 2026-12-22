@@ -1,13 +1,10 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services
 
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.MinecraftVoteRequest
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.toOpenApiRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 import retrofit2.Retrofit
 
@@ -20,18 +17,9 @@ class VoteHttpService(
     private val retrofit: Retrofit,
     private val responseParser: ResponseParser,
 ) {
-    suspend fun record(vote: MinecraftVoteRequest): VoteRecordResult = withContext(Dispatchers.IO) {
+    suspend fun record(vote: MinecraftVoteStoreRequest): VoteRecordResult = withContext(Dispatchers.IO) {
         val response = responseParser.parse {
-            retrofit.pcb().recordVote(vote.toOpenApiRequest())
-        }
-        parseResult(response)
-    }
-
-    suspend fun recordEvent(eventPayload: String): VoteRecordResult = withContext(Dispatchers.IO) {
-        val response = responseParser.parse {
-            retrofit.pcb().recordVoteEvent(
-                eventPayload.toRequestBody("application/json".toMediaType()),
-            )
+            retrofit.pcb().recordVote(vote)
         }
         parseResult(response)
     }

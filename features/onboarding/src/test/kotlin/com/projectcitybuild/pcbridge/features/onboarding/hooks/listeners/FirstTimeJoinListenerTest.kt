@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.features.onboarding.hooks.listeners
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKeyValues
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
+import com.projectcitybuild.pcbridge.core.testsupport.apiPlayer
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
@@ -20,7 +21,6 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
 import java.util.UUID
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Player as ApiPlayer
 
 class FirstTimeJoinListenerTest {
     private val server = mock(Server::class.java)
@@ -44,7 +44,7 @@ class FirstTimeJoinListenerTest {
                         mapOf(
                             id to
                                 PlayerSession(
-                                    PlayerSyncedState.Valid(player = ApiPlayer(id = 1, uuid = id.toString())),
+                                    PlayerSyncedState.Valid(player = apiPlayer(uuid = id.toString())),
                                     LocalDateTime.parse("2024-01-01T00:00:00"),
                                 ),
                         ),
@@ -83,10 +83,10 @@ class FirstTimeJoinListenerTest {
                                 PlayerSession(
                                     PlayerSyncedState.Valid(
                                         player =
-                                            ApiPlayer(
+                                            apiPlayer(
                                                 id = 1,
                                                 uuid = id.toString(),
-                                                lastSeenAt = LocalDateTime.parse("2023-12-31T00:00:00"),
+                                                lastSeenAt = "2023-12-31T00:00:00.000000Z",
                                             ),
                                     ),
                                     LocalDateTime.parse("2024-01-01T00:00:00"),

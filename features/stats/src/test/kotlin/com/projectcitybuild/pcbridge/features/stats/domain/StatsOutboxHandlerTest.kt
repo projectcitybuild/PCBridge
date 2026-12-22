@@ -1,8 +1,12 @@
 package com.projectcitybuild.pcbridge.features.stats.domain
 
+import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerKillStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftStatsRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.StatsHttpService
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -39,9 +43,9 @@ class StatsOutboxHandlerTest {
             assertEquals(OutboxDelivery.Delivered, handler.deliver(event))
         }
 
-        verify(service).incrementStatsEvent(stats.payload)
-        verify(service).recordPlayerKillEvent(kill.payload)
-        verify(service).incrementWorldTimesEvent(worldTime.payload)
+        verify(service).incrementStats(Gson().fromJson(stats.payload, StoreMinecraftStatsRequest::class.java))
+        verify(service).recordPlayerKill(Gson().fromJson(kill.payload, MinecraftPlayerKillStoreRequest::class.java))
+        verify(service).incrementWorldTimes(Gson().fromJson(worldTime.payload, StoreMinecraftPlayerWorldTimesRequest::class.java))
         verifyNoMoreInteractions(service)
     }
 
@@ -53,7 +57,7 @@ class StatsOutboxHandlerTest {
             httpFailure(503) to OutboxDelivery.Retryable::class.java,
             httpFailure(400) to OutboxDelivery.PermanentFailure::class.java,
         ).forEach { (failure, expected) ->
-            whenever(service.incrementStatsEvent(any())).thenAnswer { throw failure }
+            whenever(service.incrementStats(any())).thenAnswer { throw failure }
 
             assertInstanceOf(expected, handler.deliver(event("minecraft.player_stats")), failure.toString())
         }
@@ -63,6 +67,16 @@ class StatsOutboxHandlerTest {
     fun `rejects events whose persisted envelope identity does not match`() = runTest {
         val invalid = event("minecraft.player_stats").let { original ->
             original.copy(payload = original.payload.replace(original.id.toString(), UUID.randomUUID().toString()))
+        }
+
+        assertInstanceOf(OutboxDelivery.PermanentFailure::class.java, handler.deliver(invalid))
+        verifyNoInteractions(service)
+    }
+
+    @Test
+    fun `rejects events whose persisted payload has an incorrect format`() = runTest {
+        val invalid = event("minecraft.player_stats").let { original ->
+            original.copy(payload = original.payload.replace("\"payload\":{}", "\"payload\":{\"players\":\"text\"}"))
         }
 
         assertInstanceOf(OutboxDelivery.PermanentFailure::class.java, handler.deliver(invalid))

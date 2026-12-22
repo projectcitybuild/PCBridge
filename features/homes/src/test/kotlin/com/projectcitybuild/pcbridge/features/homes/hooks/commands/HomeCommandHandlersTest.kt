@@ -2,9 +2,9 @@ package com.projectcitybuild.pcbridge.features.homes.hooks.commands
 
 import com.mojang.brigadier.CommandDispatcher
 import com.projectcitybuild.pcbridge.core.l10n.l10n
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Home
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.HomesMinecraftPlayerHomeLimit200Response
+import com.projectcitybuild.pcbridge.core.testsupport.apiHome
 import com.projectcitybuild.pcbridge.features.homes.domain.repositories.HomeRepository
 import com.projectcitybuild.pcbridge.features.homes.hooks.commands.homes.HomeCreateCommand
 import com.projectcitybuild.pcbridge.features.homes.hooks.commands.homes.HomeDeleteCommand
@@ -33,7 +33,6 @@ import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
-import java.time.LocalDateTime
 import java.util.UUID
 
 class HomeCommandHandlersTest {
@@ -245,18 +244,5 @@ class HomeCommandHandlersTest {
         return location
     }
 
-    private fun home(name: String): Home {
-        return Home(
-            1,
-            name,
-            "world",
-            10.0,
-            70.0,
-            -5.0,
-            15f,
-            45f,
-            LocalDateTime.MIN,
-            LocalDateTime.MIN,
-        )
-    }
+    private fun home(name: String) = apiHome(name = name)
 }

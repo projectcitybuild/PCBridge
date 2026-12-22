@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.OnlinePlayersRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerMinecraftConnectionStartRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerMinecraftOnlinePlayersRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import io.opentelemetry.api.OpenTelemetry
 import kotlinx.coroutines.runBlocking
@@ -12,19 +13,19 @@ import retrofit2.Retrofit
 
 class ConnectionPresenceSerializationTest {
     @Test
-    fun `sends the joined player as a form field`() = withServer { server, retrofit ->
-        retrofit.pcb().connectionStart(uuid = "123e4567-e89b-12d3-a456-426614174000")
+    fun `sends the joined player as JSON`() = withServer { server, retrofit ->
+        retrofit.pcb().connectionStart(ServerMinecraftConnectionStartRequest(uuid = "123e4567-e89b-12d3-a456-426614174000"))
 
         val request = server.takeRequest()
         assertEquals("/v3/server/connection/start", request.path)
         assertEquals("POST", request.method)
-        assertEquals("uuid=123e4567-e89b-12d3-a456-426614174000", request.body.readUtf8())
+        assertEquals("""{"uuid":"123e4567-e89b-12d3-a456-426614174000"}""", request.body.readUtf8())
     }
 
     @Test
     fun `sends online players as a JSON list, also when nobody is online`() = withServer { server, retrofit ->
-        retrofit.pcb().reportOnlinePlayers(OnlinePlayersRequest(uuids = listOf("123e4567-e89b-12d3-a456-426614174000")))
-        retrofit.pcb().reportOnlinePlayers(OnlinePlayersRequest(uuids = emptyList()))
+        retrofit.pcb().reportOnlinePlayers(ServerMinecraftOnlinePlayersRequest(uuids = listOf("123e4567-e89b-12d3-a456-426614174000")))
+        retrofit.pcb().reportOnlinePlayers(ServerMinecraftOnlinePlayersRequest(uuids = emptyList()))
 
         val request = server.takeRequest()
         assertEquals("/v3/server/players/online", request.path)

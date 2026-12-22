@@ -16,6 +16,9 @@ import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.bukkit.Server
 import org.bukkit.entity.Player
 import java.util.UUID
@@ -135,12 +138,14 @@ class SessionHandover(
     private suspend fun parse(serialized: String?): Map<UUID, PlayerSession> {
         if (serialized == null) return emptyMap()
         return try {
-            val document = json.decodeFromString(SessionHandoverDocument.serializer(), serialized)
-            if (document.version != SessionHandoverDocument.CURRENT_VERSION) {
-                log.warn { "Session handover version ${document.version} is not supported. Authorizing online players again." }
+            val content = json.parseToJsonElement(serialized)
+            // Another version can have a different format, thus read the version first.
+            val version = content.jsonObject["version"]?.jsonPrimitive?.intOrNull
+            if (version != SessionHandoverDocument.CURRENT_VERSION) {
+                log.warn { "Session handover version $version is not supported. Authorizing online players again." }
                 return emptyMap()
             }
-            document.players.associate { it.toSession() }
+            json.decodeFromJsonElement(SessionHandoverDocument.serializer(), content).players.associate { it.toSession() }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (failure: Exception) {

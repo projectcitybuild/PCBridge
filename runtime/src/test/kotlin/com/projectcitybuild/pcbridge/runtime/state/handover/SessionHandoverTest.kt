@@ -3,11 +3,12 @@ package com.projectcitybuild.pcbridge.runtime.state.handover
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Account
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Badge
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Role
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
+import com.projectcitybuild.pcbridge.core.testsupport.apiAccount
+import com.projectcitybuild.pcbridge.core.testsupport.apiPlayer
+import com.projectcitybuild.pcbridge.core.testsupport.apiPlayerData
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionAuthorizer
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
@@ -38,6 +39,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -48,6 +50,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 class SessionHandoverTest {
+    private val errorTracker = mock<ErrorTracker>()
     private val time = LocalizedTime(Clock.fixed(Instant.parse("2026-11-28T00:01:00Z"), ZoneOffset.UTC))
     private val server = mock<Server>()
     private val connectionRepository = mock<ConnectionRepository>()
@@ -63,17 +66,17 @@ class SessionHandoverTest {
         connectionRepository = connectionRepository,
         eventBroadcaster = eventBroadcaster,
         time = time,
-        errorTracker = mock<ErrorTracker>(),
+        errorTracker = errorTracker,
         minecraftDispatcher = { Dispatchers.Unconfined },
         resumeActions = { listOf(OnlinePlayerResumeAction { resumed.add(it.uniqueId) }) },
     )
 
     private val validSession = PlayerSession(
         synced = PlayerSyncedState.Valid(
-            account = Account(id = "1", username = "account"),
-            player = null,
-            roles = listOf(Role(1, "Admin", "admin", "Hover", "[Admin]", "staff", 10)),
-            badges = listOf(Badge("Veteran", "*")),
+            account = apiAccount(),
+            player = apiPlayer(lastSeenAt = "2026-11-27T00:00:00.000000Z"),
+            roles = listOf(MinecraftConnectionRoleData(1, "Admin", "admin", "Hover", "[Admin]", "staff", 10)),
+            badges = listOf(MinecraftConnectionBadgeData("Veteran", "*")),
             opElevation = OpElevation(
                 id = 5,
                 playerId = 7,
@@ -134,8 +137,8 @@ class SessionHandoverTest {
         whenever(player.uniqueId).thenReturn(uuid)
         whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
         whenever(server.onlinePlayers).thenReturn(listOf(player))
-        val playerData = PlayerData(account = Account("1", "account"))
-        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(Authorization(player = playerData))
+        val playerData = apiPlayerData(account = apiAccount())
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = playerData))
 
         handover(SessionStore()).resume(serialized = null)
 
@@ -154,7 +157,7 @@ class SessionHandoverTest {
         whenever(player.uniqueId).thenReturn(uuid)
         whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
         whenever(server.onlinePlayers).thenReturn(listOf(player))
-        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(Authorization())
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = null))
         val newStore = SessionStore()
 
         handover(newStore).resume("""{"version":999,"players":[{"uuid":"$uuid","connectedAt":"2026-11-28T00:00"}]}""")
@@ -169,11 +172,34 @@ class SessionHandoverTest {
         whenever(player.uniqueId).thenReturn(UUID.randomUUID())
         whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
         whenever(server.onlinePlayers).thenReturn(listOf(player))
-        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(Authorization())
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = null))
 
         handover(SessionStore()).resume("not json")
 
         verify(connectionRepository).auth(any(), anyOrNull())
+    }
+
+    @Test
+    fun `document in the format of an older engine causes a new authorization without an error report`() = runTest {
+        val uuid = UUID.randomUUID()
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(uuid)
+        whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = null))
+
+        handover(SessionStore()).resume(
+            """
+            {"version":1,"players":[{
+                "uuid":"$uuid",
+                "connectedAt":"2026-11-28T00:00",
+                "synced":{"account":{"id":"1","username":"account"}}
+            }]}
+            """,
+        )
+
+        verify(connectionRepository).auth(any(), anyOrNull())
+        verifyNoInteractions(errorTracker)
     }
 
     @Test
@@ -182,14 +208,14 @@ class SessionHandoverTest {
         whenever(player.uniqueId).thenReturn(UUID.randomUUID())
         whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
         whenever(server.onlinePlayers).thenReturn(listOf(player))
-        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(Authorization())
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = null))
         val reason = Component.text("Banned")
         middlewares.register(
             object : ConnectionMiddleware {
                 override suspend fun handle(
                     uuid: UUID,
                     ip: InetAddress,
-                    authorization: Authorization,
+                    authorization: MinecraftConnectionAuthData,
                 ) = ConnectionResult.Denied(reason)
             },
         )

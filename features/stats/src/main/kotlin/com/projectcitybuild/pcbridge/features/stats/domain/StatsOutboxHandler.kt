@@ -1,11 +1,15 @@
 package com.projectcitybuild.pcbridge.features.stats.domain
 
+import com.google.gson.Gson
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParserError
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerKillStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftStatsRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.StatsHttpService
 import kotlinx.coroutines.CancellationException
 import okhttp3.Headers
@@ -35,12 +39,14 @@ class StatsOutboxHandler(
             return OutboxDelivery.PermanentFailure("Stored stats event is invalid")
         }
 
+        val send = try {
+            event.toApiCall()
+        } catch (_: JsonParseException) {
+            return OutboxDelivery.PermanentFailure("Stored stats event is invalid")
+        }
+
         return try {
-            when (event.eventType) {
-                PLAYER_STATS_EVENT_TYPE -> statsHttpService.incrementStatsEvent(event.payload)
-                PLAYER_KILL_EVENT_TYPE -> statsHttpService.recordPlayerKillEvent(event.payload)
-                WORLD_TIME_EVENT_TYPE -> statsHttpService.incrementWorldTimesEvent(event.payload)
-            }
+            send()
             OutboxDelivery.Delivered
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -61,6 +67,22 @@ class StatsOutboxHandler(
         } catch (failure: Exception) {
             OutboxDelivery.Retryable(failure.message ?: failure.javaClass.simpleName)
         }
+    }
+
+    private fun OutboxEvent.toApiCall(): suspend () -> Unit = when (eventType) {
+        PLAYER_STATS_EVENT_TYPE -> {
+            val request = Gson().fromJson(payload, StoreMinecraftStatsRequest::class.java)
+            suspend { statsHttpService.incrementStats(request) }
+        }
+        PLAYER_KILL_EVENT_TYPE -> {
+            val request = Gson().fromJson(payload, MinecraftPlayerKillStoreRequest::class.java)
+            suspend { statsHttpService.recordPlayerKill(request) }
+        }
+        WORLD_TIME_EVENT_TYPE -> {
+            val request = Gson().fromJson(payload, StoreMinecraftPlayerWorldTimesRequest::class.java)
+            suspend { statsHttpService.incrementWorldTimes(request) }
+        }
+        else -> error("Unsupported stats event type: $eventType")
     }
 
     override suspend fun onPermanentFailure(

@@ -2,7 +2,7 @@ package com.projectcitybuild.pcbridge.features.homes.hooks.commands
 
 import com.projectcitybuild.pcbridge.core.l10n.checkNotNullLocalized
 import com.projectcitybuild.pcbridge.core.l10n.l10n
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Home
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftHomeData
 import com.projectcitybuild.pcbridge.features.homes.HomesPermissions
 import com.projectcitybuild.pcbridge.features.homes.domain.repositories.HomeRepository
 import com.projectcitybuild.pcbridge.features.homes.homesTracer
@@ -67,4 +67,4 @@ class HomeCommand(
 }
 
 // TODO: reuse
-private fun Home.toLocation(world: World) = Location(world, x, y, z, yaw, pitch)
+private fun MinecraftHomeData.toLocation(world: World) = Location(world, x, y, z, yaw.toFloat(), pitch.toFloat())

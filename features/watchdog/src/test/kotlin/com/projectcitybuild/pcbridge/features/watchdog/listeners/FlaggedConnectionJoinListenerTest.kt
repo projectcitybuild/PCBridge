@@ -1,7 +1,8 @@
 package com.projectcitybuild.pcbridge.features.watchdog.listeners
 
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerData
+import com.projectcitybuild.pcbridge.core.testsupport.apiPlayer
+import com.projectcitybuild.pcbridge.core.testsupport.apiPlayerData
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.WatchdogAlert
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.AlertReporter
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
@@ -25,7 +26,6 @@ import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
 import java.util.UUID
 import java.util.logging.Logger
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Player as PlayerDataModel
 
 class FlaggedConnectionJoinListenerTest {
     private val playerId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
@@ -64,9 +64,8 @@ class FlaggedConnectionJoinListenerTest {
     private fun session(flagged: Boolean): SessionStore {
         val players = mutableMapOf(
             playerId to PlayerSession.fromPlayerData(
-                data = PlayerData(
-                    player = PlayerDataModel(
-                        id = 1,
+                data = apiPlayerData(
+                    player = apiPlayer(
                         uuid = playerId.toString(),
                         connectionFlagged = flagged,
                     ),

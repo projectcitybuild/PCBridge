@@ -1,175 +1,52 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.GameIPBan
+import com.google.gson.Gson
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildIndex200Response
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionPlayerData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConfigApiData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftHomeData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBanData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerHomeIndex200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpIndex200Response
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerOpElevation
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Account as OpenApiAccount
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayer as OpenApiPlayer
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerData as OpenApiPlayerData
+import kotlinx.serialization.json.Json
 
-fun MinecraftConnectionAuthData.toDomain() = Authorization(
-    player = player?.toDomain(),
-    bans =
-        bans?.let {
-            Bans(
-                uuid = it.uuid?.toDomain(),
-                ip = it.ip?.toDomain(),
-            )
-        },
+private val configJson = Json { ignoreUnknownKeys = true }
+
+/**
+ * All values of the generated config are optional. [RemoteConfigKeyValues]
+ * supplies the default for each value that PCB does not send.
+ */
+fun MinecraftConfigApiData.toRemoteConfigVersion() = RemoteConfigVersion(
+    version = checkNotNull(version) { "PCB config omitted version." },
+    config = configJson.decodeFromString(
+        // Gson omits null values, thus the decoder uses their defaults.
+        Gson().toJson(checkNotNull(config) { "PCB config omitted config." }),
+    ),
 )
 
-private fun MinecraftConnectionPlayerData.toDomain() = PlayerData(
-    account = account?.toDomain(),
-    player = player.toDomain(),
-    roles = roles.map(MinecraftConnectionRoleData::toDomain),
-    badges = badges.map(MinecraftConnectionBadgeData::toDomain),
-    elevation = elevation?.toDomain(),
-)
+// The specification has a different type for each paginated response, and the
+// types have no common interface.
 
-private fun OpenApiAccount.toDomain() = Account(
-    id = id.toString(),
-    username = checkNotNull(username) { "PCB connection response included an account without a username." },
-)
-
-private fun OpenApiPlayer.toDomain() = Player(
-    id = id,
-    uuid = uuid,
-    alias = alias,
-    connectionFlagged = connectionFlagged ?: false,
-    lastSeenAt = lastSeenAt?.toLocalDateTime(),
-)
-
-private fun OpenApiPlayerData.toDomain() = Player(
-    id = id,
-    uuid = uuid,
-    alias = alias,
-    connectionFlagged = connectionFlagged ?: false,
-    lastSeenAt = lastSeenAt?.toLocalDateTime(),
-)
-
-private fun MinecraftConnectionRoleData.toDomain() = Role(
-    id = id,
-    name = name,
-    minecraftName = minecraftName,
-    hoverText = minecraftHoverText,
-    displayName = minecraftDisplayName,
-    roleType = roleType,
-    displayPriority = displayPriority,
-)
-
-private fun MinecraftConnectionBadgeData.toDomain() = Badge(
-    displayName = displayName,
-    unicodeIcon = unicodeIcon,
-)
-
-fun PlayerOpElevation.toDomain() = HttpOpElevation(
-    id = id.toLong(),
-    playerId = playerId.toLong(),
-    reason = reason,
-    startedAt = Instant.parse(startedAt),
-    endedAt = Instant.parse(endedAt),
-)
-
-fun MinecraftPlayerBanData.toDomain() = PlayerBan(
-    id = id,
-    bannedPlayerAlias = bannedAliasAtTime,
-    reason = reason,
-    createdAt = checkNotNull(createdAt) { "PCB ban response omitted created_at." }.toLocalDateTime(),
-    updatedAt = checkNotNull(updatedAt) { "PCB ban response omitted updated_at." }.toLocalDateTime(),
-    expiresAt = expiresAt?.toLocalDateTime(),
-    unbannedAt = unbannedAt?.toLocalDateTime(),
-    unbannerPlayerId = unbannerPlayerId?.toString(),
-    unbanType = unbanType,
-)
-
-fun GameIPBan.toDomain() = IPBan(
-    id = id,
-    ipAddress = ipAddress,
-    bannerPlayerId = bannerPlayerId,
-    reason = reason,
-    createdAt = checkNotNull(createdAt) { "PCB IP ban response omitted created_at." }.toLocalDateTime(),
-    updatedAt = checkNotNull(updatedAt) { "PCB IP ban response omitted updated_at." }.toLocalDateTime(),
-    unbannedAt = unbannedAt?.toLocalDateTime(),
-    unbannerPlayerId = unbannerPlayerId?.toString(),
-    unbanType = unbanType,
-)
-
-fun MinecraftBuildData.toDomain() = Build(
-    id = id,
-    name = name,
-    description = description,
-    lore = lore,
-    votes = votes,
-    world = world,
-    x = x.toDouble(),
-    y = y.toDouble(),
-    z = z.toDouble(),
-    pitch = pitch.toFloat(),
-    yaw = yaw.toFloat(),
-    createdAt = checkNotNull(createdAt) { "PCB build response omitted created_at." }.toLocalDateTime(),
-    updatedAt = checkNotNull(updatedAt) { "PCB build response omitted updated_at." }.toLocalDateTime(),
-    player = player?.toDomain(),
-)
-
-fun MinecraftHomeData.toDomain() = Home(
-    id = id,
-    name = name,
-    world = world,
-    x = x.toDouble(),
-    y = y.toDouble(),
-    z = z.toDouble(),
-    pitch = pitch.toFloat(),
-    yaw = yaw.toFloat(),
-    createdAt = checkNotNull(createdAt) { "PCB home response omitted created_at." }.toLocalDateTime(),
-    updatedAt = checkNotNull(updatedAt) { "PCB home response omitted updated_at." }.toLocalDateTime(),
-)
-
-fun MinecraftWarpData.toDomain() = Warp(
-    id = id,
-    name = name,
-    world = world,
-    x = x.toDouble(),
-    y = y.toDouble(),
-    z = z.toDouble(),
-    pitch = pitch.toFloat(),
-    yaw = yaw.toFloat(),
-)
-
-fun MinecraftBuildIndex200Response.toDomain() = PaginatedList(
-    data = data.map(MinecraftBuildData::toDomain),
+fun MinecraftBuildIndex200Response.toPaginatedList() = PaginatedList<MinecraftBuildData>(
+    data = data,
     currentPage = currentPage,
     perPage = perPage,
     to = to,
     total = total,
 )
 
-fun MinecraftPlayerHomeIndex200Response.toDomain() = PaginatedList(
-    data = data.map(MinecraftHomeData::toDomain),
+fun MinecraftPlayerHomeIndex200Response.toPaginatedList() = PaginatedList<MinecraftHomeData>(
+    data = data,
     currentPage = currentPage,
     perPage = perPage,
     to = to,
     total = total,
 )
 
-fun MinecraftWarpIndex200Response.toDomain() = PaginatedList(
-    data = data.map(MinecraftWarpData::toDomain),
+fun MinecraftWarpIndex200Response.toPaginatedList() = PaginatedList<MinecraftWarpData>(
+    data = data,
     currentPage = currentPage,
     perPage = perPage,
     to = to,
     total = total,
 )
-
-private fun String.toLocalDateTime(): LocalDateTime = OffsetDateTime.parse(this).toLocalDateTime()

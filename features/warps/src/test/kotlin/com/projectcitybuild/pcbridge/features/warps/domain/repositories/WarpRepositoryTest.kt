@@ -1,8 +1,8 @@
 package com.projectcitybuild.pcbridge.features.warps.domain.repositories
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Warp
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildNameIndex200ResponseInner
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameIndex200ResponseInner
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.WarpHttpService
+import com.projectcitybuild.pcbridge.core.testsupport.apiWarp
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -16,15 +16,15 @@ class WarpRepositoryTest {
     private val repository = WarpRepository(service).also {
         it.setNames(
             listOf(
-                MinecraftBuildNameIndex200ResponseInner(1, "Market"),
-                MinecraftBuildNameIndex200ResponseInner(2, "Spawn"),
+                MinecraftWarpNameIndex200ResponseInner(1, "Market"),
+                MinecraftWarpNameIndex200ResponseInner(2, "Spawn"),
             ),
         )
     }
 
     @Test
     fun `a renamed warp keeps its position and is only found by its new name`() = runTest {
-        val market = Warp(1, "Market", "nether", 10.0, 70.0, -5.0, 15f, 45f)
+        val market = apiWarp(id = 1, name = "Market", world = "nether")
         val bazaar = market.copy(name = "Bazaar")
         whenever(service.get(1)).thenReturn(market)
         whenever(service.update(1, "Bazaar", "nether", 10.0, 70.0, -5.0, 15f, 45f)).thenReturn(bazaar)

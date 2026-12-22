@@ -1,5 +1,6 @@
 package com.projectcitybuild.pcbridge.features.pim.domain.repositories
 
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftOpAuditStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.OpElevateHttpService
 import org.bukkit.Server
 
@@ -13,28 +14,28 @@ class OpAuditRepository(
     ) {
         opElevateHttpService.audit(
             command = command,
-            actor = actor.name,
+            actor = actor.type,
             ip = server.ip(),
             meta = actor.meta,
         )
     }
 
-    sealed class Actor(val name: String, val meta: String? = null) {
+    sealed class Actor(val type: MinecraftOpAuditStoreRequest.Actor, val meta: String? = null) {
         object Rcon : Actor(
-            name = "rcon",
+            type = MinecraftOpAuditStoreRequest.Actor.rcon,
         )
 
         object Console : Actor(
-            name = "console",
+            type = MinecraftOpAuditStoreRequest.Actor.console,
         )
 
         data class CommandBlock(val blockMeta: String?) : Actor(
-            name = "command_block",
+            type = MinecraftOpAuditStoreRequest.Actor.command_block,
             meta = blockMeta,
         )
 
         object Unknown : Actor(
-            name = "unknown",
+            type = MinecraftOpAuditStoreRequest.Actor.unknown,
         )
     }
 }

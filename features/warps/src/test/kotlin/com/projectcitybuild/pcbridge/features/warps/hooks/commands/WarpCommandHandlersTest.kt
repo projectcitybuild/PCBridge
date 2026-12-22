@@ -6,7 +6,7 @@ import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKeyValues
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Warp
+import com.projectcitybuild.pcbridge.core.testsupport.apiWarp
 import com.projectcitybuild.pcbridge.features.warps.WarpsPermissions
 import com.projectcitybuild.pcbridge.features.warps.domain.events.WarpCreateEvent
 import com.projectcitybuild.pcbridge.features.warps.domain.events.WarpDeleteEvent
@@ -237,5 +237,5 @@ class WarpCommandHandlersTest {
         return location
     }
 
-    private fun warp(name: String) = Warp(17, name, "world", 10.0, 70.0, -5.0, 15f, 45f)
+    private fun warp(name: String) = apiWarp(id = 17, name = name)
 }

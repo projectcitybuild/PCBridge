@@ -1,12 +1,12 @@
 package com.projectcitybuild.pcbridge.runtime.state.data
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.HttpOpElevation
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerOpElevation
 import java.time.Duration
 import java.time.Instant
 
 data class OpElevation(
-    val id: Long,
-    val playerId: Long,
+    val id: Int,
+    val playerId: Int,
     val reason: String,
     val startedAt: Instant,
     val endsAt: Instant,
@@ -19,10 +19,10 @@ data class OpElevation(
     fun isActiveAt(now: Instant): Boolean = remainingAt(now) != null
 }
 
-fun HttpOpElevation.toDomain() = OpElevation(
+fun PlayerOpElevation.toDomain() = OpElevation(
     id = id,
     playerId = playerId,
     reason = reason,
-    startedAt = startedAt,
-    endsAt = endedAt,
+    startedAt = Instant.parse(startedAt),
+    endsAt = Instant.parse(endedAt),
 )

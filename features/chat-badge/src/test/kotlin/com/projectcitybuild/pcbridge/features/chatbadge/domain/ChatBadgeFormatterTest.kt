@@ -1,6 +1,6 @@
 package com.projectcitybuild.pcbridge.features.chatbadge.domain
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Badge
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -20,8 +20,8 @@ class ChatBadgeFormatterTest {
     fun `formats the configured icon with badge details in its hover text`() {
         val badges =
             listOf(
-                Badge(displayName = "Builder", unicodeIcon = "◆"),
-                Badge(displayName = "Helper", unicodeIcon = "✦"),
+                MinecraftConnectionBadgeData(displayName = "Builder", unicodeIcon = "◆"),
+                MinecraftConnectionBadgeData(displayName = "Helper", unicodeIcon = "✦"),
             )
 
         val result = formatter.format(badges, "<yellow>★</yellow>")

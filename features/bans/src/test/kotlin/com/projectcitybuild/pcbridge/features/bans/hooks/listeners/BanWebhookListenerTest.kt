@@ -1,7 +1,8 @@
 package com.projectcitybuild.pcbridge.features.bans.hooks.listeners
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.IPBan
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerBan
+import com.projectcitybuild.pcbridge.core.testsupport.apiIpBan
+import com.projectcitybuild.pcbridge.core.testsupport.apiPlayer
+import com.projectcitybuild.pcbridge.core.testsupport.apiPlayerBan
 import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
 import net.kyori.adventure.text.Component
@@ -17,8 +18,6 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.time.LocalDateTime
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Player as ApiPlayer
 
 class BanWebhookListenerTest {
     private val server = mock(Server::class.java)
@@ -33,14 +32,7 @@ class BanWebhookListenerTest {
         whenever(bystander.address).thenReturn(InetSocketAddress(InetAddress.getByName("127.0.0.2"), 25565))
         whenever(server.onlinePlayers).thenReturn(linkedSetOf(bystander, player))
         val ban =
-            IPBan(
-                id = 1,
-                ipAddress = "127.0.0.1",
-                bannerPlayerId = 10,
-                reason = "Abuse",
-                createdAt = LocalDateTime.parse("2024-01-01T00:00:00"),
-                updatedAt = LocalDateTime.parse("2024-01-01T00:00:00"),
-            )
+            apiIpBan(ipAddress = "127.0.0.1", reason = "Abuse")
 
         listener.onIpBanned(
             WebhookReceivedEvent(
@@ -62,14 +54,7 @@ class BanWebhookListenerTest {
             }
         }
         whenever(server.onlinePlayers).thenReturn(players)
-        val ban = IPBan(
-            id = 1,
-            ipAddress = "2001:db8::1",
-            bannerPlayerId = 10,
-            reason = "Abuse",
-            createdAt = LocalDateTime.parse("2024-01-01T00:00:00"),
-            updatedAt = LocalDateTime.parse("2024-01-01T00:00:00"),
-        )
+        val ban = apiIpBan(ipAddress = "2001:db8::1", reason = "Abuse")
 
         listener.onIpBanned(WebhookReceivedEvent(WebhookEvent.IPBanRequested(ban)))
 
@@ -86,17 +71,11 @@ class BanWebhookListenerTest {
         whenever(bystander.uniqueId).thenReturn(java.util.UUID.randomUUID())
         whenever(server.onlinePlayers).thenReturn(linkedSetOf(bystander, onlinePlayer))
         val ban =
-            PlayerBan(
-                id = 7,
-                bannedPlayer = ApiPlayer(id = 1, uuid = id.toString()),
-                reason = "Abuse",
-                createdAt = LocalDateTime.parse("2024-01-01T00:00:00"),
-                updatedAt = LocalDateTime.parse("2024-01-01T00:00:00"),
-            )
+            apiPlayerBan(id = 7, reason = "Abuse")
 
         listener.onUuidBanned(
             WebhookReceivedEvent(
-                WebhookEvent.UUIDBanRequested(ban),
+                WebhookEvent.UUIDBanRequested(ban, bannedPlayer = apiPlayer(uuid = id.toString())),
             ),
         )
 

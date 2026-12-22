@@ -1,8 +1,8 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.integrity
 
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SecurityAlertSeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityRuleFinding
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityScanLimits
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.InventoryItemReference
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemInspectionContext
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemIntegrityRule
@@ -80,7 +80,7 @@ class InventoryIntegrityScannerTest {
             .single()
 
         assertEquals("item.stack_size_out_of_range", finding.ruleIdentifier)
-        assertEquals(IntegritySeverity.HIGH, finding.severity)
+        assertEquals(SecurityAlertSeverity.high, finding.severity)
         assertEquals("inventory[0]", finding.location)
         assertEquals("minecraft:stone", finding.itemMetadata["material"])
         assertEquals("amount=65,max_stack_size=64", finding.evidence)
@@ -113,7 +113,7 @@ class InventoryIntegrityScannerTest {
     fun `a rule failure does not abort later rules for the same item`() {
         val failingRule = object : ItemIntegrityRule {
             override val identifier = "item.test_failure"
-            override val severity = IntegritySeverity.MEDIUM
+            override val severity = SecurityAlertSeverity.medium
 
             override fun inspect(
                 item: ItemStack,
@@ -139,7 +139,7 @@ class InventoryIntegrityScannerTest {
     fun `finding limits deduplicate repeated rule output and mark the scan incomplete`() {
         val duplicateRule = object : ItemIntegrityRule {
             override val identifier = "item.duplicate"
-            override val severity = IntegritySeverity.MEDIUM
+            override val severity = SecurityAlertSeverity.medium
 
             override fun inspect(
                 item: ItemStack,

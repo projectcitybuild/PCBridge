@@ -5,8 +5,8 @@ import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParserError
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionBatchRequest
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftCommandExecutionAuditStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftCommandExecutionAuditStoreRequestEventsInner
 import kotlinx.coroutines.CancellationException
 import okhttp3.Headers
 import retrofit2.HttpException
@@ -14,14 +14,13 @@ import java.io.IOException
 import java.time.Clock
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toKotlinDuration
 import java.time.Duration as JavaDuration
 
 class CommandExecutionOutboxHandler(
-    private val sendBatch: suspend (CommandExecutionBatchRequest) -> Unit,
+    private val sendBatch: suspend (MinecraftCommandExecutionAuditStoreRequest) -> Unit,
     private val clock: Clock = Clock.systemUTC(),
 ) : OutboxEventHandler {
     override val eventType = EVENT_TYPE
@@ -32,7 +31,7 @@ class CommandExecutionOutboxHandler(
             ?: return OutboxDelivery.PermanentFailure("Stored command execution event is invalid")
 
         return try {
-            sendBatch(CommandExecutionBatchRequest(listOf(commandEvent)))
+            sendBatch(MinecraftCommandExecutionAuditStoreRequest(listOf(commandEvent)))
             OutboxDelivery.Delivered
         } catch (cancellation: CancellationException) {
             throw cancellation
@@ -55,16 +54,14 @@ class CommandExecutionOutboxHandler(
         }
     }
 
-    private fun parseEvent(event: OutboxEvent): CommandExecutionEvent? {
+    private fun parseEvent(event: OutboxEvent): MinecraftCommandExecutionAuditStoreRequestEventsInner? {
         val commandEvent = try {
-            Gson().fromJson(event.payload, CommandExecutionEvent::class.java)
+            Gson().fromJson(event.payload, MinecraftCommandExecutionAuditStoreRequestEventsInner::class.java)
         } catch (_: Exception) {
             return null
         } ?: return null
 
-        return commandEvent.takeIf {
-            runCatching { UUID.fromString(it.id) }.getOrNull() == event.id
-        }
+        return commandEvent.takeIf { it.id == event.id }
     }
 
     private fun Headers.retryAfter(clock: Clock): Duration? {

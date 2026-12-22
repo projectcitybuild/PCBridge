@@ -1,7 +1,9 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.services
 
+import com.google.gson.Gson
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreSecurityAlertRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ServerAlertHttpService
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -31,7 +33,7 @@ class WatchdogAlertOutboxHandlerTest {
     fun `sends the stored payload for inventory and flagged connection alerts`() = runTest {
         listOf(inventoryAlert(), connectionAlert()).forEach { event ->
             assertEquals(OutboxDelivery.Delivered, handler.deliver(event))
-            verify(service).createAlert(event.payload)
+            verify(service).createAlert(Gson().fromJson(event.payload, StoreSecurityAlertRequest::class.java))
         }
     }
 
@@ -60,6 +62,7 @@ class WatchdogAlertOutboxHandlerTest {
             inventoryAlert(evidence = "[]"),
             inventoryAlert(evidence = "{}"),
             inventoryAlert(evidence = """{"findings":{}}"""),
+            inventoryAlert(evidence = """{"findings":["not a finding"]}"""),
         ).forEach { event ->
             assertInstanceOf(OutboxDelivery.PermanentFailure::class.java, handler.deliver(event), event.payload)
         }

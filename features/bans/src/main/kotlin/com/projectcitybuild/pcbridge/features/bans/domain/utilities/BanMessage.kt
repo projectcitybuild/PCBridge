@@ -1,15 +1,18 @@
 package com.projectcitybuild.pcbridge.features.bans.domain.utilities
 
 import com.projectcitybuild.pcbridge.core.l10n.l10n
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.IPBan
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerBan
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.GameIPBan
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBanData
 import com.projectcitybuild.pcbridge.features.bans.domain.data.LocalBan
 import net.kyori.adventure.text.minimessage.MiniMessage
+import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
-fun PlayerBan.toMiniMessage() = l10n.bans.playerBanMessage(
+fun MinecraftPlayerBanData.toMiniMessage() = l10n.bans.playerBanMessage(
     reason?.let { MiniMessage.miniMessage().deserialize(it) },
-    expiresAt?.toString(),
+    // The message shows the UTC date and time without an offset.
+    expiresAt?.let { LocalDateTime.parse(it, DateTimeFormatter.ISO_DATE_TIME).toString() },
 )
 
 fun LocalBan.toMiniMessage() = l10n.bans.playerBanMessage(
@@ -17,4 +20,4 @@ fun LocalBan.toMiniMessage() = l10n.bans.playerBanMessage(
     expiresAt?.atZone(ZoneOffset.UTC)?.toLocalDateTime()?.toString(),
 )
 
-fun IPBan.toMiniMessage() = l10n.bans.ipBanMessage(reason?.let { MiniMessage.miniMessage().deserialize(it) })
+fun GameIPBan.toMiniMessage() = l10n.bans.ipBanMessage(MiniMessage.miniMessage().deserialize(reason))

@@ -1,8 +1,9 @@
 package com.projectcitybuild.pcbridge.features.bans.domain.services
 
-import com.google.gson.JsonParser
+import com.google.gson.Gson
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanStore200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
 import com.projectcitybuild.pcbridge.features.bans.domain.LocalBanStore
 import kotlinx.coroutines.test.runTest
@@ -159,7 +160,10 @@ class BanOutboxHandlerTest {
     }
 
     private suspend fun apiReturns(response: String) {
-        whenever(api.createEvent(any())).thenReturn(JsonParser.parseString(response))
+        whenever(api.createEvent(any())).thenAnswer {
+            // Retrofit reads the response in the same way, and also throws for an incorrect format.
+            Gson().fromJson(response, PlayerBanStore200Response::class.java)
+        }
     }
 
     private fun assertPermanentFailure(

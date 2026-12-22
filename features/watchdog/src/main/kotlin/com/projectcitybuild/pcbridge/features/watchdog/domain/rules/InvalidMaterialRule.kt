@@ -1,14 +1,14 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.rules
 
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SecurityAlertSeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityRuleFinding
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemInspectionContext
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemIntegrityRule
 import org.bukkit.inventory.ItemStack
 
 object InvalidMaterialRule : ItemIntegrityRule {
     override val identifier = "item.invalid_material"
-    override val severity = IntegritySeverity.HIGH
+    override val severity = SecurityAlertSeverity.high
 
     override fun inspect(
         item: ItemStack,

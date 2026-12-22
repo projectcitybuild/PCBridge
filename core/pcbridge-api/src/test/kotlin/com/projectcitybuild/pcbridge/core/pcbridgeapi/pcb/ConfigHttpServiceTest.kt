@@ -29,6 +29,13 @@ class ConfigHttpServiceTest {
                               "website": "https://projectcitybuild.com",
                               "custom": {}
                             },
+                            "motd": null,
+                            "watchdog": {
+                              "item_integrity": {
+                                "invalid_material": {"enabled": false},
+                                "excessive_potion_effect": {"max_amplifier": 3}
+                              }
+                            },
                             "stat_collection_interval_seconds": 30
                           },
                           "version": 7,
@@ -55,6 +62,16 @@ class ConfigHttpServiceTest {
             assertEquals("en-ca", config.config.localization.locale)
             assertEquals("https://projectcitybuild.com", config.config.serverLinks.website)
             assertEquals(30, config.config.statCollectionIntervalSeconds)
+
+            val rules = config.config.watchdog.itemIntegrity
+            assertEquals(false, rules.invalidMaterial.enabled)
+            assertEquals("high", rules.invalidMaterial.severity)
+            assertEquals(3, rules.excessivePotionEffect.maxAmplifier)
+            assertEquals(8, rules.excessivePotionEffect.maxCustomEffects)
+
+            // Values that PCB does not send have the default of the plugin.
+            assertEquals("", config.config.motd)
+            assertEquals(15, config.config.warps.itemsPerPage)
         }
     }
 }

@@ -1,11 +1,12 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.data
 
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SecurityAlertSeverity
 import org.bukkit.inventory.ItemStack
 
 interface ItemIntegrityRule {
     val identifier: String
 
-    val severity: IntegritySeverity
+    val severity: SecurityAlertSeverity
 
     fun inspect(
         item: ItemStack,

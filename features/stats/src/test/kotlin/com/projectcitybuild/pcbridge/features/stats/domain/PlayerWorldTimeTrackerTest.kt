@@ -4,6 +4,7 @@ import org.bukkit.GameMode
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import java.util.UUID
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequestPayloadIncrementsInner.GameMode as ApiGameMode
 
 class PlayerWorldTimeTrackerTest {
     @Test
@@ -20,7 +21,7 @@ class PlayerWorldTimeTrackerTest {
         now = 6_900_000_000L
 
         assertEquals(
-            mapOf(firstWorldUuid.toString() to 3L, secondWorldUuid.toString() to 3L),
+            mapOf(firstWorldUuid to 3L, secondWorldUuid to 3L),
             tracker.takeWholeSeconds().associate { it.worldUuid to it.durationSeconds },
         )
     }
@@ -38,7 +39,7 @@ class PlayerWorldTimeTrackerTest {
         now = 4_000_000_000L
 
         assertEquals(
-            mapOf("survival" to 2L, "creative" to 1L),
+            mapOf(ApiGameMode.survival to 2L, ApiGameMode.creative to 1L),
             tracker.takeWholeSeconds().associate { it.gameMode to it.durationSeconds },
         )
     }

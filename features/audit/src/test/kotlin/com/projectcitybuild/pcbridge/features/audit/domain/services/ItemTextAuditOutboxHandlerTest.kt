@@ -6,8 +6,10 @@ import com.google.gson.JsonParser
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParserError
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.ItemTextAuditEvent
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.ItemTextAuditPlayer
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ItemContentAuditMetadata
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreItemContentAuditRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreItemContentAuditRequest.ContentType
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreItemContentAuditRequestPlayer
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -23,13 +25,13 @@ import java.util.UUID
 class ItemTextAuditOutboxHandlerTest {
     @Test
     fun `delivers the persisted event with an unchanged ID on every attempt`() = runTest {
-        val received = mutableListOf<ItemTextAuditEvent>()
+        val received = mutableListOf<StoreItemContentAuditRequest>()
         val handler = ItemTextAuditOutboxHandler(send = { received += it })
         val event = outboxEvent()
 
         assertEquals(OutboxDelivery.Delivered, handler.deliver(event))
         assertEquals(OutboxDelivery.Delivered, handler.deliver(event))
-        assertEquals(listOf(event.id.toString(), event.id.toString()), received.map { it.eventId })
+        assertEquals(listOf(event.id, event.id), received.map { it.eventId })
     }
 
     @Test
@@ -65,17 +67,17 @@ class ItemTextAuditOutboxHandlerTest {
 
     private fun outboxEvent(): OutboxEvent {
         val id = UUID.fromString("e306d7a8-9194-44c0-9c0d-44d4986311bd")
-        val event = ItemTextAuditEvent(
-            eventId = id.toString(),
+        val event = StoreItemContentAuditRequest(
+            eventId = id,
             occurredAt = "2026-12-01T00:00:00Z",
-            player = ItemTextAuditPlayer(
+            player = StoreItemContentAuditRequestPlayer(
                 uuid = "652a2bc4-e8cd-405d-b7b6-98156ee2dc09",
                 name = "Builder",
             ),
-            contentType = "item_rename",
+            contentType = ContentType.item_rename,
             content = "Named item",
             textFields = mapOf("item.custom_name" to "Named item"),
-            metadata = JsonObject().apply { addProperty("item_type", "STONE") },
+            metadata = ItemContentAuditMetadata(itemType = "STONE"),
         )
         return OutboxEvent(
             id = id,

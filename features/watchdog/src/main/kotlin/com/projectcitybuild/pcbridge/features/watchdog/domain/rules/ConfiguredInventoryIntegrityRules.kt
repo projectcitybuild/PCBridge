@@ -1,8 +1,8 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.rules
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKeyValues
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SecurityAlertSeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityRuleFinding
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemInspectionContext
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemIntegrityRule
 import org.bukkit.inventory.ItemStack
@@ -11,7 +11,7 @@ import java.util.logging.Logger
 internal class ConfiguredInventoryIntegrityRule(
     private val delegate: ItemIntegrityRule,
     private val enabled: Boolean,
-    override val severity: IntegritySeverity,
+    override val severity: SecurityAlertSeverity,
 ) : ItemIntegrityRule {
     override val identifier: String
         get() = delegate.identifier
@@ -69,17 +69,17 @@ private fun configuredRule(
 
 internal fun parseIntegritySeverity(
     value: String?,
-    default: IntegritySeverity,
+    default: SecurityAlertSeverity,
     logger: Logger,
-): IntegritySeverity {
-    val severity = value?.uppercase()?.let {
+): SecurityAlertSeverity {
+    val severity = value?.lowercase()?.let {
         try {
-            IntegritySeverity.valueOf(it)
+            SecurityAlertSeverity.valueOf(it)
         } catch (_: IllegalArgumentException) {
             null
         }
     }
     if (severity != null) return severity
-    logger.warning("Ignoring unknown watchdog integrity rule severity '$value'; using ${default.wireValue()}.")
+    logger.warning("Ignoring unknown watchdog integrity rule severity '$value'; using ${default.value}.")
     return default
 }

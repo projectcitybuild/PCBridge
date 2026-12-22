@@ -3,8 +3,8 @@ package com.projectcitybuild.pcbridge.runtime.connection.listeners
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PlayerData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
+import com.projectcitybuild.pcbridge.core.testsupport.apiPlayerData
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionPreAuthorizationCheck
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
@@ -52,8 +52,8 @@ class AuthorizeConnectionListenerTest {
 
     @Test
     fun `permits an authorized player with their data`() = runTest {
-        val playerData = PlayerData()
-        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(Authorization(player = playerData))
+        val playerData = apiPlayerData()
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = playerData))
 
         listener().handle(event)
 
@@ -85,13 +85,13 @@ class AuthorizeConnectionListenerTest {
     @Test
     fun `denies a player whom a middleware denies`() = runTest {
         val reason = Component.text("Banned")
-        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(Authorization())
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = null))
         middlewareChain.register(
             object : ConnectionMiddleware {
                 override suspend fun handle(
                     uuid: UUID,
                     ip: InetAddress,
-                    authorization: Authorization,
+                    authorization: MinecraftConnectionAuthData,
                 ) = ConnectionResult.Denied(reason)
             },
         )

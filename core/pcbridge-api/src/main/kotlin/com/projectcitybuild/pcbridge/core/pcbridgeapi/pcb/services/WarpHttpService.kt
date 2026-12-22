@@ -1,7 +1,9 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services
 
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.toDomain
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpUpdateRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.toPaginatedList
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,19 +19,19 @@ class WarpHttpService(
     ) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().getWarps(page, size)
-        }.toDomain()
+        }.toPaginatedList()
     }
 
     suspend fun all() = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().getAllWarps()
-        }.map { it.toDomain() }
+        }
     }
 
     suspend fun get(id: Int) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().getWarp(id)
-        }?.toDomain()
+        }
     }
 
     suspend fun create(
@@ -43,15 +45,17 @@ class WarpHttpService(
     ) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().createWarp(
-                name = name,
-                world = world,
-                x = x,
-                y = y,
-                z = z,
-                pitch = pitch,
-                yaw = yaw,
+                MinecraftWarpStoreRequest(
+                    name = name,
+                    world = world,
+                    x = x,
+                    y = y,
+                    z = z,
+                    pitch = pitch.toDouble(),
+                    yaw = yaw.toDouble(),
+                ),
             )
-        }.toDomain()
+        }
     }
 
     suspend fun update(
@@ -66,16 +70,18 @@ class WarpHttpService(
     ) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().updateWarp(
-                id = id,
-                name = name,
-                world = world,
-                x = x,
-                y = y,
-                z = z,
-                pitch = pitch,
-                yaw = yaw,
+                id,
+                MinecraftWarpUpdateRequest(
+                    name = name,
+                    world = world,
+                    x = x,
+                    y = y,
+                    z = z,
+                    pitch = pitch.toDouble(),
+                    yaw = yaw.toDouble(),
+                ),
             )
-        }.toDomain()
+        }
     }
 
     suspend fun delete(id: Int) = withContext(Dispatchers.IO) {

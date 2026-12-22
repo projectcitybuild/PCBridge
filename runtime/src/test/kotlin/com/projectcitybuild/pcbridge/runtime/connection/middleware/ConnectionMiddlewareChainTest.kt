@@ -1,6 +1,6 @@
 package com.projectcitybuild.pcbridge.runtime.connection.middleware
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
 import kotlinx.coroutines.test.runTest
 import net.kyori.adventure.text.Component
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -13,14 +13,14 @@ class ConnectionMiddlewareChainTest {
         override suspend fun handle(
             uuid: UUID,
             ip: InetAddress,
-            authorization: Authorization,
+            authorization: MinecraftConnectionAuthData,
         ) = result
     }
 
     private suspend fun pipe(vararg results: ConnectionResult): ConnectionResult {
         val chain = ConnectionMiddlewareChain()
         chain.register(*results.map(::middleware).toTypedArray())
-        return chain.pipe(UUID.randomUUID(), InetAddress.getLoopbackAddress(), Authorization())
+        return chain.pipe(UUID.randomUUID(), InetAddress.getLoopbackAddress(), MinecraftConnectionAuthData(bans = null, player = null))
     }
 
     @Test

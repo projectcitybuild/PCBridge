@@ -54,7 +54,7 @@ class BanWebhookListener(
         if (webhook !is WebhookEvent.UUIDBanRequested) return@tracedSync
 
         val ban = webhook.ban
-        val bannedPlayer = ban.bannedPlayer
+        val bannedPlayer = webhook.bannedPlayer
         if (bannedPlayer == null) {
             logSync.info { "Skipping ban fulfillment, ban had no player data" }
             return@tracedSync

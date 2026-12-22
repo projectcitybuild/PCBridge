@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.features.builds.domain.repositories
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Build
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.BuildHttpService
 import com.projectcitybuild.pcbridge.core.utils.Trie
 import com.projectcitybuild.pcbridge.features.builds.domain.data.EditableBuildField
@@ -20,7 +20,7 @@ class BuildRepository(
                 initial.keys.forEach { insert(it) }
             }
 
-        fun put(build: Build) {
+        fun put(build: MinecraftBuildData) {
             map[build.name] = build.id
             names.insert(build.name)
         }
@@ -60,14 +60,14 @@ class BuildRepository(
             .associateBy({ it.name }, { it.id })
             .also { cache = IdMap(it) }
 
-    suspend fun all(page: Int = 1): PaginatedList<Build> {
+    suspend fun all(page: Int = 1): PaginatedList<MinecraftBuildData> {
         return buildHttpService.all(
             page = page,
             size = 10,
         )
     }
 
-    suspend fun get(name: String): Build? {
+    suspend fun get(name: String): MinecraftBuildData? {
         if (cache == null) {
             fetchIdMap()
         }
@@ -87,7 +87,7 @@ class BuildRepository(
         world: String,
         location: Location,
         player: Player,
-    ): Build {
+    ): MinecraftBuildData {
         val build =
             buildHttpService.create(
                 playerUUID = player.uniqueId,
@@ -109,7 +109,7 @@ class BuildRepository(
         world: String,
         location: Location,
         player: Player,
-    ): Build {
+    ): MinecraftBuildData {
         if (cache == null) {
             fetchIdMap()
         }
@@ -147,7 +147,7 @@ class BuildRepository(
     suspend fun vote(
         name: String,
         player: Player,
-    ): Build {
+    ): MinecraftBuildData {
         if (cache == null) {
             fetchIdMap()
         }
@@ -162,7 +162,7 @@ class BuildRepository(
     suspend fun unvote(
         name: String,
         player: Player,
-    ): Build {
+    ): MinecraftBuildData {
         if (cache == null) {
             fetchIdMap()
         }
@@ -179,7 +179,7 @@ class BuildRepository(
         player: Player,
         field: EditableBuildField,
         value: String,
-    ): Build {
+    ): MinecraftBuildData {
         val build =
             buildHttpService.set(
                 id = id,

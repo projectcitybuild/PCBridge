@@ -1,8 +1,8 @@
 package com.projectcitybuild.pcbridge.features.chatbadge.hooks.listeners
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Badge
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKeyValues
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
 import com.projectcitybuild.pcbridge.features.chatbadge.domain.repositories.ChatBadgeRepository
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfigUpdatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
@@ -64,7 +64,7 @@ class ChatBadgeInvalidateListenerTest {
         listener.onPlayerStateUpdated(
             PlayerStateUpdatedEvent(
                 prevState = playerSession(emptyList()),
-                state = playerSession(listOf(com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Badge("Builder", "◆"))),
+                state = playerSession(listOf(MinecraftConnectionBadgeData("Builder", "◆"))),
                 playerUUID = playerUuid,
             ),
         )
@@ -75,7 +75,7 @@ class ChatBadgeInvalidateListenerTest {
     @Test
     fun `keeps cached badges when a player's badge list is unchanged`() {
         val playerUuid = UUID.randomUUID()
-        val badges = listOf(com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Badge("Builder", "◆"))
+        val badges = listOf(MinecraftConnectionBadgeData("Builder", "◆"))
 
         listener.onPlayerStateUpdated(
             PlayerStateUpdatedEvent(
@@ -104,9 +104,8 @@ class ChatBadgeInvalidateListenerTest {
             ),
     )
 
-    private fun playerSession(badges: List<Badge>) =
-        PlayerSession(
-            synced = PlayerSyncedState.Valid(badges = badges),
-            connectedAt = LocalDateTime.MIN,
-        )
+    private fun playerSession(badges: List<MinecraftConnectionBadgeData>) = PlayerSession(
+        synced = PlayerSyncedState.Valid(badges = badges),
+        connectedAt = LocalDateTime.MIN,
+    )
 }

@@ -1,8 +1,8 @@
 package com.projectcitybuild.pcbridge.features.builds.domain.repositories
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Build
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildNameIndex200ResponseInner
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.BuildHttpService
+import com.projectcitybuild.pcbridge.core.testsupport.apiBuild
 import com.projectcitybuild.pcbridge.features.builds.domain.data.EditableBuildField
 import kotlinx.coroutines.test.runTest
 import org.bukkit.entity.Player
@@ -13,7 +13,6 @@ import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.io.IOException
-import java.time.LocalDateTime
 import java.util.UUID
 
 class BuildRepositoryTest {
@@ -72,20 +71,5 @@ class BuildRepositoryTest {
     private fun build(
         id: Int,
         name: String,
-    ) = Build(
-        id = id,
-        name = name,
-        description = null,
-        lore = null,
-        votes = 0,
-        world = "world",
-        x = 0.0,
-        y = 0.0,
-        z = 0.0,
-        pitch = 0f,
-        yaw = 0f,
-        createdAt = LocalDateTime.MIN,
-        updatedAt = LocalDateTime.MIN,
-        player = null,
-    )
+    ) = apiBuild(id = id, name = name)
 }

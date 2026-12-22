@@ -2,7 +2,7 @@ package com.projectcitybuild.pcbridge.features.pim.domain.services
 
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
 import com.projectcitybuild.pcbridge.core.l10n.l10n
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.HttpOpElevation
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerOpElevation
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.OpElevateHttpService
 import com.projectcitybuild.pcbridge.features.pim.FakeMinecraftDispatcher
 import com.projectcitybuild.pcbridge.features.pim.domain.repositories.OpElevationRepository
@@ -225,12 +225,12 @@ class OpElevationServiceTest {
     private suspend fun TestScope.grantsOpFor(duration: Duration) {
         val clock = virtualClock()
         whenever(http.grant(any(), any())).thenAnswer {
-            HttpOpElevation(
+            PlayerOpElevation(
                 id = 1,
                 playerId = 1,
                 reason = "maintenance",
-                startedAt = clock.instant(),
-                endedAt = clock.instant().plus(duration.toJavaDuration()),
+                startedAt = clock.instant().toString(),
+                endedAt = clock.instant().plus(duration.toJavaDuration()).toString(),
             )
         }
     }

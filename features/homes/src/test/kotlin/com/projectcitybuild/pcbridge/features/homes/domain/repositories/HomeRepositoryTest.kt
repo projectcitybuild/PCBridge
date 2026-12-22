@@ -1,8 +1,8 @@
 package com.projectcitybuild.pcbridge.features.homes.domain.repositories
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Home
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildNameIndex200ResponseInner
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerHomeNameIndex200ResponseInner
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.HomeHttpService
+import com.projectcitybuild.pcbridge.core.testsupport.apiHome
 import kotlinx.coroutines.test.runTest
 import org.bukkit.Location
 import org.bukkit.World
@@ -17,7 +17,6 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.IOException
-import java.time.LocalDateTime
 import java.util.UUID
 
 class HomeRepositoryTest {
@@ -68,8 +67,8 @@ class HomeRepositoryTest {
                 x = original.x,
                 y = original.y,
                 z = original.z,
-                pitch = original.pitch,
-                yaw = original.yaw,
+                pitch = original.pitch.toFloat(),
+                yaw = original.yaw.toFloat(),
             ),
         ).thenReturn(original.copy(name = "Lodge"))
         repository.names(owner.uniqueId)
@@ -99,7 +98,7 @@ class HomeRepositoryTest {
         vararg homes: Pair<Int, String>,
     ) {
         whenever(service.names(player.uniqueId))
-            .thenReturn(homes.map { (id, name) -> MinecraftBuildNameIndex200ResponseInner(id, name) })
+            .thenReturn(homes.map { (id, name) -> MinecraftPlayerHomeNameIndex200ResponseInner(id, name) })
             .thenThrow(IllegalStateException("Expected cached home names"))
     }
 
@@ -114,5 +113,5 @@ class HomeRepositoryTest {
     private fun home(
         id: Int,
         name: String,
-    ) = Home(id, name, "nether", 10.0, 70.0, -5.0, 15f, 45f, LocalDateTime.MIN, LocalDateTime.MIN)
+    ) = apiHome(id = id, name = name, world = "nether")
 }

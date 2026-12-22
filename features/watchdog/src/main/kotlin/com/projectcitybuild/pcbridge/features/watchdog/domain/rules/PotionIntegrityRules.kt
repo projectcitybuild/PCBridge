@@ -1,8 +1,8 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.rules
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKeyValues
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.SecurityAlertSeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegrityRuleFinding
-import com.projectcitybuild.pcbridge.features.watchdog.domain.data.IntegritySeverity
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemInspectionContext
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.ItemIntegrityRule
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.PotionEffectInspection
@@ -11,7 +11,7 @@ import org.bukkit.inventory.ItemStack
 import java.util.logging.Logger
 
 internal class InvalidPotionBaseTypeRule(
-    override val severity: IntegritySeverity = IntegritySeverity.HIGH,
+    override val severity: SecurityAlertSeverity = SecurityAlertSeverity.high,
 ) : ItemIntegrityRule {
     override val identifier = "item.invalid_potion_base_type"
 
@@ -56,7 +56,7 @@ internal class InvalidPotionBaseTypeRule(
 }
 
 internal class InvalidPotionEffectRule(
-    override val severity: IntegritySeverity = IntegritySeverity.HIGH,
+    override val severity: SecurityAlertSeverity = SecurityAlertSeverity.high,
 ) : ItemIntegrityRule {
     override val identifier = "item.invalid_potion_effect"
 
@@ -104,7 +104,7 @@ internal class ExcessivePotionEffectRule(
     private val maximumDurationTicks: Int = 720_000,
     private val maximumCustomEffects: Int = 8,
     private val maximumTotalEffects: Int? = null,
-    override val severity: IntegritySeverity = IntegritySeverity.HIGH,
+    override val severity: SecurityAlertSeverity = SecurityAlertSeverity.high,
 ) : ItemIntegrityRule {
     override val identifier = "item.excessive_potion_effect"
 
@@ -181,7 +181,7 @@ internal class ExcessivePotionEffectRule(
 
 internal class IncompatiblePotionEffectsRule(
     private val configuredPairs: List<RemoteConfigKeyValues.PotionEffectPair>,
-    override val severity: IntegritySeverity = IntegritySeverity.MEDIUM,
+    override val severity: SecurityAlertSeverity = SecurityAlertSeverity.medium,
 ) : ItemIntegrityRule {
     override val identifier = "item.incompatible_potion_effects"
 
@@ -220,7 +220,7 @@ internal class IncompatiblePotionEffectsRule(
 }
 
 internal class InvalidPotionMaterialRule(
-    override val severity: IntegritySeverity = IntegritySeverity.HIGH,
+    override val severity: SecurityAlertSeverity = SecurityAlertSeverity.high,
 ) : ItemIntegrityRule {
     override val identifier = "item.invalid_potion_material"
 
@@ -264,7 +264,7 @@ internal fun potionIntegrityRules(
         ?.let {
             add(
                 InvalidPotionBaseTypeRule(
-                    severity = parseIntegritySeverity(it.severity, IntegritySeverity.HIGH, logger),
+                    severity = parseIntegritySeverity(it.severity, SecurityAlertSeverity.high, logger),
                 ),
             )
         }
@@ -273,7 +273,7 @@ internal fun potionIntegrityRules(
         ?.let {
             add(
                 InvalidPotionEffectRule(
-                    severity = parseIntegritySeverity(it.severity, IntegritySeverity.HIGH, logger),
+                    severity = parseIntegritySeverity(it.severity, SecurityAlertSeverity.high, logger),
                 ),
             )
         }
@@ -307,7 +307,7 @@ internal fun potionIntegrityRules(
                     maximumDurationTicks = maximumDuration,
                     maximumCustomEffects = maximumCustomEffects,
                     maximumTotalEffects = maximumTotalEffects,
-                    severity = parseIntegritySeverity(policy.severity, IntegritySeverity.HIGH, logger),
+                    severity = parseIntegritySeverity(policy.severity, SecurityAlertSeverity.high, logger),
                 ),
             )
         }
@@ -317,7 +317,7 @@ internal fun potionIntegrityRules(
             add(
                 IncompatiblePotionEffectsRule(
                     configuredPairs = it.forbiddenPairs,
-                    severity = parseIntegritySeverity(it.severity, IntegritySeverity.MEDIUM, logger),
+                    severity = parseIntegritySeverity(it.severity, SecurityAlertSeverity.medium, logger),
                 ),
             )
         }
@@ -326,7 +326,7 @@ internal fun potionIntegrityRules(
         ?.let {
             add(
                 InvalidPotionMaterialRule(
-                    severity = parseIntegritySeverity(it.severity, IntegritySeverity.HIGH, logger),
+                    severity = parseIntegritySeverity(it.severity, SecurityAlertSeverity.high, logger),
                 ),
             )
         }

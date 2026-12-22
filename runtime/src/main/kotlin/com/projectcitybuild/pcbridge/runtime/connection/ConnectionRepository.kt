@@ -1,6 +1,6 @@
 package com.projectcitybuild.pcbridge.runtime.connection
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ConnectionHttpService
 import org.bukkit.Location
 import java.net.InetAddress
@@ -12,7 +12,7 @@ class ConnectionRepository(
     suspend fun auth(
         uuid: UUID,
         ip: InetAddress?,
-    ): Authorization = httpService.auth(
+    ): MinecraftConnectionAuthData = httpService.auth(
         playerUUID = uuid,
         ip = ip?.hostAddress,
     )

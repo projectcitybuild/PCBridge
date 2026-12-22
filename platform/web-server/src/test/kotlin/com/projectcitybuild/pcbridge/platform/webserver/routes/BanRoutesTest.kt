@@ -11,7 +11,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import java.time.LocalDateTime
 
 class BanRoutesTest {
     private val received = mutableListOf<WebhookEvent>()
@@ -37,10 +36,10 @@ class BanRoutesTest {
         }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        val ban = (received.single() as WebhookEvent.UUIDBanRequested).ban
-        assertEquals("069a79f444e94726a5befca90e38aaf5", ban.bannedPlayer?.uuid)
-        assertEquals("griefing", ban.reason)
-        assertEquals(LocalDateTime.parse("2026-12-28T12:30:00"), ban.expiresAt)
+        val event = received.single() as WebhookEvent.UUIDBanRequested
+        assertEquals("069a79f444e94726a5befca90e38aaf5", event.bannedPlayer?.uuid)
+        assertEquals("griefing", event.ban.reason)
+        assertEquals("2026-12-28T12:30:00.000000Z", event.ban.expiresAt)
     }
 
     @Test

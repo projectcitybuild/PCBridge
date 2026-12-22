@@ -1,15 +1,13 @@
 package com.projectcitybuild.pcbridge.features.bans.domain.actions
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Bans
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBansData
 import com.projectcitybuild.pcbridge.features.bans.domain.Stubs
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.time.LocalDate
-import java.time.ZoneId
 
 class CheckBanTest {
     private lateinit var useCase: CheckBan
@@ -24,7 +22,7 @@ class CheckBanTest {
         runTest {
             val ban = Stubs.playerBan()
             val result = useCase.check(
-                Authorization(bans = Bans(uuid = ban)),
+                MinecraftConnectionAuthData(bans = MinecraftConnectionBansData(uuid = ban, ip = null), player = null),
             )
             assertEquals(CheckBan.Ban.UUID(ban), result)
         }
@@ -33,13 +31,10 @@ class CheckBanTest {
     fun `should not deny if player ban is inactive`() =
         runTest {
             val ban = Stubs.playerBan().copy(
-                unbannedAt = LocalDate
-                    .now()
-                    .atStartOfDay(ZoneId.systemDefault())
-                    .toLocalDateTime(),
+                unbannedAt = "2024-01-02T00:00:00.000000Z",
             )
             val result = useCase.check(
-                Authorization(bans = Bans(uuid = ban)),
+                MinecraftConnectionAuthData(bans = MinecraftConnectionBansData(uuid = ban, ip = null), player = null),
             )
             assertNull(result)
         }
@@ -50,7 +45,7 @@ class CheckBanTest {
             val ban = Stubs.ipBan()
             val result =
                 useCase.check(
-                    Authorization(bans = Bans(ip = ban)),
+                    MinecraftConnectionAuthData(bans = MinecraftConnectionBansData(uuid = null, ip = ban), player = null),
                 )
             assertEquals(CheckBan.Ban.IP(ban), result)
         }
@@ -60,11 +55,11 @@ class CheckBanTest {
         runTest {
             val ban =
                 Stubs.ipBan().copy(
-                    unbannedAt = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toLocalDateTime(),
+                    unbannedAt = "2024-01-02T00:00:00.000000Z",
                 )
             val result =
                 useCase.check(
-                    Authorization(bans = Bans(ip = ban)),
+                    MinecraftConnectionAuthData(bans = MinecraftConnectionBansData(uuid = null, ip = ban), player = null),
                 )
             assertNull(result)
         }
@@ -74,7 +69,7 @@ class CheckBanTest {
         runTest {
             val result =
                 useCase.check(
-                    Authorization(bans = null),
+                    MinecraftConnectionAuthData(bans = null, player = null),
                 )
             assertNull(result)
         }

@@ -6,7 +6,7 @@ import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParserError
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.ItemTextAuditEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreItemContentAuditRequest
 import kotlinx.coroutines.CancellationException
 import okhttp3.Headers
 import retrofit2.HttpException
@@ -21,7 +21,7 @@ import kotlin.time.toKotlinDuration
 import java.time.Duration as JavaDuration
 
 class ItemTextAuditOutboxHandler(
-    private val send: suspend (ItemTextAuditEvent) -> Unit,
+    private val send: suspend (StoreItemContentAuditRequest) -> Unit,
     private val clock: Clock = Clock.systemUTC(),
 ) : OutboxEventHandler {
     override val eventType = EVENT_TYPE
@@ -54,7 +54,7 @@ class ItemTextAuditOutboxHandler(
         }
     }
 
-    private fun parseEvent(event: OutboxEvent): ItemTextAuditEvent? {
+    private fun parseEvent(event: OutboxEvent): StoreItemContentAuditRequest? {
         val json = runCatching { JsonParser.parseString(event.payload) }
             .getOrNull()
             ?.takeIf { it.isJsonObject }
@@ -81,7 +81,7 @@ class ItemTextAuditOutboxHandler(
         }
 
         return runCatching {
-            Gson().fromJson(json, ItemTextAuditEvent::class.java)
+            Gson().fromJson(json, StoreItemContentAuditRequest::class.java)
         }.getOrNull()
     }
 

@@ -3,8 +3,10 @@ package com.projectcitybuild.pcbridge.features.audit.domain.services
 import com.google.gson.Gson
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionBatchRequest
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.CommandActorType
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.CommandExecutionOutcome
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftCommandExecutionAuditStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftCommandExecutionAuditStoreRequestEventsInner
 import kotlinx.coroutines.test.runTest
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -20,14 +22,14 @@ import java.util.UUID
 class CommandExecutionOutboxHandlerTest {
     @Test
     fun `delivers the persisted command event as a single event batch`() = runTest {
-        var delivered: CommandExecutionBatchRequest? = null
+        var delivered: MinecraftCommandExecutionAuditStoreRequest? = null
         val handler = CommandExecutionOutboxHandler(
             sendBatch = { request -> delivered = request },
         )
         val event = outboxEvent()
 
         assertEquals(OutboxDelivery.Delivered, handler.deliver(event))
-        assertEquals(event.id.toString(), delivered?.events?.single()?.id)
+        assertEquals(event.id, delivered?.events?.single()?.id)
     }
 
     @Test
@@ -58,15 +60,15 @@ class CommandExecutionOutboxHandlerTest {
 
     private fun outboxEvent(): OutboxEvent {
         val eventId = UUID.randomUUID()
-        val commandEvent = CommandExecutionEvent(
-            id = eventId.toString(),
-            playerUUID = null,
+        val commandEvent = MinecraftCommandExecutionAuditStoreRequestEventsInner(
+            id = eventId,
+            playerUuid = null,
             elevationId = null,
-            actorType = "console",
+            actorType = CommandActorType.console,
             commandRoot = "list",
             commandInput = "list",
             wasOp = false,
-            outcome = "unknown",
+            outcome = CommandExecutionOutcome.unknown,
             createdAt = Instant.EPOCH.toString(),
         )
         return OutboxEvent(

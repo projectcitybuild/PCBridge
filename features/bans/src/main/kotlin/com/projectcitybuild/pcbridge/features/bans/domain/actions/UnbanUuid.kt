@@ -1,7 +1,9 @@
 package com.projectcitybuild.pcbridge.features.bans.domain.actions
 
-import com.google.gson.JsonObject
+import com.google.gson.Gson
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanStoreRequestPayload
 import com.projectcitybuild.pcbridge.features.bans.bansTracer
 import com.projectcitybuild.pcbridge.features.bans.domain.LocalBanStore
 import com.projectcitybuild.pcbridge.features.bans.domain.data.LocalBan
@@ -35,23 +37,23 @@ class UnbanUuid(
             playerAlias = playerAlias,
             unbannedAt = unbannedAt,
         ) { ban ->
-            val payload = JsonObject().apply {
-                addProperty("banned_uuid", ban.playerUuid.toString())
-                addProperty("banned_alias", ban.playerAlias)
-                addProperty("unbanner_uuid", unbannerUuid?.toString())
-                addProperty("unbanner_alias", unbannerAlias)
-                addProperty("unbanned_at", unbannedAt.toString())
-                addProperty("state_version", ban.stateVersion)
-            }
             OutboxEvent(
                 id = eventId,
                 eventType = BAN_UNBAN_EVENT_TYPE,
-                payload = JsonObject()
-                    .apply {
-                        addProperty("event_id", eventId.toString())
-                        addProperty("event_type", BAN_UNBAN_EVENT_TYPE)
-                        add("payload", payload)
-                    }.toString(),
+                payload = Gson().toJson(
+                    PlayerBanStoreRequest(
+                        eventId = eventId,
+                        eventType = PlayerBanStoreRequest.EventType.banPeriodUnban,
+                        payload = PlayerBanStoreRequestPayload(
+                            bannedUuid = ban.playerUuid,
+                            bannedAlias = ban.playerAlias,
+                            unbannerUuid = unbannerUuid,
+                            unbannerAlias = unbannerAlias,
+                            unbannedAt = unbannedAt.toString(),
+                            stateVersion = ban.stateVersion,
+                        ),
+                    ),
+                ),
                 payloadVersion = 1,
                 createdAt = unbannedAt,
                 nextAttemptAt = unbannedAt,

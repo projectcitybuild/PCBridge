@@ -1,9 +1,10 @@
 package com.projectcitybuild.pcbridge.features.audit.domain.services
 
-import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ItemContentAuditMetadata
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreItemContentAuditRequest.ContentType
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -26,12 +27,14 @@ class ItemTextAuditServiceTest {
     private val service = ItemTextAuditService(outbox, Clock.fixed(now, ZoneOffset.UTC))
     private val builder = UUID.randomUUID()
     private val otherBuilder = UUID.randomUUID()
+    private val overworld = UUID.randomUUID()
+    private val nether = UUID.randomUUID()
 
     @Test
     fun `stored payload identifies the event, player and text`() = runTest {
         val event = record(
             player = builder,
-            contentType = "sign",
+            contentType = ContentType.sign,
             metadata = signAt(x = 1),
             textFields = mapOf("sign.lines[0]" to "Welcome"),
         )
@@ -47,10 +50,10 @@ class ItemTextAuditServiceTest {
 
     @Test
     fun `edits of one sign replace each other, but edits of other signs do not`() = runTest {
-        val first = record(builder, "sign", signAt(x = 1))
-        val sameSign = record(otherBuilder, "sign", signAt(x = 1))
-        val otherSign = record(builder, "sign", signAt(x = 2))
-        val otherWorld = record(builder, "sign", signAt(x = 1, world = "nether"))
+        val first = record(builder, ContentType.sign, signAt(x = 1))
+        val sameSign = record(otherBuilder, ContentType.sign, signAt(x = 1))
+        val otherSign = record(builder, ContentType.sign, signAt(x = 2))
+        val otherWorld = record(builder, ContentType.sign, signAt(x = 1, world = nether))
 
         assertNotNull(first.coalescingKey)
         assertEquals(first.coalescingKey, sameSign.coalescingKey)
@@ -61,9 +64,9 @@ class ItemTextAuditServiceTest {
 
     @Test
     fun `book edits of one player replace each other, but edits of other players do not`() = runTest {
-        val first = record(builder, "book")
-        val samePlayer = record(builder, "book")
-        val otherPlayer = record(otherBuilder, "book")
+        val first = record(builder, ContentType.book)
+        val samePlayer = record(builder, ContentType.book)
+        val otherPlayer = record(otherBuilder, ContentType.book)
 
         assertNotNull(first.coalescingKey)
         assertEquals(first.coalescingKey, samePlayer.coalescingKey)
@@ -73,14 +76,14 @@ class ItemTextAuditServiceTest {
 
     @Test
     fun `events that do not identify one object are never replaced`() = runTest {
-        assertNull(record(builder, "item_rename").coalescingKey)
-        assertNull(record(builder, "sign", metadata = JsonObject()).coalescingKey)
+        assertNull(record(builder, ContentType.item_rename).coalescingKey)
+        assertNull(record(builder, ContentType.sign, metadata = ItemContentAuditMetadata()).coalescingKey)
     }
 
     private suspend fun record(
         player: UUID,
-        contentType: String,
-        metadata: JsonObject = JsonObject(),
+        contentType: ContentType,
+        metadata: ItemContentAuditMetadata = ItemContentAuditMetadata(),
         textFields: Map<String, String> = emptyMap(),
     ): OutboxEvent {
         service.record(
@@ -98,11 +101,11 @@ class ItemTextAuditServiceTest {
 
     private fun signAt(
         x: Int,
-        world: String = "overworld",
-    ) = JsonObject().apply {
-        addProperty("world_uuid", world)
-        addProperty("x", x)
-        addProperty("y", 64)
-        addProperty("z", 3)
-    }
+        world: UUID = overworld,
+    ) = ItemContentAuditMetadata(
+        worldUuid = world,
+        x = x.toDouble(),
+        y = 64.0,
+        z = 3.0,
+    )
 }

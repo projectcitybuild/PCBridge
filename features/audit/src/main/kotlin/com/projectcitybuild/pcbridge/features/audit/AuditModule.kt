@@ -5,7 +5,7 @@ import com.projectcitybuild.pcbridge.core.filestorage.JsonFileStorage
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftCommandExecutionAuditStoreRequestEventsInner
 import com.projectcitybuild.pcbridge.features.audit.commands.hooks.CommandBlockAuditSuppression
 import com.projectcitybuild.pcbridge.features.audit.commands.hooks.CommandExecutionAuditListener
 import com.projectcitybuild.pcbridge.features.audit.domain.services.CommandExecutionAuditService
@@ -50,7 +50,7 @@ val auditModule =
         single {
             val plugin = get<JavaPlugin>()
             val storage = JsonFileStorage(
-                typeToken = object : TypeToken<List<CommandExecutionEvent>>() {},
+                typeToken = object : TypeToken<List<MinecraftCommandExecutionAuditStoreRequestEventsInner>>() {},
             )
             CommandExecutionAuditService(
                 outboxFile = plugin.dataFolder.resolve("command-execution-outbox.json"),

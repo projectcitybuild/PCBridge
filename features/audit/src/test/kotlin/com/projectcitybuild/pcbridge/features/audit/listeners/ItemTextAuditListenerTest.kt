@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.features.audit.listeners
 
-import com.google.gson.JsonObject
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ItemContentAuditMetadata
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreItemContentAuditRequest.ContentType
 import com.projectcitybuild.pcbridge.features.audit.domain.services.ItemTextAuditService
 import com.projectcitybuild.pcbridge.features.building.domain.data.ItemRenamedEvent
 import kotlinx.coroutines.test.runTest
@@ -48,17 +49,17 @@ class ItemTextAuditListenerTest {
         verify(auditService).record(
             player.uniqueId,
             player.name,
-            "sign",
+            ContentType.sign,
             "Welcome\nBuilders",
             mapOf(
                 "sign.lines[0]" to "Welcome",
                 "sign.lines[1]" to "Builders",
             ),
-            JsonObject().apply {
-                addProperty("x", 2.0)
-                addProperty("y", 64.0)
-                addProperty("z", 3.0)
-            },
+            ItemContentAuditMetadata(
+                x = 2.0,
+                y = 64.0,
+                z = 3.0,
+            ),
         )
     }
 
@@ -81,7 +82,7 @@ class ItemTextAuditListenerTest {
         verify(auditService).record(
             player.uniqueId,
             player.name,
-            "book",
+            ContentType.book,
             "Current page\nSecond page",
             mapOf(
                 "book.pages[0]" to "Current page",
@@ -89,11 +90,11 @@ class ItemTextAuditListenerTest {
                 "book.title" to "Field notes",
                 "book.author" to "Builder",
             ),
-            JsonObject().apply {
-                addProperty("page_count", 2)
-                addProperty("title", "Field notes")
-                addProperty("author", "Builder")
-            },
+            ItemContentAuditMetadata(
+                pageCount = 2,
+                title = "Field notes",
+                author = "Builder",
+            ),
         )
     }
 
@@ -109,13 +110,13 @@ class ItemTextAuditListenerTest {
         verify(auditService).record(
             player.uniqueId,
             player.name,
-            "item_rename",
+            ContentType.item_rename,
             "Stone stack",
             mapOf("item.custom_name" to "Stone stack"),
-            JsonObject().apply {
-                addProperty("item_type", "STONE")
-                addProperty("quantity", 3)
-            },
+            ItemContentAuditMetadata(
+                itemType = "STONE",
+                quantity = 3,
+            ),
         )
     }
 
@@ -173,13 +174,13 @@ class ItemTextAuditListenerTest {
         verify(auditService).record(
             player.uniqueId,
             player.name,
-            "item_rename",
+            ContentType.item_rename,
             "Named item",
             mapOf("item.custom_name" to "Named item"),
-            JsonObject().apply {
-                addProperty("item_type", "STONE")
-                addProperty("quantity", 1)
-            },
+            ItemContentAuditMetadata(
+                itemType = "STONE",
+                quantity = 1,
+            ),
         )
 
         val nonPlayerEvent = mock(InventoryClickEvent::class.java)

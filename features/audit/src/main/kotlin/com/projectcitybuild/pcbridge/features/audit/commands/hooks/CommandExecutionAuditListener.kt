@@ -1,6 +1,8 @@
 package com.projectcitybuild.pcbridge.features.audit.commands.hooks
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.CommandActorType
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.CommandExecutionOutcome
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftCommandExecutionAuditStoreRequestEventsInner
 import com.projectcitybuild.pcbridge.features.audit.domain.services.CommandExecutionAuditService
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import org.bukkit.command.BlockCommandSender
@@ -69,32 +71,32 @@ class CommandExecutionAuditListener(
                 ?.id
         }
         auditService.record(
-            CommandExecutionEvent(
-                id = UUID.randomUUID().toString(),
-                playerUUID = player?.uniqueId?.toString(),
+            MinecraftCommandExecutionAuditStoreRequestEventsInner(
+                id = UUID.randomUUID(),
+                playerUuid = player?.uniqueId?.toString(),
                 elevationId = elevationId,
-                worldUUID = location?.world?.uid?.toString(),
+                worldUuid = location?.world?.uid,
                 actorType = sender.actorType(),
                 commandRoot = command.root,
                 commandInput = command.input,
                 x = location?.x,
                 y = location?.y,
                 z = location?.z,
-                pitch = location?.pitch,
-                yaw = location?.yaw,
+                pitch = location?.pitch?.toDouble(),
+                yaw = location?.yaw?.toDouble(),
                 wasOp = sender.isOp,
-                outcome = "unknown",
+                outcome = CommandExecutionOutcome.unknown,
                 createdAt = now.toString(),
             ),
         )
     }
 
     private fun CommandSender.actorType() = when (this) {
-        is Player -> "player"
-        is RemoteConsoleCommandSender -> "rcon"
-        is ConsoleCommandSender -> "console"
-        is BlockCommandSender -> "command_block"
-        else -> "unknown"
+        is Player -> CommandActorType.player
+        is RemoteConsoleCommandSender -> CommandActorType.rcon
+        is ConsoleCommandSender -> CommandActorType.console
+        is BlockCommandSender -> CommandActorType.command_block
+        else -> CommandActorType.unknown
     }
 }
 

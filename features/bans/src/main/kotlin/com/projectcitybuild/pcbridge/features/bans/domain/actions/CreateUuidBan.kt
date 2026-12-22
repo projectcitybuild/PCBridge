@@ -1,7 +1,9 @@
 package com.projectcitybuild.pcbridge.features.bans.domain.actions
 
-import com.google.gson.JsonObject
+import com.google.gson.Gson
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanStoreRequestPayload
 import com.projectcitybuild.pcbridge.features.bans.bansTracer
 import com.projectcitybuild.pcbridge.features.bans.domain.LocalBanStore
 import com.projectcitybuild.pcbridge.features.bans.domain.data.LocalBan
@@ -75,25 +77,22 @@ class CreateUuidBan(
         }
     }
 
-    private fun banEventPayload(ban: LocalBan): String {
-        val payload = JsonObject().apply {
-            addProperty("banned_uuid", ban.playerUuid.toString())
-            addProperty("banned_alias", ban.playerAlias)
-            addProperty("banner_uuid", ban.bannerUuid?.toString())
-            addProperty("banner_alias", ban.bannerAlias)
-            addProperty("reason", ban.reason)
-            addProperty("additional_info", ban.additionalInfo)
-            addProperty("created_at", ban.createdAt.toString())
-            add("expires_at", null)
-            addProperty("state_version", ban.stateVersion)
-        }
-        return JsonObject()
-            .apply {
-                addProperty("event_id", ban.eventId.toString())
-                addProperty("event_type", BAN_EVENT_TYPE)
-                add("payload", payload)
-            }.toString()
-    }
+    private fun banEventPayload(ban: LocalBan): String = Gson().toJson(
+        PlayerBanStoreRequest(
+            eventId = ban.eventId,
+            eventType = PlayerBanStoreRequest.EventType.banPeriodCreate,
+            payload = PlayerBanStoreRequestPayload(
+                bannedUuid = ban.playerUuid,
+                bannedAlias = ban.playerAlias,
+                bannerUuid = ban.bannerUuid,
+                bannerAlias = ban.bannerAlias,
+                reason = ban.reason,
+                additionalInfo = ban.additionalInfo,
+                createdAt = ban.createdAt.toString(),
+                stateVersion = ban.stateVersion,
+            ),
+        ),
+    )
 
     private companion object {
         const val BAN_EVENT_TYPE = "ban.create"

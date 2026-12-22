@@ -1,9 +1,9 @@
 package com.projectcitybuild.pcbridge.features.homes.domain.repositories
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Home
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.HomesMinecraftPlayerHomeLimit200Response
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildNameIndex200ResponseInner
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftHomeData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerHomeNameIndex200ResponseInner
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.HomeHttpService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,9 +15,9 @@ class HomeRepository(
     private val homeHttpService: HomeHttpService,
 ) {
     // TODO: store this elsewhere so we can evict data on player quit
-    private val namesPerPlayer = mutableMapOf<UUID, List<MinecraftBuildNameIndex200ResponseInner>>()
+    private val namesPerPlayer = mutableMapOf<UUID, List<MinecraftPlayerHomeNameIndex200ResponseInner>>()
 
-    suspend fun names(playerUUID: UUID): List<MinecraftBuildNameIndex200ResponseInner> {
+    suspend fun names(playerUUID: UUID): List<MinecraftPlayerHomeNameIndex200ResponseInner> {
         val cached = namesPerPlayer[playerUUID]
         if (cached != null) {
             return cached
@@ -31,7 +31,7 @@ class HomeRepository(
         playerUUID: UUID,
         page: Int = 1,
         size: Int,
-    ): PaginatedList<Home> {
+    ): PaginatedList<MinecraftHomeData> {
         return homeHttpService.all(
             playerUUID = playerUUID,
             page = page,
@@ -42,20 +42,19 @@ class HomeRepository(
     suspend fun get(
         playerUUID: UUID,
         name: String,
-    ): Home? =
-        withContext(Dispatchers.IO) {
-            val nameList = names(playerUUID)
-            val match = nameList.firstOrNull { it.name.equals(name, ignoreCase = true) }
-            checkNotNull(match) { "Home ($name) not found" }
+    ): MinecraftHomeData? = withContext(Dispatchers.IO) {
+        val nameList = names(playerUUID)
+        val match = nameList.firstOrNull { it.name.equals(name, ignoreCase = true) }
+        checkNotNull(match) { "Home ($name) not found" }
 
-            homeHttpService.get(playerUUID, match.id)
-        }
+        homeHttpService.get(playerUUID, match.id)
+    }
 
     suspend fun create(
         name: String,
         location: Location,
         player: Player,
-    ): Home {
+    ): MinecraftHomeData {
         val home =
             homeHttpService.create(
                 playerUUID = player.uniqueId,
@@ -84,7 +83,7 @@ class HomeRepository(
         name: String,
         location: Location,
         player: Player,
-    ): Home {
+    ): MinecraftHomeData {
         val nameList = names(player.uniqueId)
         val home = nameList.firstOrNull { it.name == name }
         checkNotNull(home) { "Home ($name) not found" }
@@ -106,7 +105,7 @@ class HomeRepository(
         id: Int,
         newName: String,
         player: Player,
-    ): Home {
+    ): MinecraftHomeData {
         val home = homeHttpService.get(player.uniqueId, id)
         checkNotNull(home) { "Home not found" }
 
@@ -119,8 +118,8 @@ class HomeRepository(
                 x = home.x,
                 y = home.y,
                 z = home.z,
-                pitch = home.pitch,
-                yaw = home.yaw,
+                pitch = home.pitch.toFloat(),
+                yaw = home.yaw.toFloat(),
             )
         namesPerPlayer[player.uniqueId] =
             names(player.uniqueId).map {
@@ -155,5 +154,4 @@ class HomeRepository(
     }
 }
 
-private fun namedResourceFromHome(home: Home) =
-    MinecraftBuildNameIndex200ResponseInner(id = home.id, name = home.name)
+private fun namedResourceFromHome(home: MinecraftHomeData) = MinecraftPlayerHomeNameIndex200ResponseInner(id = home.id, name = home.name)

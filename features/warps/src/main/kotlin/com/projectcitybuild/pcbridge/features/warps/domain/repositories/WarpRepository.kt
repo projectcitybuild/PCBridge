@@ -1,17 +1,17 @@
 package com.projectcitybuild.pcbridge.features.warps.domain.repositories
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Warp
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildNameIndex200ResponseInner
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameIndex200ResponseInner
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.WarpHttpService
 import org.bukkit.Location
 
 class WarpRepository(
     private val warpHttpService: WarpHttpService,
 ) {
-    private var cachedNames: MutableList<MinecraftBuildNameIndex200ResponseInner>? = null
+    private var cachedNames: MutableList<MinecraftWarpNameIndex200ResponseInner>? = null
 
-    suspend fun names(): List<MinecraftBuildNameIndex200ResponseInner> {
+    suspend fun names(): List<MinecraftWarpNameIndex200ResponseInner> {
         if (cachedNames != null) {
             return cachedNames!!
         }
@@ -23,16 +23,16 @@ class WarpRepository(
     suspend fun all(
         page: Int = 1,
         size: Int,
-    ): PaginatedList<Warp> {
+    ): PaginatedList<MinecraftWarpData> {
         return warpHttpService.all(
             page = page,
             size = size,
         )
     }
 
-    suspend fun all(): List<Warp> = warpHttpService.all()
+    suspend fun all(): List<MinecraftWarpData> = warpHttpService.all()
 
-    suspend fun get(name: String): Warp? {
+    suspend fun get(name: String): MinecraftWarpData? {
         val nameList = names()
         val match = nameList.firstOrNull { it.name.equals(name, ignoreCase = true) }
         checkNotNull(match) { "Warp ($name) not found" }
@@ -43,7 +43,7 @@ class WarpRepository(
     suspend fun create(
         name: String,
         location: Location,
-    ): Warp {
+    ): MinecraftWarpData {
         val warp =
             warpHttpService.create(
                 name = name,
@@ -67,7 +67,7 @@ class WarpRepository(
     suspend fun move(
         name: String,
         location: Location,
-    ): Warp {
+    ): MinecraftWarpData {
         val warp = names().firstOrNull { it.name == name }
         checkNotNull(warp) { "Warp ($name) not found" }
 
@@ -86,7 +86,7 @@ class WarpRepository(
     suspend fun rename(
         id: Int,
         newName: String,
-    ): Warp {
+    ): MinecraftWarpData {
         val warp = warpHttpService.get(id)
         checkNotNull(warp) { "Warp not found" }
 
@@ -98,8 +98,8 @@ class WarpRepository(
                 x = warp.x,
                 y = warp.y,
                 z = warp.z,
-                pitch = warp.pitch,
-                yaw = warp.yaw,
+                pitch = warp.pitch.toFloat(),
+                yaw = warp.yaw.toFloat(),
             )
         cachedNames =
             names().map {
@@ -125,10 +125,9 @@ class WarpRepository(
                 .toMutableList()
     }
 
-    fun setNames(names: List<MinecraftBuildNameIndex200ResponseInner>) {
+    fun setNames(names: List<MinecraftWarpNameIndex200ResponseInner>) {
         cachedNames = names.toMutableList()
     }
 }
 
-private fun namedResourceFromWarp(warp: Warp) =
-    MinecraftBuildNameIndex200ResponseInner(id = warp.id, name = warp.name)
+private fun namedResourceFromWarp(warp: MinecraftWarpData) = MinecraftWarpNameIndex200ResponseInner(id = warp.id, name = warp.name)

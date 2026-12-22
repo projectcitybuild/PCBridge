@@ -1,6 +1,6 @@
 package com.projectcitybuild.pcbridge.features.roles.hooks.listener
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Role
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
 import com.projectcitybuild.pcbridge.runtime.permissions.Permissions
 import com.projectcitybuild.pcbridge.runtime.permissions.PermissionsProvider
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
@@ -123,19 +123,18 @@ class RoleStateChangeListenerTest {
         verify(provider, never()).setUserRoles(org.mockito.kotlin.any(), org.mockito.kotlin.any())
     }
 
-    private fun playerSession(roles: List<Role>) =
-        PlayerSession(
-            PlayerSyncedState.Valid(roles = roles),
-            LocalDateTime.MIN,
-        )
+    private fun playerSession(roles: List<MinecraftConnectionRoleData>) = PlayerSession(
+        PlayerSyncedState.Valid(roles = roles),
+        LocalDateTime.MIN,
+    )
 
     private fun role(name: String) =
-        Role(
+        MinecraftConnectionRoleData(
             id = name.hashCode(),
             name = name,
             minecraftName = name,
-            hoverText = null,
-            displayName = name,
+            minecraftHoverText = null,
+            minecraftDisplayName = name,
             roleType = "build",
             displayPriority = 1,
         )

@@ -1,6 +1,6 @@
 package com.projectcitybuild.pcbridge.runtime.connection.middleware
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.Authorization
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
 import java.util.UUID
 
 class ConnectionMiddlewareChain(
@@ -16,7 +16,7 @@ class ConnectionMiddlewareChain(
     suspend fun pipe(
         uuid: UUID,
         ip: java.net.InetAddress,
-        authorization: Authorization,
+        authorization: MinecraftConnectionAuthData,
     ): ConnectionResult {
         for (middleware in middlewares) {
             val result = middleware.handle(uuid, ip, authorization)

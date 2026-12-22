@@ -1,3 +1,5 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
 import java.net.HttpURLConnection
@@ -18,6 +20,8 @@ val pcbApiBaseUrl = providers.gradleProperty("pcbApiBaseUrl")
 
 val pcbApiOpenApiUrl = pcbApiBaseUrl.map { "$it/docs/api.json" }
 val openApiSpec = layout.projectDirectory.file("src/main/openapi/v3.json")
+val openApiCorrections = layout.projectDirectory.file("src/main/openapi/corrections.json")
+val correctedOpenApiSpec = layout.buildDirectory.file("openapi/v3.json")
 val generatedOpenApiModels = layout.buildDirectory.dir("generated/openapi/src/main/kotlin")
 val openApiSourceSet = sourceSets.create("openApi") {
     kotlin.srcDir(generatedOpenApiModels)
@@ -66,10 +70,46 @@ tasks.register("downloadPcbOpenApi") {
     }
 }
 
+/**
+ * Applies a JSON Merge Patch (RFC 7396): objects merge, null removes a key, and
+ * all other values replace the target.
+ */
+fun mergePatch(
+    target: Any?,
+    patch: Any?,
+): Any? {
+    if (patch !is Map<*, *>) return patch
+    val merged = LinkedHashMap<Any?, Any?>((target as? Map<*, *>).orEmpty())
+    patch.forEach { (key, value) ->
+        if (value == null) merged.remove(key) else merged[key] = mergePatch(merged[key], value)
+    }
+    return merged
+}
+
+val correctPcbOpenApi = tasks.register("correctPcbOpenApi") {
+    description = "Applies corrections.json to the PCB OpenAPI snapshot."
+    inputs.files(openApiSpec, openApiCorrections)
+    outputs.file(correctedOpenApiSpec)
+
+    doLast {
+        val corrected = mergePatch(
+            target = JsonSlurper().parse(openApiSpec.asFile),
+            patch = JsonSlurper().parse(openApiCorrections.asFile),
+        )
+        correctedOpenApiSpec.get().asFile.writeText(JsonOutput.toJson(corrected))
+    }
+}
+
 openApiGenerate {
     generatorName.set("kotlin")
-    inputSpec.set(openApiSpec.asFile.path)
+    inputSpec.set(correctedOpenApiSpec.get().asFile.path)
     outputDir.set(layout.buildDirectory.dir("generated/openapi").get().asFile.path)
+    // Without this, models that the specification no longer has stay in the build.
+    cleanupOutput.set(true)
+    // Names each inline schema after its own operation. If schemas are reused, a new
+    // endpoint in the specification can change the name of an existing model.
+    inlineSchemaOptions.set(mapOf("SKIP_SCHEMA_REUSE" to "true"))
+    typeMappings.set(mapOf("decimal" to "kotlin.Double", "number" to "kotlin.Double"))
     modelPackage.set("com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi")
     configOptions.set(
         mapOf(
@@ -89,7 +129,12 @@ openApiGenerate {
 }
 
 tasks.named<org.openapitools.generator.gradle.plugin.tasks.ValidateTask>("openApiValidate") {
-    inputSpec.set(openApiSpec.asFile.path)
+    dependsOn(correctPcbOpenApi)
+    inputSpec.set(correctedOpenApiSpec.get().asFile.path)
+}
+
+tasks.named("openApiGenerate") {
+    dependsOn(correctPcbOpenApi)
 }
 
 tasks.named<KotlinCompile>("compileOpenApiKotlin") {

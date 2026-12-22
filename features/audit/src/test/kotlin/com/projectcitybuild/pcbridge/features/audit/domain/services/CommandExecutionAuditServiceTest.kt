@@ -4,7 +4,9 @@ import com.google.gson.reflect.TypeToken
 import com.projectcitybuild.pcbridge.core.filestorage.JsonFileStorage
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.CommandExecutionEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.CommandActorType
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.CommandExecutionOutcome
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftCommandExecutionAuditStoreRequestEventsInner
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -43,10 +45,10 @@ class CommandExecutionAuditServiceTest {
 
         val captured = argumentCaptor<OutboxEvent>()
         verify(outbox).enqueue(captured.capture())
-        assertEquals(UUID.fromString(commandEvent.id), captured.firstValue.id)
+        assertEquals(commandEvent.id, captured.firstValue.id)
         assertEquals("command.execution", captured.firstValue.eventType)
         assertEquals(
-            commandEvent.id,
+            commandEvent.id.toString(),
             com.google.gson.JsonParser
                 .parseString(captured.firstValue.payload)
                 .asJsonObject
@@ -72,7 +74,7 @@ class CommandExecutionAuditServiceTest {
 
         val captured = argumentCaptor<OutboxEvent>()
         verify(outbox).enqueue(captured.capture())
-        assertEquals(UUID.fromString(commandEvent.id), captured.firstValue.id)
+        assertEquals(commandEvent.id, captured.firstValue.id)
         assertFalse(file.exists())
     }
 
@@ -105,7 +107,7 @@ class CommandExecutionAuditServiceTest {
         val outbox = mock<ReliableEventOutbox>()
         whenever(outbox.enqueue(any())).thenAnswer {
             val id = it.getArgument<OutboxEvent>(0).id
-            check(id.toString() != legacy.id) { "The legacy event is not accepted" }
+            check(id != legacy.id) { "The legacy event is not accepted" }
             stored += id
             Unit
         }
@@ -114,7 +116,7 @@ class CommandExecutionAuditServiceTest {
         service.record(new)
         service.onShutdown(ShutdownReason.SERVER_STOP)
 
-        assertEquals(listOf(UUID.fromString(new.id)), stored)
+        assertEquals(listOf(new.id), stored)
     }
 
     @Test
@@ -143,16 +145,16 @@ class CommandExecutionAuditServiceTest {
         retryDelay = kotlin.time.Duration.parse("1ms"),
     )
 
-    private fun storage() = JsonFileStorage<List<CommandExecutionEvent>>(
-        object : TypeToken<List<CommandExecutionEvent>>() {},
+    private fun storage() = JsonFileStorage<List<MinecraftCommandExecutionAuditStoreRequestEventsInner>>(
+        object : TypeToken<List<MinecraftCommandExecutionAuditStoreRequestEventsInner>>() {},
     )
 
-    private fun event() = CommandExecutionEvent(
-        id = UUID.randomUUID().toString(),
-        playerUUID = null,
+    private fun event() = MinecraftCommandExecutionAuditStoreRequestEventsInner(
+        id = UUID.randomUUID(),
+        playerUuid = null,
         elevationId = null,
-        worldUUID = null,
-        actorType = "console",
+        worldUuid = null,
+        actorType = CommandActorType.console,
         commandRoot = "list",
         commandInput = "list",
         x = null,
@@ -161,7 +163,7 @@ class CommandExecutionAuditServiceTest {
         pitch = null,
         yaw = null,
         wasOp = false,
-        outcome = "unknown",
+        outcome = CommandExecutionOutcome.unknown,
         createdAt = "2026-12-01T00:00:00Z",
     )
 }

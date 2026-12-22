@@ -1,7 +1,9 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services
 
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.toDomain
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerHomeStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerHomeUpdateRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.toPaginatedList
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,7 +21,7 @@ class HomeHttpService(
     ) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().getHomes(playerUUID.toString(), page, size)
-        }.toDomain()
+        }.toPaginatedList()
     }
 
     suspend fun get(
@@ -28,7 +30,7 @@ class HomeHttpService(
     ) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().getHome(playerUUID.toString(), id)
-        }?.toDomain()
+        }
     }
 
     suspend fun create(
@@ -43,16 +45,18 @@ class HomeHttpService(
     ) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().createHome(
-                playerUUID = playerUUID.toString(),
-                name = name,
-                world = world,
-                x = x,
-                y = y,
-                z = z,
-                pitch = pitch,
-                yaw = yaw,
+                playerUUID.toString(),
+                MinecraftPlayerHomeStoreRequest(
+                    name = name,
+                    world = world,
+                    x = x,
+                    y = y,
+                    z = z,
+                    pitch = pitch.toDouble(),
+                    yaw = yaw.toDouble(),
+                ),
             )
-        }.toDomain()
+        }
     }
 
     suspend fun update(
@@ -68,17 +72,19 @@ class HomeHttpService(
     ) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().updateHome(
-                id = id,
-                playerUUID = playerUUID.toString(),
-                name = name,
-                world = world,
-                x = x,
-                y = y,
-                z = z,
-                pitch = pitch,
-                yaw = yaw,
+                playerUUID.toString(),
+                id,
+                MinecraftPlayerHomeUpdateRequest(
+                    name = name,
+                    world = world,
+                    x = x,
+                    y = y,
+                    z = z,
+                    pitch = pitch.toDouble(),
+                    yaw = yaw.toDouble(),
+                ),
             )
-        }.toDomain()
+        }
     }
 
     suspend fun delete(

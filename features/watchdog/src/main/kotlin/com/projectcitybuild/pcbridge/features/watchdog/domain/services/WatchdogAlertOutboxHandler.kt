@@ -1,5 +1,6 @@
 package com.projectcitybuild.pcbridge.features.watchdog.domain.services
 
+import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
@@ -7,6 +8,7 @@ import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParserError
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreSecurityAlertRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ServerAlertHttpService
 import kotlinx.coroutines.CancellationException
 import retrofit2.HttpException
@@ -29,8 +31,13 @@ class WatchdogAlertOutboxHandler(
                 if (alertName == null) "Stored watchdog alert is invalid" else "Stored $alertName is invalid",
             )
         }
+        val request = try {
+            Gson().fromJson(event.payload, StoreSecurityAlertRequest::class.java)
+        } catch (_: JsonParseException) {
+            return OutboxDelivery.PermanentFailure("Stored $alertName is invalid")
+        }
         return try {
-            alertHttpService.createAlert(event.payload)
+            alertHttpService.createAlert(request)
             OutboxDelivery.Delivered
         } catch (cancellation: CancellationException) {
             throw cancellation
