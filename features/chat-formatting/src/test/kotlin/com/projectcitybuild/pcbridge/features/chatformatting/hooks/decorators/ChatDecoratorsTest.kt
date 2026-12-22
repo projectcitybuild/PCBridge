@@ -39,6 +39,22 @@ class ChatDecoratorsTest {
         }
 
     @Test
+    fun `emoji decorator accepts keys with special characters and capital letters`() = runTest {
+        val decorator = decoratorWith(":)" to "🙂", ":D" to "😄", "<3" to "❤", "(y)" to "👍")
+
+        val result = decorator.decorate(ChatMessage(mock(Player::class.java), Component.text("a :) b :D c <3 d (Y) y")))
+
+        assertEquals("a 🙂 b 😄 c ❤ d 👍 y", result.message.plainText())
+    }
+
+    @Test
+    fun `emoji decorator does not change the message when there are no emojis`() = runTest {
+        val message = Component.text("Hello :)")
+
+        assertEquals(message, decoratorWith().decorate(ChatMessage(mock(Player::class.java), message)).message)
+    }
+
+    @Test
     fun `emoji decorator uses the new emojis after a config update`() = runTest {
         val before = RemoteConfigVersion(1, RemoteConfigKeyValues(emojis = mapOf(":wave:" to "👋")))
         val after = RemoteConfigVersion(2, RemoteConfigKeyValues(emojis = mapOf(":smile:" to "😄")))
@@ -84,6 +100,14 @@ class ChatDecoratorsTest {
             assertEquals("No link here", result.message.plainText())
             assertTrue(result.message.clickEventValues().isEmpty())
         }
+
+    private fun decoratorWith(vararg emojis: Pair<String, String>): ChatEmojiDecorator {
+        val remoteConfig = mock(RemoteConfig::class.java)
+        whenever(remoteConfig.latest).thenReturn(
+            RemoteConfigVersion(version = 1, config = RemoteConfigKeyValues(emojis = mapOf(*emojis))),
+        )
+        return ChatEmojiDecorator(EmojiRepository(remoteConfig))
+    }
 
     private fun Component.plainText(): String = PlainTextComponentSerializer.plainText().serialize(this)
 

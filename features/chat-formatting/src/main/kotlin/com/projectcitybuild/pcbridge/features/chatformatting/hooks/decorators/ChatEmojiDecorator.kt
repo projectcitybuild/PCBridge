@@ -9,13 +9,13 @@ class ChatEmojiDecorator(
     private val emojiRepository: EmojiRepository,
 ) : ChatMessageDecorator {
     override suspend fun decorate(prev: ChatMessage): ChatMessage {
-        val emojiPattern = emojiRepository.emojiPattern
+        val emojiPattern = emojiRepository.emojiPattern ?: return prev
 
         return prev.copy(
             message =
                 prev.message.replaceText { builder ->
                     builder.match(emojiPattern).replacement { match, _ ->
-                        val replaced = emojiRepository.emoji(match.group().lowercase()) ?: match.group()
+                        val replaced = emojiRepository.emoji(match.group()) ?: match.group()
                         Component.text(replaced)
                     }
                 },
