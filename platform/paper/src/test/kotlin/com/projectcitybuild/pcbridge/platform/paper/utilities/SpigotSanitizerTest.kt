@@ -1,8 +1,8 @@
 package com.projectcitybuild.pcbridge.platform.paper.utilities
 
-import java.net.InetAddress
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
+import java.net.InetAddress
 
 class SpigotSanitizerTest {
     @Test
