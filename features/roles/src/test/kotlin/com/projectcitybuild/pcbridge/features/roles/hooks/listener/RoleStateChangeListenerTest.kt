@@ -79,6 +79,21 @@ class RoleStateChangeListenerTest {
     }
 
     @Test
+    fun `removes all permission groups when the player data becomes unavailable`() {
+        val playerUuid = UUID.randomUUID()
+
+        listener.onPlayerStateUpdated(
+            PlayerStateUpdatedEvent(
+                prevState = playerSession(listOf(role("staff"))),
+                state = PlayerSession(PlayerSyncedState.Unavailable, LocalDateTime.MIN),
+                playerUUID = playerUuid,
+            ),
+        )
+
+        verify(provider).setUserRoles(playerUuid, emptySet())
+    }
+
+    @Test
     fun `updates permissions when the previous state is absent`() {
         val playerUuid = UUID.randomUUID()
 

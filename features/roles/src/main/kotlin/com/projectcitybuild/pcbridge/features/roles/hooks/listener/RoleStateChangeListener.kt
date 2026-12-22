@@ -30,7 +30,8 @@ class RoleStateChangeListener(
         if (event.prevState?.syncedValue?.roles == event.state.syncedValue?.roles) {
             return@tracedSync
         }
-        update(event.playerUUID, roles = event.state.syncedValue!!.roles)
+        // A player without synced data has no roles, thus remove their groups.
+        update(event.playerUUID, roles = event.state.syncedValue?.roles.orEmpty())
     }
 
     private fun update(playerUUID: UUID, roles: List<Role>) {
