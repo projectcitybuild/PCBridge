@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.core.http.parsing
 
 import com.google.gson.Gson
+import com.google.gson.JsonParseException
 import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParser.ValidationErrorBody
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,8 +37,12 @@ class ResponseParser {
 }
 
 private fun Response<*>.getErrorBody(): ValidationErrorBody? {
-    return errorBody()?.string().let {
-        val errorBody = Gson().fromJson(it, ValidationErrorBody::class.java)
-        errorBody
+    val body = errorBody()?.string() ?: return null
+    return try {
+        Gson().fromJson(body, ValidationErrorBody::class.java)
+    } catch (_: JsonParseException) {
+        // For example, a proxy can send an HTML page. The status code is
+        // sufficient to identify the error.
+        null
     }
 }

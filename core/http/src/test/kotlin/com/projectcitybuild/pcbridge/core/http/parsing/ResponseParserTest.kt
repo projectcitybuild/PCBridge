@@ -33,6 +33,19 @@ class ResponseParserTest {
     }
 
     @Test
+    fun `parse maps an http error that does not have a JSON body`() {
+        listOf("<html><body>Forbidden</body></html>", "", "[]").forEach { body ->
+            assertTrue(parseHttpError(403, body) is ResponseParserError.Forbidden, body)
+            assertTrue(parseHttpError(422, body) is ResponseParserError.Validation, body)
+        }
+        val serverError = HttpException(Response.error<String>(502, "<html>Bad Gateway</html>".toResponseBody()))
+        val thrown = assertThrows(HttpException::class.java) {
+            runBlocking { parser.parse<String> { throw serverError } }
+        }
+        assertSame(serverError, thrown)
+    }
+
+    @Test
     fun `parse should preserve unrecognized http and io errors`() {
         val httpError = HttpException(
             Response.error<String>(
@@ -56,14 +69,17 @@ class ResponseParserTest {
         assertEquals("network unavailable", thrownIoError.message)
     }
 
-    private fun parseHttpError(code: Int): ResponseParserError =
+    private fun parseHttpError(
+        code: Int,
+        body: String = """{"message":"request rejected","errors":{"name":["invalid"]}}""",
+    ): ResponseParserError =
         assertThrows(ResponseParserError::class.java) {
             runBlocking {
                 parser.parse<String> {
                     throw HttpException(
                         Response.error<String>(
                             code,
-                            """{"message":"request rejected","errors":{"name":["invalid"]}}""".toResponseBody(),
+                            body.toResponseBody(),
                         ),
                     )
                 }
