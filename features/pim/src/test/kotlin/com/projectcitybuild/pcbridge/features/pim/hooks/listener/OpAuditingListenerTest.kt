@@ -29,10 +29,21 @@ class OpAuditingListenerTest {
     }
 
     @Test
+    fun `audits op and deop commands that have a namespace`() = runTest {
+        val console = mock(ConsoleCommandSender::class.java)
+
+        listOf("minecraft:op playerone", "minecraft:deop playerone", "bukkit:op playerone").forEach {
+            listener.onServerCommandEvent(command("/$it", console))
+
+            verify(repository).auditCommand(it, OpAuditRepository.Actor.Console)
+        }
+    }
+
+    @Test
     fun `ignores unrelated or incomplete commands`() = runTest {
         val console = mock(ConsoleCommandSender::class.java)
 
-        listOf("op", "say hello", "open door").forEach {
+        listOf("op", "minecraft:op", "say hello", "say minecraft:op steve", "open door").forEach {
             listener.onServerCommandEvent(command(it, console))
         }
 

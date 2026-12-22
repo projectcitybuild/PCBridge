@@ -24,7 +24,9 @@ class OpAuditingListener(
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     suspend fun onServerCommandEvent(event: ServerCommandEvent) {
         val command = event.command.lowercase().removePrefix("/")
-        if (!command.startsWith("op ") && !command.startsWith("deop ")) {
+        // A command can have a namespace, for example "minecraft:op".
+        val name = command.substringBefore(" ").substringAfter(":")
+        if (name != "op" && name != "deop") {
             return
         }
         event.traced(pimTracer, this::class.java) {
