@@ -88,6 +88,25 @@ class DiscordSendTest {
     }
 
     @Test
+    fun `shutdown delivers a large queue although one request fails`() = runTestWithTimeout {
+        var attempts = 0
+        onRequest { embeds ->
+            if (++attempts == 3) throw IOException("Discord is unavailable")
+            requests.send(embeds)
+        }
+        val sender = sender(PeriodicRunner(1.hours))
+        val embeds = embeds(65)
+
+        embeds.forEach(sender::send)
+        sender.shutdown()
+        requests.close()
+
+        val delivered = mutableListOf<DiscordEmbed>()
+        for (request in requests) delivered += request
+        assertEquals(embeds, delivered)
+    }
+
+    @Test
     fun `sends nothing when no webhook is configured`() = runTestWithTimeout {
         val sender = sender(PeriodicRunner(1.milliseconds), webhookUrl = "")
 

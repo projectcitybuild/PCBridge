@@ -63,18 +63,18 @@ class DiscordSend(
         periodicRunner.shutdown()
 
         withTimeout(5.seconds) {
-            repeat(3) { attempt ->
-                if (synchronized(queue) { queue.isEmpty() }) return@withTimeout
+            var consecutiveFailures = 0
+            while (synchronized(queue) { queue.isNotEmpty() }) {
                 try {
                     processRequests()
+                    consecutiveFailures = 0
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (attempt == 2) throw e
-                    delay(250L * (attempt + 1))
+                    if (++consecutiveFailures == MAX_SHUTDOWN_FAILURES) throw e
+                    delay(SHUTDOWN_RETRY_DELAY)
                 }
             }
-            check(synchronized(queue) { queue.isEmpty() }) { "Discord queue did not drain before shutdown" }
         }
     }
 
@@ -111,5 +111,15 @@ class DiscordSend(
             errorTracker.reportSafely(e)
             throw e
         }
+    }
+
+    private companion object {
+        const val MAX_SHUTDOWN_FAILURES = 3
+
+        /**
+         * Discord limits the number of requests in a period of 2 seconds. With
+         * this delay, the retries continue until that period ends.
+         */
+        val SHUTDOWN_RETRY_DELAY = 1.seconds
     }
 }
