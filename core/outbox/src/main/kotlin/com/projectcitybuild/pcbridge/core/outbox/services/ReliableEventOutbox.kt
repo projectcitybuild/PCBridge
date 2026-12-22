@@ -13,7 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -154,7 +156,10 @@ class ReliableEventOutbox(
             withTimeoutOrNull(leaseDuration - leaseSafetyMargin) { handler.deliver(event) }
                 ?: OutboxDelivery.Retryable("Event delivery timed out")
         } catch (cancellation: CancellationException) {
-            throw cancellation
+            // The handler can cause this exception, for example with its own
+            // timeout. Only a cancellation of the outbox must stop the worker.
+            currentCoroutineContext().ensureActive()
+            OutboxDelivery.Retryable(cancellation.message ?: "Event delivery was cancelled")
         } catch (failure: Exception) {
             OutboxDelivery.Retryable(
                 error = failure.message ?: failure.javaClass.simpleName,
@@ -171,7 +176,8 @@ class ReliableEventOutbox(
                     store.markFailed(eventId, leaseToken, delivery.error)
                     ImmediateDeliveryResult.FAILED
                 } catch (cancellation: CancellationException) {
-                    throw cancellation
+                    currentCoroutineContext().ensureActive()
+                    scheduleRetry(event, leaseToken, cancellation.message ?: "Event failure handling was cancelled")
                 } catch (failure: Exception) {
                     scheduleRetry(event, leaseToken, failure.message ?: failure.javaClass.simpleName)
                 }

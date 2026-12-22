@@ -273,6 +273,40 @@ class ReliableEventOutboxTest {
     }
 
     @Test
+    fun `timeout inside a handler schedules a retry and does not stop the worker`() = runBlocking {
+        val timedOut = event().copy(nextAttemptAt = now.minusSeconds(1))
+        val healthy = event()
+        val outbox = outbox {
+            if (it.id == timedOut.id) withTimeout(1.milliseconds) { awaitCancellation() }
+            OutboxDelivery.Delivered
+        }
+        outbox.enqueue(timedOut)
+        outbox.enqueue(healthy)
+
+        whileRunning(outbox) { awaitStatus(healthy, OutboxStatus.DELIVERED) }
+
+        assertEquals(OutboxStatus.PENDING, status(timedOut))
+        assertEquals(1, store.findById(timedOut.id)!!.attempts)
+    }
+
+    @Test
+    fun `timeout while a permanent failure is recorded does not stop the worker`() = runBlocking {
+        val rejected = event().copy(nextAttemptAt = now.minusSeconds(1))
+        val healthy = event()
+        val outbox = outbox(
+            onPermanentFailure = { runBlocking { withTimeout(1.milliseconds) { awaitCancellation() } } },
+        ) {
+            if (it.id == rejected.id) OutboxDelivery.PermanentFailure("rejected") else OutboxDelivery.Delivered
+        }
+        outbox.enqueue(rejected)
+        outbox.enqueue(healthy)
+
+        whileRunning(outbox) { awaitStatus(healthy, OutboxStatus.DELIVERED) }
+
+        assertEquals(OutboxStatus.PENDING, status(rejected))
+    }
+
+    @Test
     fun `worker continues after the store fails temporarily`() = runBlocking {
         val event = event()
         val outbox = outbox { OutboxDelivery.Delivered }
