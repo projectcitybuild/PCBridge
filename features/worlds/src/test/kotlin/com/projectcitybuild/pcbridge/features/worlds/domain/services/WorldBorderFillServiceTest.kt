@@ -140,6 +140,32 @@ class WorldBorderFillServiceTest {
     }
 
     @Test
+    fun `a hot reload generates the chunk that the old engine did not finish`() = runTest {
+        ownerIsInWorld()
+        val first = border.geometry.chunkCoordinates().first()
+        whenever(world.getChunkAtAsync(any<Int>(), any<Int>(), eq(false)))
+            .thenReturn(CompletableFuture.completedFuture(null))
+        whenever(world.getChunkAtAsync(any<Int>(), any<Int>(), eq(true)))
+            .thenReturn(CompletableFuture<Chunk>())
+        service.preview(owner)
+        val job = launch { service.confirm(owner) }
+        advanceUntilIdle()
+        val running = service.exportHandover().running.single()
+        job.cancel()
+        advanceUntilIdle()
+
+        val generated = mutableListOf<WorldBorderGeometry.ChunkCoordinate>()
+        whenever(world.getChunkAtAsync(any<Int>(), any<Int>(), eq(true))).thenAnswer {
+            generated += WorldBorderGeometry.ChunkCoordinate(it.getArgument(0), it.getArgument(1))
+            CompletableFuture.completedFuture(mock<Chunk>())
+        }
+        WorldBorderFillService(repository, server).resume(running)
+
+        assertEquals(first, generated.first())
+        assertEquals(chunkCount, generated.size.toLong())
+    }
+
+    @Test
     fun `a fill cannot continue when the world has no border`() = runTest {
         whenever(repository.get(world)).thenReturn(null)
 

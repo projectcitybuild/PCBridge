@@ -201,15 +201,16 @@ class WorldBorderFillService(
                 if (!worldHasBorder(world, border)) return notify(l10n.worlds.fillStoppedBorderChanged)
 
                 val existingChunk = world.getChunkAtAsync(x, z, false).await()
-                activeFill.checked++
                 if (!worldHasBorder(world, border)) return notify(l10n.worlds.fillStoppedBorderChanged)
 
                 if (existingChunk == null) {
                     world.getChunkAtAsync(x, z, true).await()
                     activeFill.generated++
-
-                    if (!worldHasBorder(world, border)) return notify(l10n.worlds.fillStoppedBorderChanged)
                 }
+                // Count the chunk only after it exists. If the fill stops before
+                // this, the next engine must do the chunk again.
+                activeFill.checked++
+                if (!worldHasBorder(world, border)) return notify(l10n.worlds.fillStoppedBorderChanged)
 
                 if (activeFill.checked % CHUNKS_PER_BATCH == 0L) {
                     notify(
