@@ -76,6 +76,17 @@ class DiscordBridgeLifecycleTest {
     }
 
     @Test
+    fun `a server stop after an engine swap is announced`() = runBlocking {
+        lifecycle.startWithFakeDiscord()
+        lifecycle.onShutdown(ShutdownReason.ENGINE_SWAP)
+        val next = lifecycle(service())
+        next.startWithFakeDiscord(announce = false)
+        next.onShutdown(ShutdownReason.SERVER_STOP)
+
+        assertEquals(listOf(l10n.discord.serverStarted, l10n.discord.serverStopped), discord.messages)
+    }
+
+    @Test
     fun `chat from the game is sent before shutdown completes and cannot mention everyone`() = runBlocking {
         lifecycle.startWithFakeDiscord(announce = false)
 

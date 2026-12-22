@@ -111,6 +111,15 @@ class DiscordBridgeService(
         serverStarted = true
     }
 
+    /**
+     * Continues after a previous engine that announced the server start. Thus,
+     * this engine must announce the server stop.
+     */
+    fun continueStarted() {
+        if (stopped || chatChannel == null) return
+        serverStarted = true
+    }
+
     suspend fun announceStopped() {
         if (!serverStarted) return
         serverStarted = false

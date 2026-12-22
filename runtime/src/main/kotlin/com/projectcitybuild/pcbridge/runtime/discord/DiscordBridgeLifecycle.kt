@@ -22,6 +22,8 @@ class DiscordBridgeLifecycle internal constructor(
         discordBridge.start()
         if (announce) {
             discordBridge.announceStarted()
+        } else {
+            discordBridge.continueStarted()
         }
         if (discordBridge.playerEventsEnabled) {
             plugin.server.pluginManager.registerEvents(playerEventListener, plugin)
