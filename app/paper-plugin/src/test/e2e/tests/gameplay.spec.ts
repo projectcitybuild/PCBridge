@@ -67,14 +67,14 @@ test('world time commands set the requested time and add a full day', async ({ p
     await server.execute('minecraft:gamerule doDaylightCycle false');
     await server.execute('minecraft:time set 1000');
 
-    runPluginCommand(player, 'time set 06:30');
+    runPluginCommand(player, 'time 06:30');
     await waitForCondition(
       async () => (await queryTime(server, 'daytime')) === 500,
       'the world time to be set to 500 ticks',
     );
 
     const dayBeforeAdd = await queryTime(server, 'day');
-    runPluginCommand(player, 'time add 24000');
+    runPluginCommand(player, 'time +24000');
     await waitForCondition(
       async () => (await queryTime(server, 'day')) === dayBeforeAdd + 1,
       'the world day to advance by one after adding 24000 ticks',
@@ -135,20 +135,20 @@ test('personal time commands change the player clock and reset it to world time'
 });
 
 test('world weather commands change clear and timed storm states', async ({ player, server }) => {
-  await expectPluginCommandDenied(player, 'weather storm');
+  await expectPluginCommandDenied(player, 'weather thunder');
   await grantPermission(server, player.bot.player.uuid, permissionNodes.gameplay.weather);
   await player.rejoin();
 
   await server.execute('minecraft:weather clear');
   await waitForCondition(() => !player.bot.isRaining, 'the world weather to be clear before testing');
   try {
-    runPluginCommand(player, 'weather storm 30');
+    runPluginCommand(player, 'weather thunder 30');
     await waitForCondition(() => player.bot.isRaining, 'the world weather to become stormy');
 
-    runPluginCommand(player, 'weather sun');
+    runPluginCommand(player, 'weather clear');
     await waitForCondition(() => !player.bot.isRaining, 'the world weather to become clear');
 
-    runPluginCommand(player, 'weather storm 2');
+    runPluginCommand(player, 'weather thunder 2');
     await waitForCondition(() => player.bot.isRaining, 'the timed storm to start');
     await new Promise(resolve => setTimeout(resolve, 500));
     expect(player.bot.isRaining).toBe(true);

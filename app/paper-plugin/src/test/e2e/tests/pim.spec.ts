@@ -14,7 +14,7 @@ test('players cannot remove operator status with the vanilla deop command', asyn
     player.chat(`/deop ${player.username}`);
     player.chat('/gamemode creative');
 
-    await expect(player).toHaveReceivedMessage(/Set own game mode to Creative Mode/);
+    await expect(player).toHaveReceivedMessage(/Changed .+ game mode to creative/i);
   } finally {
     await player.deOp();
   }
@@ -27,7 +27,7 @@ test('players cannot use vanilla op to grant themselves or others operator statu
     try {
       player.chat(`/op ${player.username}`);
       player.chat('/gamemode creative');
-      await expect(player).toHaveReceivedMessage(/Set own game mode to Creative Mode/);
+      await expect(player).toHaveReceivedMessage(/Changed .+ game mode to creative/i);
 
       player.chat(`/op ${target.username}`);
       await expectCommandDenied(target, '/gamemode creative');
@@ -45,7 +45,7 @@ test('removes stale operator status when a player joins without an active elevat
 
   try {
     player.chat('/gamemode creative');
-    await expect(player).toHaveReceivedMessage(/Set own game mode to Creative Mode/);
+    await expect(player).toHaveReceivedMessage(/Changed .+ game mode to creative/i);
 
     await player.rejoin();
     await expectCommandDenied(player, '/gamemode survival');

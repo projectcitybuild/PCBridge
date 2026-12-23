@@ -164,7 +164,7 @@ plugwright {
                         "port": 8192,
                         "token": "REPLACE_WITH_A_RANDOM_SECRET"
                       },
-                      "teleportation_enabled": false,
+                      "teleportation_enabled": true,
                       "discord": {
                         "content_alert_webhook": ""
                       }

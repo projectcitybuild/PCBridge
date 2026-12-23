@@ -259,7 +259,7 @@ test('world border fill previews and confirms a small area', async ({ player, se
     await runAndExpectMessage(
       player,
       'worlds border fill confirm',
-      /World border fill complete: checked 4\/4 chunks/,
+      /World border fill complete: checked 4 chunks \(up to 4 in the border\)/,
     );
   } finally {
     await clearWorldBorder(player);
@@ -279,12 +279,12 @@ test('world border fill rejects a preview after the border changes', async ({ pl
   }
 });
 
-test('world border fill rejects an area above the chunk limit', async ({ player, server }) => {
+test('world border fill warns about a large area', async ({ player, server }) => {
   await grantWorldManagement(server, player);
 
   try {
     await runAndExpectMessage(player, 'worlds border set rectangle 8192 8192 0 0', /World border set: rectangle/);
-    await runAndExpectMessage(player, 'worlds border fill', /Fill preview exceeds the limit of 4096 chunks/);
+    await runAndExpectMessage(player, 'worlds border fill', /This is a large fill \(up to \d+ chunks\)/);
   } finally {
     await clearWorldBorder(player);
   }
@@ -299,9 +299,9 @@ test('world border fills can be monitored and cancelled', async ({ player, serve
     const fillSince = player.messageBuffer.length;
     runPluginCommand(player, 'worlds border fill confirm');
     await expect(player).toHaveReceivedMessage(/Starting world border fill/, { since: fillSince });
-    await runAndExpectMessage(player, 'worlds border fill status', /World border fill running: checked \d+\/\d+ chunks/);
+    await runAndExpectMessage(player, 'worlds border fill status', /World border fill running: checked \d+ of up to \d+ chunks/);
     await runAndExpectMessage(player, 'worlds border fill cancel', /World border fill cancellation requested/);
-    await expect(player).toHaveReceivedMessage(/World border fill cancelled: checked \d+\/\d+ chunks/);
+    await expect(player).toHaveReceivedMessage(/World border fill cancelled: checked \d+ of up to \d+ chunks/);
   } finally {
     await clearWorldBorder(player);
   }
