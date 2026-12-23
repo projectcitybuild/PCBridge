@@ -28,14 +28,16 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import java.util.logging.Logger
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EngineRuntimeTest {
     private val events = mutableListOf<String>()
+    private val sender = mock<CommandSender>()
     private val source = mock<CommandSourceStack> {
-        on { sender } doReturn mock<CommandSender>()
+        on { getSender() } doReturn sender
     }
 
     private inner class FakeEngine(
@@ -363,6 +365,25 @@ class EngineRuntimeTest {
         assertEquals(HotReloadResult.InProgress, second)
         assertEquals(HotReloadResult.Swapped("v2", stopFailure = null), first.await())
         assertTrue(events.none { it.startsWith("v3") })
+    }
+
+    @Test
+    fun `commands do not run until the new engine started`() = runTest {
+        val allowStart = CompletableDeferred<Unit>()
+        enableWith(FakeEngine("v1"))
+        provider.newest.add { FakeEngine("v2", whileStarting = { allowStart.await() }) }
+        val reload = launch { runtime.hotReload() }
+        runCurrent()
+
+        val resultDuringStart = dispatcher.execute("ping", source)
+        allowStart.complete(Unit)
+        reload.join()
+        dispatcher.execute("ping", source)
+
+        assertEquals(0, resultDuringStart)
+        verify(sender).sendMessage(Component.text("unavailable"))
+        assertEquals(1, events.count { it.endsWith(":ping") }, "$events")
+        assertTrue("v2:ping" in events)
     }
 
     @Test

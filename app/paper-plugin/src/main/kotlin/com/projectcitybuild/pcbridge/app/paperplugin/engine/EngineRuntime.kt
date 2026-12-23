@@ -94,7 +94,7 @@ class EngineRuntime(
             }
 
             startOrThrow(engine, handover = null)
-            active = engine
+            activate(engine)
             logger.info("Engine ${engine.label} is active")
         } finally {
             mutex.unlock()
@@ -218,7 +218,7 @@ class EngineRuntime(
             return HotReloadResult.NoEngineActive(pluginDisabled())
         }
         if (startFailure == null) {
-            active = candidate
+            activate(candidate)
             serverHooks.refreshCommands()
             logger.info("Engine ${candidate.label} is active")
             return HotReloadResult.Swapped(candidate.label, stopFailure)
@@ -264,7 +264,7 @@ class EngineRuntime(
                 release(restored)
                 throw failure
             }
-            active = restored
+            activate(restored)
             logger.warning("Engine ${previous.label} is active again")
             return HotReloadResult.RolledBack(previous.label, startFailure)
         } catch (rollbackFailure: Throwable) {
@@ -282,7 +282,6 @@ class EngineRuntime(
      * unless [disable] stopped it.
      */
     private suspend fun abandon(engine: LoadedEngine) {
-        mirror.unbind()
         if (engine === stoppedByDisable) return
 
         stop(engine, StopReason.SERVER_STOP)
@@ -293,7 +292,18 @@ class EngineRuntime(
     private fun pluginDisabled() = IllegalStateException("The plugin is disabled")
 
     /**
-     * Binds the commands to [engine] and starts it.
+     * Sends the commands to [engine], and lets players connect.
+     *
+     * Do this only after the engine started. Before that, the engine did not
+     * restore its state, thus a command could read or change incorrect data.
+     */
+    private fun activate(engine: LoadedEngine) {
+        active = engine
+        mirror.bind(engine.prepared.commands)
+    }
+
+    /**
+     * Starts [engine]. The engine is not active yet, see [activate].
      *
      * @return the failure, or null if the engine started.
      */
@@ -301,13 +311,11 @@ class EngineRuntime(
         engine: LoadedEngine,
         handover: EngineHandover?,
     ): Throwable? {
-        mirror.bind(engine.prepared.commands)
         starting = engine
         return try {
             engine.prepared.start(handover)
             null
         } catch (failure: Throwable) {
-            mirror.unbind()
             failure
         } finally {
             starting = null
