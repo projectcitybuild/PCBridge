@@ -9,6 +9,9 @@ class OpenTelemetryProvider : AutoCloseable {
     private val otel = AutoConfiguredOpenTelemetrySdk
         .builder()
         .setResultAsGlobal()
+        // The JVM keeps a shutdown hook until the server stops, and the hook keeps
+        // the engine in memory after a hot reload. [close] stops the SDK.
+        .disableShutdownHook()
         .addPropertiesSupplier {
             mapOf(
                 "otel.logs.exporter" to "none",
