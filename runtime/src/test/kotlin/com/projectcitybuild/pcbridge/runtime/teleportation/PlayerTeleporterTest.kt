@@ -148,6 +148,9 @@ class PlayerTeleporterTest {
             ),
         )
 
+        val destination = argumentCaptor<Location>()
+        verify(fixture.player).teleportAsync(destination.capture(), eq(TeleportCause.PLUGIN))
+        assertEquals(finalLocation, destination.firstValue, "Only x and z must be in the center of the block")
         verify(fixture.world).playSound(eq(finalLocation), any<String>(), any(), any())
     }
 

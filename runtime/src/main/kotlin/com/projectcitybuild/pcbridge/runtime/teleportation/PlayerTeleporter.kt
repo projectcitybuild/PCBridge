@@ -113,7 +113,10 @@ class PlayerTeleporter(
             location = safeLocation(location)
         }
         if (options.snapToBlockCenter) {
-            location = location.toCenterLocation()
+            // Do not use toCenterLocation. It also moves the player up by half a
+            // block, thus their head can be in the ceiling.
+            location.x = location.blockX + 0.5
+            location.z = location.blockZ + 0.5
         }
         return location
     }
