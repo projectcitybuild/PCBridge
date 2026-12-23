@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.util.concurrent.CountDownLatch
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.seconds
 
@@ -23,9 +24,13 @@ class SqlitePersistenceStoreTest {
     fun `caller that cannot continue does not block the database`() = runBlocking {
         SqlitePersistenceStore(tempDir.resolve("test.db")).use { store ->
             val stoppedServerThread = StoppedServerThread()
+            // If the block ends before the caller suspends, the caller continues
+            // without the dispatcher, and there is no continuation to drop.
+            val callerSuspended = CountDownLatch(1)
             val caller = launch(stoppedServerThread, CoroutineStart.UNDISPATCHED) {
-                store.withConnection { }
+                store.withConnection { callerSuspended.await() }
             }
+            callerSuspended.countDown()
             try {
                 withTimeout(5.seconds) { stoppedServerThread.continuationDropped.await() }
 
