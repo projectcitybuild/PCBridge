@@ -8,12 +8,14 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.bukkit.entity.Player
+import java.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 class Cooldown(
     private val timer: SpigotTimer,
+    private val clock: Clock = Clock.systemUTC(),
 ) : EngineStateHandover {
     private data class Entry(
         val startedAt: TimeSource.Monotonic.ValueTimeMark,
@@ -54,6 +56,7 @@ class Cooldown(
     override val handoverKey = "cooldowns.v1"
 
     override fun exportState(): String? {
+        val exportedAt = clock.millis()
         val active = synchronized(lock) {
             cooldowns.mapNotNull { (identifier, entry) ->
                 val remaining = entry.duration - entry.startedAt.elapsedNow()
@@ -62,6 +65,7 @@ class Cooldown(
                         identifier = identifier,
                         durationMillis = entry.duration.inWholeMilliseconds,
                         remainingMillis = remaining.inWholeMilliseconds,
+                        exportedAtMillis = exportedAt,
                     )
                 } else {
                     null
@@ -76,7 +80,10 @@ class Cooldown(
         val records = Json.decodeFromString<List<CooldownRecord>>(state)
         records.forEach { record ->
             val duration = record.durationMillis.milliseconds
-            val remaining = record.remainingMillis.milliseconds
+            // The cooldown continues while no engine is active.
+            val interruption = record.exportedAtMillis?.let { clock.millis() - it } ?: 0
+            val remaining = (record.remainingMillis - interruption.coerceAtLeast(0)).milliseconds
+            if (!remaining.isPositive()) return@forEach
             synchronized(lock) {
                 cooldowns[record.identifier] = Entry(
                     // The cooldown started (duration - remaining) ago.
@@ -108,5 +115,7 @@ class Cooldown(
         val identifier: String,
         val durationMillis: Long,
         val remainingMillis: Long,
+        // Null in the state of an engine that did not write it.
+        val exportedAtMillis: Long? = null,
     )
 }
