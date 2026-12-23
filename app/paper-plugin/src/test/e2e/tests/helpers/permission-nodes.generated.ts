@@ -54,6 +54,7 @@ export const permissionNodes = {
   },
   moderate: {
     moderate: 'pcbridge.moderate',
+    seen: 'pcbridge.moderate.seen',
   },
   outbox: {
     manage: 'pcbridge.outbox.manage',
