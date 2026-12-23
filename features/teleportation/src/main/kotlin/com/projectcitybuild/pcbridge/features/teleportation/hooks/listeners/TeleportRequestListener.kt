@@ -13,14 +13,12 @@ class TeleportRequestListener(
 ) : Listener {
     @EventHandler
     fun onPlayerQuit(event: PlayerQuitEvent) {
-        requestService.disconnect(event.player.uniqueId).forEach { request ->
-            if (request.requesterId == event.player.uniqueId) {
-                server.getPlayer(request.targetId)?.sendMessage(
-                    l10n.teleportation.teleportRequestDisconnected(request.requesterName),
-                )
-            } else {
-                server.getPlayer(request.requesterId)?.sendMessage(
-                    l10n.teleportation.teleportRequestDisconnected(request.targetName),
+        val leavingId = event.player.uniqueId
+        requestService.disconnect(leavingId).forEach { request ->
+            val leavingName = request.participants.getValue(leavingId)
+            (request.participants.keys - leavingId).forEach { playerId ->
+                server.getPlayer(playerId)?.sendMessage(
+                    l10n.teleportation.teleportRequestDisconnected(leavingName),
                 )
             }
         }

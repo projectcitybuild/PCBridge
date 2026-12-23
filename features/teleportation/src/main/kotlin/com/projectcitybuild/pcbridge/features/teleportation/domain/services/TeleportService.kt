@@ -90,48 +90,36 @@ class TeleportService(
             }
             is TeleportRequestService.TakeResult.Taken -> {
                 val request = result.request
-                val requester = server.getPlayer(request.requesterId)
-
-                if (requester == null || !requester.isOnline || !target.isOnline) {
+                val requester = requesterOf(request)
+                val (playerToMove, destinationPlayer) = when (request.direction) {
+                    TeleportRequest.Direction.TO -> requester as? Player to target
+                    TeleportRequest.Direction.HERE -> target to requester as? Player
+                    TeleportRequest.Direction.SEND -> target to request.destinationId?.let(server::getPlayer)
+                }
+                if (playerToMove?.isOnline != true || destinationPlayer?.isOnline != true) {
                     target.sendMessage(l10n.teleportation.errorTeleportTargetOffline)
                     requester?.sendMessage(l10n.teleportation.errorTeleportTargetOffline)
                     return
                 }
 
-                val playerToMove =
-                    if (request.direction == TeleportRequest.Direction.TO) {
-                        requester
-                    } else {
-                        target
-                    }
-
-                val destinationPlayer =
-                    if (request.direction == TeleportRequest.Direction.TO) {
-                        target
-                    } else {
-                        requester
-                    }
-
-                if (
-                    move(
-                        player = playerToMove,
-                        destination = destinationPlayer.location.clone(),
-                        recipient = destinationPlayer,
-                        silent = request.silent,
-                        failureRecipients = listOf(target, requester),
-                    )
-                ) {
+                val moved = move(
+                    player = playerToMove,
+                    destination = destinationPlayer.location.clone(),
+                    recipient = destinationPlayer,
+                    silent = request.silent,
+                    failureRecipients = listOfNotNull(target, requester),
+                )
+                if (moved) {
                     target.sendMessage(
-                        l10n.teleportation.teleportRequestAccepted(requester.name),
+                        l10n.teleportation.teleportRequestAccepted(request.requesterName),
                     )
-
-                    requester.sendMessage(
+                    requester?.sendMessage(
                         if (request.direction == TeleportRequest.Direction.TO) {
                             l10n.teleportation.teleportCompleted(target.name)
                         } else {
                             l10n.teleportation.teleportOperationSucceeded(
-                                target.name,
-                                requester.name,
+                                playerToMove.name,
+                                destinationPlayer.name,
                             )
                         },
                     )
@@ -163,7 +151,7 @@ class TeleportService(
                 target.sendMessage(
                     l10n.teleportation.teleportRequestDenied(request.requesterName),
                 )
-                server.getPlayer(request.requesterId)?.sendMessage(
+                requesterOf(request)?.sendMessage(
                     l10n.teleportation.teleportRequestWasDenied(target.name),
                 )
             }
@@ -247,26 +235,15 @@ class TeleportService(
             return
         }
         if (!flags.force) {
-            val result = createRequest(
-                requester = target,
-                target = player,
-                silent = flags.silent,
-                direction = TeleportRequest.Direction.HERE,
-            )
-            val operatorId = (operator as? Player)?.uniqueId
-            if (result !is TeleportRequestService.CreateResult.Created ||
-                (operatorId != target.uniqueId && operatorId != player.uniqueId)
-            ) {
-                operator.sendMessage(
-                    when (result) {
-                        is TeleportRequestService.CreateResult.Created -> l10n.teleportation.teleportRequestCreated(
-                            player.name,
-                            ttl = result.request.ttl(),
-                        )
-                        TeleportRequestService.CreateResult.AlreadyPending -> l10n.teleportation.errorTeleportRequestPending
-                        TeleportRequestService.CreateResult.SelfTarget -> l10n.teleportation.errorTeleportSelf
-                    },
+            if (operator is Player && operator.uniqueId == target.uniqueId) {
+                createRequest(
+                    requester = operator,
+                    target = player,
+                    silent = flags.silent,
+                    direction = TeleportRequest.Direction.HERE,
                 )
+            } else {
+                requestSend(operator, player, target, silent = flags.silent)
             }
             return
         }
@@ -279,6 +256,44 @@ class TeleportService(
         )
         if (moved) {
             operator.sendMessage(l10n.teleportation.teleportOperationSucceeded(player.name, target.name))
+        }
+    }
+
+    /**
+     * Asks only [player] for consent. [target] does not have to accept.
+     */
+    private fun requestSend(
+        operator: CommandSender,
+        player: Player,
+        target: Player,
+        silent: Boolean,
+    ) {
+        val operatorId = (operator as? Player)?.uniqueId
+        val result = requestService.createSend(
+            requesterId = operatorId ?: TeleportRequest.CONSOLE_ID,
+            requesterName = operator.name,
+            target = TeleportRequestService.Recipient(player.uniqueId, player.name),
+            destination = TeleportRequestService.Recipient(target.uniqueId, target.name),
+            silent = silent,
+        )
+        when (result) {
+            is TeleportRequestService.CreateResult.Created -> {
+                if (operatorId != player.uniqueId) {
+                    operator.sendMessage(
+                        l10n.teleportation.teleportRequestCreated(player.name, ttl = result.request.ttl()),
+                    )
+                }
+                player.sendMessage(
+                    l10n.teleportation.teleportSendRequestReceived(operator.name, destination = target.name),
+                )
+                scheduleExpiration(result.request)
+            }
+            TeleportRequestService.CreateResult.AlreadyPending -> {
+                operator.sendMessage(l10n.teleportation.errorTeleportRequestPending)
+            }
+            TeleportRequestService.CreateResult.SelfTarget -> {
+                operator.sendMessage(l10n.teleportation.errorTeleportSelf)
+            }
         }
     }
 
@@ -508,6 +523,12 @@ class TeleportService(
         }
     }
 
+    private fun requesterOf(request: TeleportRequest): CommandSender? = if (request.requesterId == TeleportRequest.CONSOLE_ID) {
+        server.consoleSender
+    } else {
+        server.getPlayer(request.requesterId)
+    }
+
     private suspend fun move(
         player: Player,
         destination: Location,
@@ -546,7 +567,7 @@ class TeleportService(
         target: Player,
         silent: Boolean,
         direction: TeleportRequest.Direction = TeleportRequest.Direction.TO,
-    ): TeleportRequestService.CreateResult {
+    ) {
         val result = when (direction) {
             TeleportRequest.Direction.TO -> {
                 requestService.create(
@@ -566,6 +587,9 @@ class TeleportService(
                     silent = silent,
                 )
             }
+            TeleportRequest.Direction.SEND -> {
+                error("requestSend makes these requests")
+            }
         }
 
         when (result) {
@@ -580,7 +604,6 @@ class TeleportService(
                 requester.sendMessage(l10n.teleportation.errorTeleportSelf)
             }
         }
-        return result
     }
 
     private fun notifyRequestTarget(
@@ -609,7 +632,7 @@ class TeleportService(
                 val expired = requestService.expire(request.requesterId, request.targetId, request.createdAt)
                 if (expired != null) {
                     withContext(plugin.minecraftDispatcher) {
-                        server.getPlayer(expired.requesterId)?.sendMessage(
+                        requesterOf(expired)?.sendMessage(
                             l10n.teleportation.teleportRequestSentExpired(expired.targetName),
                         )
                         server.getPlayer(expired.targetId)?.sendMessage(

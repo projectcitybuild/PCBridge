@@ -24,6 +24,7 @@ import net.kyori.adventure.text.Component
 import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.World
+import org.bukkit.command.ConsoleCommandSender
 import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause
 import org.bukkit.plugin.java.JavaPlugin
@@ -281,7 +282,8 @@ class TeleportServiceTest {
         application.send(operator, selected, target, TeleportFlags(silent = true))
 
         verifyNoInteractions(playerTeleporter)
-        verify(selected).sendMessage(l10n.teleportation.teleportHereRequestReceived(target.name))
+        verify(selected).sendMessage(l10n.teleportation.teleportSendRequestReceived(operator.name, target.name))
+        verify(target, never()).sendMessage(any<Component>())
 
         application.accept(selected, target.uniqueId)
 
@@ -295,6 +297,55 @@ class TeleportServiceTest {
         assertSame(world, destination.firstValue.world)
         assertEquals(targetLocation.x, destination.firstValue.x)
         verify(target, never()).sendMessage(l10n.teleportation.teleportReceived(selected.name))
+    }
+
+    @Test
+    fun `send reports the result to the staff member and does not use the request of the destination`() = runBlocking {
+        val operator = onlinePlayer("Staff", TeleportationPermissions.OTHERS)
+        val selected = onlinePlayer("Alex")
+        val destination = onlinePlayer("Casey", TeleportationPermissions.REQUEST)
+        val other = onlinePlayer("Devon")
+        whenever(destination.location).thenReturn(Location(mock<World>(), 5.0, 70.0, 5.0))
+
+        application.send(operator, selected, destination)
+        application.to(destination, other)
+        verify(destination, never()).sendMessage(l10n.teleportation.errorTeleportRequestPending)
+
+        application.accept(selected, operator.uniqueId)
+
+        verify(playerTeleporter).move(eq(selected), any(), any(), any())
+        verify(operator).sendMessage(l10n.teleportation.teleportOperationSucceeded(selected.name, destination.name))
+        verify(destination).sendMessage(l10n.teleportation.teleportReceived(selected.name))
+    }
+
+    @Test
+    fun `the console can send a player, and receives the answer`() = runBlocking {
+        val console = mock<ConsoleCommandSender>()
+        whenever(console.name).thenReturn("CONSOLE")
+        whenever(console.hasPermission(any<String>())).thenReturn(true)
+        whenever(server.consoleSender).thenReturn(console)
+        val selected = onlinePlayer("Alex")
+        val destination = onlinePlayer("Casey")
+
+        application.send(console, selected, destination)
+        // The button uses the destination, because a command cannot have the name of the console.
+        application.deny(selected, destination.uniqueId)
+
+        verify(console).sendMessage(l10n.teleportation.teleportRequestWasDenied(selected.name))
+        verify(selected).sendMessage(l10n.teleportation.teleportRequestDenied("CONSOLE"))
+        verify(destination, never()).sendMessage(any<Component>())
+    }
+
+    @Test
+    fun `a staff member who sends a player to themselves receives one error`() = runBlocking {
+        val operator = onlinePlayer("Staff", TeleportationPermissions.OTHERS)
+        val selected = onlinePlayer("Alex")
+
+        application.send(operator, selected, operator)
+        application.send(operator, selected, operator)
+
+        verify(selected).sendMessage(l10n.teleportation.teleportHereRequestReceived(operator.name))
+        verify(operator).sendMessage(l10n.teleportation.errorTeleportRequestPending)
     }
 
     @Test

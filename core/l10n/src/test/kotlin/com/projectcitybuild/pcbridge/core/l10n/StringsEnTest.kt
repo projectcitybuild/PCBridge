@@ -106,6 +106,10 @@ class StringsEnTest {
         assertEquals(listOf("/build Sky Castle"), commands(strings.builds.buildVoteAnnouncement("Notch", "Sky Castle")))
         assertEquals(listOf("/tp accept Notch", "/tp deny Notch"), commands(strings.teleportation.teleportRequestReceived("Notch")))
         assertEquals(listOf("/tp accept Notch", "/tp deny Notch"), commands(strings.teleportation.teleportHereRequestReceived("Notch")))
+        assertEquals(
+            listOf("/tp accept Alex", "/tp deny Alex"),
+            commands(strings.teleportation.teleportSendRequestReceived("Notch", destination = "Alex")),
+        )
         assertEquals(listOf("/mail list"), commands(strings.mail.newMailReceived("Notch")))
         assertEquals(listOf("/mail list"), commands(strings.mail.newAnnouncementReceived))
         assertEquals(listOf("/mail list"), commands(strings.mail.newSystemMailReceived))

@@ -58,6 +58,25 @@ class TeleportRequestHandoverTest {
     }
 
     @Test
+    fun `a request from the console keeps its destination in the next engine`() = runTest {
+        val destination = UUID.randomUUID()
+        val old = TeleportRequestService()
+        old.createSend(
+            requesterId = TeleportRequest.CONSOLE_ID,
+            requesterName = "CONSOLE",
+            target = TeleportRequestService.Recipient(target, "Blair"),
+            destination = TeleportRequestService.Recipient(destination, "Casey"),
+            silent = false,
+        )
+        listOf(target, destination).forEach { whenever(server.getPlayer(it)).thenReturn(mock<Player>()) }
+        val next = TeleportRequestService()
+
+        handover(next).restoreState(handover(old).exportState()!!)
+
+        assertEquals(old.snapshot(), next.snapshot())
+    }
+
+    @Test
     fun `requests of a player who left during the swap end, and the other player is told`() = runTest {
         val state = exportedRequest()
         val targetPlayer = mock<Player>()

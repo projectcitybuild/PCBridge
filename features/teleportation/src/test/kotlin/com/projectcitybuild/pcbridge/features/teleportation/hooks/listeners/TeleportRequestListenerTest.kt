@@ -37,6 +37,28 @@ class TeleportRequestListenerTest {
         )
     }
 
+    @Test
+    fun `a request to send a player ends when the destination leaves`() {
+        val staff = onlinePlayer()
+        val target = onlinePlayer()
+        val leaving = onlinePlayer()
+        requests.createSend(
+            requesterId = staff.uniqueId,
+            requesterName = "Staff",
+            target = TeleportRequestService.Recipient(target.uniqueId, "Target"),
+            destination = TeleportRequestService.Recipient(leaving.uniqueId, "Leaving"),
+            silent = false,
+        )
+        val event = mock<PlayerQuitEvent>()
+        whenever(event.player).thenReturn(leaving)
+
+        listener.onPlayerQuit(event)
+
+        verify(staff).sendMessage(l10n.teleportation.teleportRequestDisconnected("Leaving"))
+        verify(target).sendMessage(l10n.teleportation.teleportRequestDisconnected("Leaving"))
+        assertEquals(emptyList<Any>(), requests.snapshot())
+    }
+
     private fun onlinePlayer() = mock<Player>().also {
         val id = UUID.randomUUID()
         whenever(it.uniqueId).thenReturn(id)

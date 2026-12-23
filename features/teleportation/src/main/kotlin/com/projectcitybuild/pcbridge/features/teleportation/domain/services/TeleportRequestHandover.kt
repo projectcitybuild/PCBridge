@@ -36,22 +36,22 @@ class TeleportRequestHandover(
 
         val (kept, departed) = withContext(minecraftDispatcher()) {
             requests.partition { request ->
-                server.getPlayer(request.requesterId) != null && server.getPlayer(request.targetId) != null
+                request.participants.keys.all { server.getPlayer(it) != null }
             }
         }
         val restored = requestService.restore(kept)
         restored.forEach(teleportService::scheduleExpiration)
 
-        // A player left during the swap. Tell the other player, as when a
+        // A player left during the swap. Tell the other players, as when a
         // player disconnects.
         withContext(minecraftDispatcher()) {
             departed.forEach { request ->
-                server.getPlayer(request.requesterId)?.sendMessage(
-                    l10n.teleportation.teleportRequestDisconnected(request.targetName),
-                )
-                server.getPlayer(request.targetId)?.sendMessage(
-                    l10n.teleportation.teleportRequestDisconnected(request.requesterName),
-                )
+                val (online, offline) = request.participants.entries.partition { server.getPlayer(it.key) != null }
+                online.forEach { (playerId, _) ->
+                    server.getPlayer(playerId)?.sendMessage(
+                        l10n.teleportation.teleportRequestDisconnected(offline.first().value),
+                    )
+                }
             }
         }
         log.info { "Restored ${restored.size} teleport requests from the previous engine" }
@@ -68,6 +68,8 @@ class TeleportRequestHandover(
         val silent: Boolean,
         val direction: String,
         val blocksRequester: Boolean,
+        val destinationId: String? = null,
+        val destinationName: String? = null,
     ) {
         fun toRequest() = TeleportRequest(
             requesterId = UUID.fromString(requesterId),
@@ -79,6 +81,8 @@ class TeleportRequestHandover(
             silent = silent,
             direction = TeleportRequest.Direction.valueOf(direction),
             blocksRequester = blocksRequester,
+            destinationId = destinationId?.let(UUID::fromString),
+            destinationName = destinationName,
         )
 
         companion object {
@@ -92,6 +96,8 @@ class TeleportRequestHandover(
                 silent = request.silent,
                 direction = request.direction.name,
                 blocksRequester = request.blocksRequester,
+                destinationId = request.destinationId?.toString(),
+                destinationName = request.destinationName,
             )
         }
     }

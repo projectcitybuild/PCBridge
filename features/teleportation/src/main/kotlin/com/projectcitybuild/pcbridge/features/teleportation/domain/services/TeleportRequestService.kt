@@ -91,6 +91,44 @@ class TeleportRequestService(
         direction = TeleportRequest.Direction.HERE,
     )
 
+    /**
+     * Asks [target] to go to [destination]. This does not prevent other requests
+     * of the requester or of [destination].
+     */
+    fun createSend(
+        requesterId: UUID,
+        requesterName: String,
+        target: Recipient,
+        destination: Recipient,
+        silent: Boolean,
+    ): CreateResult = synchronized(lock) {
+        val now = clock.instant()
+        removeExpired(now)
+
+        if (target.id == destination.id) {
+            return@synchronized CreateResult.SelfTarget
+        }
+        val key = RequestKey(requesterId, target.id)
+        if (pendingRequests.containsKey(key)) {
+            return@synchronized CreateResult.AlreadyPending
+        }
+        val request = TeleportRequest(
+            requesterId = requesterId,
+            requesterName = requesterName,
+            targetId = target.id,
+            targetName = target.name,
+            createdAt = now,
+            expiresAt = now.plus(expiration),
+            silent = silent,
+            direction = TeleportRequest.Direction.SEND,
+            blocksRequester = false,
+            destinationId = destination.id,
+            destinationName = destination.name,
+        )
+        pendingRequests[key] = request
+        CreateResult.Created(request)
+    }
+
     fun createHereForMany(
         requesterId: UUID,
         requesterName: String,
@@ -165,13 +203,18 @@ class TeleportRequestService(
         CreateResult.Created(request)
     }
 
+    /**
+     * @param requesterId the player who made the request, or the player to go
+     * to. The second is necessary because the console can make a request.
+     */
     fun takeIncoming(
         targetId: UUID,
         requesterId: UUID?,
     ): TakeResult = synchronized(lock) {
         val now = clock.instant()
         val matching = pendingRequests.values.filter {
-            it.targetId == targetId && (requesterId == null || it.requesterId == requesterId)
+            it.targetId == targetId &&
+                (requesterId == null || it.requesterId == requesterId || it.destinationId == requesterId)
         }
         val matchingExpired = matching.any { it.expiresAt <= now }
 
@@ -185,6 +228,7 @@ class TeleportRequestService(
         }
         val request = if (requesterId != null) {
             incoming.firstOrNull { it.requesterId == requesterId }
+                ?: incoming.firstOrNull { it.destinationId == requesterId }
         } else {
             incoming.singleOrNull()
         }
@@ -233,7 +277,7 @@ class TeleportRequestService(
 
     fun disconnect(playerId: UUID): List<TeleportRequest> = synchronized(lock) {
         val affected = pendingRequests.values.filter {
-            it.requesterId == playerId || it.targetId == playerId
+            playerId in it.participants
         }
         affected.forEach {
             val key = RequestKey(it.requesterId, it.targetId)

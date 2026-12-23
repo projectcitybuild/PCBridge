@@ -17,7 +17,7 @@ class TeleportSendCommand(
     private val application: TeleportService,
 ) : BrigadierCommand {
     override val builder = command("send") {
-        description = "Sends a teleport request to a player"
+        description = "Asks a player to teleport to a different player"
         requiresPermission(TeleportationPermissions.OTHERS)
         argument(Argument.onlinePlayer("player", server)) {
             argument(Argument.onlinePlayer("target", server)) {

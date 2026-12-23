@@ -153,7 +153,9 @@ test('send creates a consent request for one player to teleport to another', asy
   await destination.teleport(200, 80, 200);
 
   runPluginCommand(player, `tp send ${requester.username} ${destination.username}`);
-  await expect(requester).toHaveReceivedMessage('wants you to teleport to them');
+  await expect(requester).toHaveReceivedMessage(
+    `${player.username} wants you to teleport to ${destination.username}`,
+  );
   runPluginCommand(requester, `tp accept ${destination.username}`);
 
   await expect(requester).toBeNear(200, 80, 200, { tolerance: 2, timeout: 15000 });

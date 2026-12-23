@@ -52,6 +52,19 @@ class TeleportationStrings internal constructor() {
         Placeholder.component("deny", commandButton("/tp deny", name, hover = "Click to deny")),
     )
 
+    fun teleportSendRequestReceived(
+        name: String,
+        destination: String,
+    ) = mm(
+        "<${Hex.WARNING}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> wants you to teleport to " +
+            "<${Hex.DYNAMIC}><destination></${Hex.DYNAMIC}>. Use <accept> or <deny>.</${Hex.WARNING}>",
+        Placeholder.unparsed("name", name),
+        Placeholder.unparsed("destination", destination),
+        // The console can make this request, but a command cannot have its name
+        Placeholder.component("accept", commandButton("/tp accept", destination, hover = "Click to accept")),
+        Placeholder.component("deny", commandButton("/tp deny", destination, hover = "Click to deny")),
+    )
+
     /**
      * The command includes the player name, because a command without a name
      * does not work when there is more than one request.
