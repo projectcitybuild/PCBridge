@@ -9,27 +9,31 @@ import org.bukkit.Server
 import org.bukkit.World
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 class SpawnRepository(
     private val server: Server,
     private val fileStorage: FileStorage<SerializableSpawn>,
 ) {
-    private val cache: MutableMap<UUID, Location> = mutableMapOf()
+    private val cache = ConcurrentHashMap<UUID, CachedSpawn>()
 
     suspend fun get(world: World): Location = spawnsTracer.trace("SpawnRepository.get") {
         val cached = cache[world.uid]
-        if (cached != null) {
-            return@trace cached
-        }
-        val serialized = fileStorage.read(world.spawnMetaFile())
-        if (serialized != null) {
-            val location = serialized.toLocation(world)
-            cache[world.uid] = location
-            return@trace location
-        }
-        // Fallback to world spawn without yaw and pitch
-        return@trace world.spawnLocation
+            ?: CachedSpawn(fileStorage.read(world.spawnMetaFile())?.toLocation(world)).let { loaded ->
+                // Keep a spawn that was set during the read
+                cache.putIfAbsent(world.uid, loaded) ?: loaded
+            }
+        cached.locationOrDefault(world)
     }
+
+    /**
+     * Gets the spawn without suspension, for an event that needs its result
+     * immediately. This reads a file if the spawn of [world] is not loaded.
+     */
+    fun getSync(world: World): Location = cache
+        .computeIfAbsent(world.uid) {
+            CachedSpawn(fileStorage.readSync(world.spawnMetaFile())?.toLocation(world))
+        }.locationOrDefault(world)
 
     suspend fun set(location: Location) = spawnsTracer.trace("SpawnRepository.set") {
         val world = location.world
@@ -43,7 +47,7 @@ class SpawnRepository(
             file = world.spawnMetaFile(),
             data = SerializableSpawn.fromLocation(location),
         )
-        cache[world.uid] = location
+        cache[world.uid] = CachedSpawn(location)
     }
 
     suspend fun allLoaded(): List<Location> = spawnsTracer.trace("SpawnRepository.all") {
@@ -52,6 +56,14 @@ class SpawnRepository(
             server.worlds.map { get(it) }
         }
     }
+}
+
+/** @property location null if the world does not have a saved spawn. */
+private data class CachedSpawn(
+    val location: Location?,
+) {
+    // The world spawn does not have yaw and pitch
+    fun locationOrDefault(world: World): Location = location?.clone() ?: world.spawnLocation
 }
 
 private fun World.spawnMetaFile(): File {

@@ -24,7 +24,7 @@ class PlayerRespawnListenerTest {
         whenever(event.isBedSpawn).thenReturn(false)
         whenever(event.isAnchorSpawn).thenReturn(false)
         whenever(event.respawnLocation).thenReturn(currentLocation)
-        whenever(spawnRepository.get(world)).thenReturn(spawn)
+        whenever(spawnRepository.getSync(world)).thenReturn(spawn)
 
         listener.onPlayerRespawn(event)
 
@@ -38,7 +38,7 @@ class PlayerRespawnListenerTest {
         whenever(event.isAnchorSpawn).thenReturn(false)
         val world = mock(World::class.java)
         whenever(event.respawnLocation).thenReturn(Location(world, 1.0, 64.0, 2.0))
-        whenever(spawnRepository.get(world)).thenReturn(Location(world, 10.0, 70.0, 20.0))
+        whenever(spawnRepository.getSync(world)).thenReturn(Location(world, 10.0, 70.0, 20.0))
 
         listener.onPlayerRespawn(event)
 
@@ -52,7 +52,7 @@ class PlayerRespawnListenerTest {
         whenever(event.isAnchorSpawn).thenReturn(true)
         val world = mock(World::class.java)
         whenever(event.respawnLocation).thenReturn(Location(world, 1.0, 64.0, 2.0))
-        whenever(spawnRepository.get(world)).thenReturn(Location(world, 10.0, 70.0, 20.0))
+        whenever(spawnRepository.getSync(world)).thenReturn(Location(world, 10.0, 70.0, 20.0))
 
         listener.onPlayerRespawn(event)
 

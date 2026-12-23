@@ -9,6 +9,7 @@ import com.projectcitybuild.pcbridge.features.spawns.hooks.commands.SetSpawnComm
 import com.projectcitybuild.pcbridge.features.spawns.hooks.commands.SpawnCommand
 import com.projectcitybuild.pcbridge.features.spawns.hooks.listeners.PlayerFirstJoinSpawnListener
 import com.projectcitybuild.pcbridge.features.spawns.hooks.listeners.PlayerRespawnListener
+import com.projectcitybuild.pcbridge.features.spawns.hooks.listeners.SpawnPreloadListener
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.module
@@ -24,6 +25,7 @@ val spawnsModule =
             listeners(
                 get<PlayerFirstJoinSpawnListener>(),
                 get<PlayerRespawnListener>(),
+                get<SpawnPreloadListener>(),
             )
         }
 
@@ -31,6 +33,7 @@ val spawnsModule =
         factoryOf(::SetSpawnCommand)
         factoryOf(::HubCommand)
         factoryOf(::PlayerRespawnListener)
+        factoryOf(::SpawnPreloadListener)
         factoryOf(::PlayerFirstJoinSpawnListener)
 
         single {

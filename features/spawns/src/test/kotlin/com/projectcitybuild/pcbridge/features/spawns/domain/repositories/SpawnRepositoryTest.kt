@@ -41,6 +41,27 @@ class SpawnRepositoryTest {
         assertEquals(defaultSpawn, repository.get(otherWorld))
     }
 
+    @Test
+    fun `a saved spawn is available without suspension`() = runTest {
+        val world = world("world")
+        val spawn = Location(world, 10.5, 64.0, -5.25, 90f, 15f)
+        repository().set(spawn)
+
+        assertEquals(spawn, repository().getSync(world))
+    }
+
+    @Test
+    fun `a change to a returned spawn does not change the saved spawn`() = runTest {
+        val world = world("world")
+        val spawn = Location(world, 10.5, 64.0, -5.25)
+        val repository = repository()
+        repository.set(spawn.clone())
+
+        repository.get(world).add(1.0, 1.0, 1.0)
+
+        assertEquals(spawn, repository.getSync(world))
+    }
+
     private fun repository() = SpawnRepository(
         server = mock(),
         fileStorage = JsonFileStorage(object : TypeToken<SerializableSpawn>() {}),
