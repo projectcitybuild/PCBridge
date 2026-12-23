@@ -3,6 +3,7 @@ package com.projectcitybuild.pcbridge.integrations.essentials
 import com.earth2me.essentials.Essentials
 import com.github.shynixn.mccoroutine.bukkit.registerSuspendingEvents
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
+import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.observability.tracing.TracerFactory
@@ -34,6 +35,7 @@ class EssentialsIntegration(
     private val tabRenderer: TabRenderer,
     private val localizedTime: LocalizedTime,
     private val nicknameChangeHttpService: MinecraftPlayerNicknameChangeHttpService,
+    private val localConfig: LocalConfig,
 ) : PaperIntegration,
     Listener {
     override val priority = 200
@@ -78,6 +80,9 @@ class EssentialsIntegration(
             logSync.warn { "Essentials integration disabled but it's still listening to events" }
             return@tracedSync
         }
+        // PCBridge owns the AFK state when its own AFK feature is on
+        if (localConfig.get().afkEnabled) return@tracedSync
+
         logSync.info { "Player AFK status changed (${event.value}, ${event.cause})" }
 
         val playerUuid = event.affected.uuid

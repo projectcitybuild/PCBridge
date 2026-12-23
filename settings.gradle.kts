@@ -40,6 +40,7 @@ include(
 )
 
 include(
+    "features:afk",
     "features:announcements",
     "features:bans",
     "features:building",

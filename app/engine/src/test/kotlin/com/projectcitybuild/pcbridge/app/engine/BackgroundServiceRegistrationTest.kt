@@ -25,6 +25,7 @@ class BackgroundServiceRegistrationTest {
 
         assertEquals(
             setOf(
+                "AfkIdleChecker",
                 "AnnouncementBackgroundService",
                 "DiscordBridgeLifecycle",
                 "MaintenanceReminder",

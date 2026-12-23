@@ -36,4 +36,5 @@ class StringsEn {
     val maintenance = MaintenanceStrings()
     val worlds = WorldsStrings()
     val whois = WhoisStrings()
+    val afk = AfkStrings()
 }

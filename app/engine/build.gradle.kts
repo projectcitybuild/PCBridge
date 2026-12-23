@@ -77,6 +77,7 @@ dependencies {
     implementation(project(":integrations:essentials"))
 
     // Features
+    implementation(project(":features:afk"))
     implementation(project(":features:announcements"))
     implementation(project(":features:bans"))
     implementation(project(":features:building"))

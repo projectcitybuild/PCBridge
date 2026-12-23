@@ -25,6 +25,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.playerdb.PlayerDbHttp
 import com.projectcitybuild.pcbridge.core.persistence.sqlite.SqlitePersistenceStore
+import com.projectcitybuild.pcbridge.features.afk.afkModule
 import com.projectcitybuild.pcbridge.features.announcements.announcementsModule
 import com.projectcitybuild.pcbridge.features.audit.auditModule
 import com.projectcitybuild.pcbridge.features.bans.bansModule
@@ -189,6 +190,7 @@ private fun mainModule(
 
 private val featureModules =
     listOf(
+        afkModule,
         announcementsModule,
         bansModule,
         buildingModule,

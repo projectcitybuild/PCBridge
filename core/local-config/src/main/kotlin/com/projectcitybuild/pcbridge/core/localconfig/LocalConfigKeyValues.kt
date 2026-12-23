@@ -16,6 +16,7 @@ data class LocalConfigKeyValues(
     val observability: Observability,
     val discord: Discord,
     val teleportationEnabled: Boolean = false,
+    val afkEnabled: Boolean = false,
     val votifier: Votifier = Votifier.default(),
 ) {
     @Serializable
