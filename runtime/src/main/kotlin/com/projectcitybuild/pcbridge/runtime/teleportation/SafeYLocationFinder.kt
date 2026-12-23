@@ -4,6 +4,13 @@ import org.bukkit.Material
 import org.bukkit.World
 import org.bukkit.block.Block
 
+/**
+ * Finds a height at which a player can safely land.
+ *
+ * - In a world with a sky, only the surface is safe. A column whose surface is
+ *   not safe has no result, because the next floor below is a cave.
+ * - The nether has a roof, thus each floor below the roof can be a result.
+ */
 class SafeYLocationFinder {
     fun findY(
         world: World,
@@ -13,21 +20,16 @@ class SafeYLocationFinder {
         world = world,
         x = x,
         z = z,
-        isSafeFloor = { block ->
-            block.type.let { it.isSolid && !it.isDangerous() }
-        },
-        isAir = { it.type.isAirBlock() },
+        classify = ::landingTypeOf,
     )
 
     internal fun findY(
         world: World,
         x: Int,
         z: Int,
-        isSafeFloor: (Block) -> Boolean,
-        isAir: (Block) -> Boolean,
+        classify: (Block) -> LandingType,
     ): Int? = teleportationTracer.traceSync("SafeYLocationFinder.findY") { span ->
         val startedAtNanos = System.nanoTime()
-        var verticalPositionsChecked = 0L
         var blockLookups = 0L
         var outcome = "error"
 
@@ -37,7 +39,8 @@ class SafeYLocationFinder {
                 return@traceSync null
             }
 
-            val highestY = if (world.environment == World.Environment.NETHER) {
+            val hasRoof = world.environment == World.Environment.NETHER
+            val highestY = if (hasRoof) {
                 // The world continues above the bedrock roof, thus maxHeight
                 // is higher than the roof. logicalHeight is the roof.
                 world.logicalHeight - 32
@@ -45,29 +48,32 @@ class SafeYLocationFinder {
                 world.maxHeight - 3
             }.coerceAtLeast(world.minHeight)
 
+            fun landingTypeAt(y: Int): LandingType {
+                blockLookups++
+                return classify(world.getBlockAt(x, y, z))
+            }
+
+            var headroom = landingTypeAt(highestY + 2)
+            var above = landingTypeAt(highestY + 1)
             for (y in highestY downTo world.minHeight) {
-                verticalPositionsChecked++
-                blockLookups++
-                val floor = world.getBlockAt(x, y, z)
-                if (!isSafeFloor(floor)) continue
-
-                blockLookups++
-                val above = world.getBlockAt(x, y + 1, z)
-                if (!isAir(above)) continue
-
-                blockLookups++
-                val headroom = world.getBlockAt(x, y + 2, z)
-                if (isAir(headroom)) {
+                val floor = landingTypeAt(y)
+                val hasSpace = above == LandingType.CLEAR && headroom == LandingType.CLEAR
+                if (floor == LandingType.FLOOR && hasSpace) {
                     outcome = "found"
                     return@traceSync y + 1
                 }
+                if (floor != LandingType.CLEAR && !hasRoof) {
+                    outcome = "unsafe_surface"
+                    return@traceSync null
+                }
+                headroom = above
+                above = floor
             }
 
             outcome = "not_found"
             null
         } finally {
             span.setAttribute("safe_y.search_duration_ns", System.nanoTime() - startedAtNanos)
-            span.setAttribute("safe_y.vertical_positions_checked", verticalPositionsChecked)
             span.setAttribute("safe_y.block_lookups", blockLookups)
             span.setAttribute("safe_y.outcome", outcome)
             span.setAttribute("safe_y.failed", outcome != "found")
@@ -75,19 +81,42 @@ class SafeYLocationFinder {
     }
 }
 
-private fun Material.isAirBlock() = this == Material.AIR ||
-    this == Material.CAVE_AIR ||
-    this == Material.VOID_AIR
+internal enum class LandingType {
+    /** A player can be in the block without damage, for example air or short grass. */
+    CLEAR,
 
-private val dangerousMaterials = setOf(
+    /** A player can stand on the block. */
+    FLOOR,
+
+    /** A player must not be in the block or stand on it. */
+    HAZARD,
+}
+
+internal fun landingTypeOf(block: Block): LandingType = when {
+    block.type in hazardousMaterials -> LandingType.HAZARD
+    block.isPassable -> LandingType.CLEAR
+    else -> LandingType.FLOOR
+}
+
+private val hazardousMaterials = setOf(
+    // Liquids, and the plants that are always in water
     Material.LAVA,
     Material.WATER,
+    Material.BUBBLE_COLUMN,
     Material.KELP,
     Material.KELP_PLANT,
     Material.SEAGRASS,
     Material.TALL_SEAGRASS,
+    // Blocks that cause damage to a player in them, or hold or move the player
+    Material.FIRE,
+    Material.SOUL_FIRE,
+    Material.POWDER_SNOW,
+    Material.COBWEB,
+    Material.SWEET_BERRY_BUSH,
+    Material.WITHER_ROSE,
+    Material.NETHER_PORTAL,
+    Material.END_PORTAL,
+    Material.END_GATEWAY,
+    // Blocks that cause damage to a player who touches them
     Material.CACTUS,
-    Material.VOID_AIR,
 )
-
-private fun Material.isDangerous() = this in dangerousMaterials

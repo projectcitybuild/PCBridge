@@ -1,5 +1,6 @@
 package com.projectcitybuild.pcbridge.runtime.teleportation
 
+import org.bukkit.Material
 import org.bukkit.World
 import org.bukkit.block.Block
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -29,10 +30,40 @@ class SafeYLocationFinderTest {
     }
 
     @Test
-    fun `skips a floor without space for the player`() {
-        // The player needs two blocks of air above the floor.
-        assertEquals(4, findY(floors = setOf(3, 7), obstructions = setOf(8)))
-        assertEquals(4, findY(floors = setOf(3, 7), obstructions = setOf(9)))
+    fun `rejects a surface that is not safe and does not land in a cave below it`() {
+        assertNull(findY(floors = setOf(3, 7), hazards = setOf(8)))
+        assertNull(findY(floors = setOf(3, 7), hazards = setOf(9)))
+        assertNull(findY(floors = setOf(3), hazards = setOf(7)))
+    }
+
+    @Test
+    fun `skips a nether floor without space for the player`() {
+        // The player needs two clear blocks above the floor.
+        listOf(8, 9).forEach { obstruction ->
+            val y = findY(
+                floors = setOf(3, 7),
+                hazards = setOf(obstruction),
+                environment = World.Environment.NETHER,
+                maxHeight = 64,
+                logicalHeight = 48,
+            )
+            assertEquals(4, y)
+        }
+    }
+
+    @Test
+    fun `plants and thin snow do not hide the surface`() {
+        listOf(Material.AIR, Material.SHORT_GRASS, Material.POPPY, Material.SNOW).forEach { material ->
+            assertEquals(LandingType.CLEAR, landingTypeOf(block(material, isPassable = true)), "$material")
+        }
+        assertEquals(LandingType.FLOOR, landingTypeOf(block(Material.GRASS_BLOCK, isPassable = false)))
+    }
+
+    @Test
+    fun `passable blocks that are dangerous are hazards`() {
+        listOf(Material.WATER, Material.LAVA, Material.FIRE, Material.POWDER_SNOW, Material.END_PORTAL).forEach { material ->
+            assertEquals(LandingType.HAZARD, landingTypeOf(block(material, isPassable = true)), "$material")
+        }
     }
 
     @Test
@@ -52,7 +83,7 @@ class SafeYLocationFinderTest {
 
     private fun findY(
         floors: Set<Int>,
-        obstructions: Set<Int> = emptySet(),
+        hazards: Set<Int> = emptySet(),
         environment: World.Environment = World.Environment.NORMAL,
         maxHeight: Int = 16,
         logicalHeight: Int = maxHeight,
@@ -71,8 +102,21 @@ class SafeYLocationFinderTest {
             world,
             0,
             0,
-            isSafeFloor = { it.y in floors },
-            isAir = { it.y !in floors && it.y !in obstructions },
+            classify = { block ->
+                when (block.y) {
+                    in floors -> LandingType.FLOOR
+                    in hazards -> LandingType.HAZARD
+                    else -> LandingType.CLEAR
+                }
+            },
         )
+    }
+
+    private fun block(
+        material: Material,
+        isPassable: Boolean,
+    ) = mock<Block>().also {
+        whenever(it.type).thenReturn(material)
+        whenever(it.isPassable).thenReturn(isPassable)
     }
 }
