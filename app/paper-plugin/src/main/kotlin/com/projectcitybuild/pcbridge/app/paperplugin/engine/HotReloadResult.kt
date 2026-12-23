@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.app.paperplugin.engine
 
 import com.projectcitybuild.pcbridge.app.paperplugin.commands.CommandFingerprintDiff
+import kotlin.time.Duration
 
 sealed interface HotReloadResult {
     /**
@@ -9,11 +10,13 @@ sealed interface HotReloadResult {
      * @param stopFailure The failure of the old engine to stop, if any.
      * @param enginesInMemory The number of engines of earlier hot reloads that
      * are still in memory.
+     * @param interruption The time during which no engine was active.
      */
     data class Swapped(
         val label: String,
         val stopFailure: Throwable?,
         val enginesInMemory: Int = 0,
+        val interruption: Duration = Duration.ZERO,
     ) : HotReloadResult
 
     /**

@@ -14,6 +14,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.logging.Level
 import java.util.logging.Logger
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * Owns the active engine, and replaces it without a server restart.
@@ -25,6 +27,7 @@ class EngineRuntime(
     private val mirror: CommandMirror,
     private val serverHooks: EngineServerHooks,
     private val logger: Logger,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     private val mutex = Mutex()
 
@@ -202,10 +205,11 @@ class EngineRuntime(
         val previous = active
         logger.info("Swapping engine ${previous?.label ?: "(none)"} for ${candidate.label}")
 
+        val interruptionStart = timeSource.markNow()
         mirror.unbind()
         active = null
         try {
-            return replace(previous, candidate)
+            return replace(previous, candidate, interruptionStart)
         } finally {
             // Unload the old engine last. After an engine stops, its cancelled
             // coroutines and its library threads can still load classes.
@@ -216,6 +220,7 @@ class EngineRuntime(
     private suspend fun replace(
         previous: LoadedEngine?,
         candidate: LoadedEngine,
+        interruptionStart: TimeMark,
     ): HotReloadResult {
         var stopFailure: Throwable? = null
         val handover = if (previous == null) {
@@ -238,9 +243,11 @@ class EngineRuntime(
         }
         if (startFailure == null) {
             activate(candidate)
+            val interruption = interruptionStart.elapsedNow()
             serverHooks.refreshCommands()
             logger.info("Engine ${candidate.label} is active")
-            return HotReloadResult.Swapped(candidate.label, stopFailure)
+            logger.info("No engine was active for $interruption")
+            return HotReloadResult.Swapped(candidate.label, stopFailure, interruption = interruption)
         }
 
         logger.log(Level.SEVERE, "Engine ${candidate.label} did not start", startFailure)

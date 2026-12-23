@@ -4,6 +4,8 @@ import com.projectcitybuild.pcbridge.app.paperplugin.commands.CommandFingerprint
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
+import kotlin.time.Duration
+import kotlin.time.DurationUnit
 
 /**
  * Messages of the loader plugin.
@@ -33,9 +35,14 @@ internal object LoaderMessages {
         "<#FFD166>A hot reload is already in progress.",
     )
 
-    fun hotReloadSwapped(label: String): Component = miniMessage.deserialize(
-        "<#6BFF95>Hot reload complete. Engine <#64D8FF><label></#64D8FF> is now active.",
+    fun hotReloadSwapped(
+        label: String,
+        interruption: Duration,
+    ): Component = miniMessage.deserialize(
+        "<#6BFF95>Hot reload complete. Engine <#64D8FF><label></#64D8FF> is now active. " +
+            "Interruption: <#64D8FF><interruption></#64D8FF>.",
         Placeholder.unparsed("label", label),
+        Placeholder.unparsed("interruption", interruption.toString(DurationUnit.SECONDS, decimals = 2)),
     )
 
     fun hotReloadOldEngineStopFailed(reason: String): Component = miniMessage.deserialize(

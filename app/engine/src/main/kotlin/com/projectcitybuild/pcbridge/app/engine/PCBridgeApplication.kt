@@ -91,7 +91,7 @@ class PCBridgeApplication(
     private var storeHydrated = false
     private var featureRegistrationAttempted = false
     private var integrationsEnabled = false
-    private var httpServerStarted = false
+    private var httpServerStartAttempted = false
     private var sentryInitialized = false
     private var resolvedStateHandovers: List<EngineStateHandover> = emptyList()
 
@@ -194,8 +194,8 @@ class PCBridgeApplication(
 
         val startReason = if (handover == null) StartReason.SERVER_START else StartReason.ENGINE_SWAP
         startServices(StartStage.BEFORE_HTTP_SERVER, startReason)
+        httpServerStartAttempted = true // The server can be active if the start is cancelled.
         httpServer.start()
-        httpServerStarted = true
         startServices(StartStage.AFTER_HTTP_SERVER, startReason)
         state = ApplicationState.RUNNING
         httpServer.acceptIngress()
@@ -306,11 +306,11 @@ class PCBridgeApplication(
         failures: MutableList<Throwable>,
         budget: StopBudget,
     ) {
-        if (!httpServerStarted) return
+        if (!httpServerStartAttempted) return
 
         attemptCleanupStep(failures, budget.nextTimeout()) {
             httpServer.stop()
-            httpServerStarted = false
+            httpServerStartAttempted = false
         }
     }
 

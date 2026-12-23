@@ -31,6 +31,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import java.util.logging.Logger
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EngineRuntimeTest {
@@ -127,11 +128,13 @@ class EngineRuntimeTest {
         isEngineClass = { false },
         unavailableMessage = { Component.text("unavailable") },
     )
+    private val timeSource = TestTimeSource()
     private val runtime = EngineRuntime(
         provider = provider,
         mirror = mirror,
         serverHooks = FakeHooks(),
         logger = Logger.getAnonymousLogger().apply { useParentHandlers = false },
+        timeSource = timeSource,
     )
     private val dispatcher = CommandDispatcher<CommandSourceStack>()
 
@@ -200,6 +203,20 @@ class EngineRuntimeTest {
         events.clear()
         dispatcher.execute("ping", source)
         assertEquals(listOf("v2:ping"), events)
+    }
+
+    @Test
+    fun `hot reload tells how long no engine was active`() = runTest {
+        enableWith(FakeEngine("v1", whileStopping = { timeSource += 2.seconds }))
+        provider.newest.add {
+            // The old engine is active while the loader loads the new engine.
+            timeSource += 10.seconds
+            FakeEngine("v2", whileStarting = { timeSource += 3.seconds })
+        }
+
+        val result = runtime.hotReload()
+
+        assertEquals(HotReloadResult.Swapped("v2", stopFailure = null, interruption = 5.seconds), result)
     }
 
     @Test

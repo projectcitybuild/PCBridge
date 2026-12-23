@@ -135,8 +135,12 @@ During a hot reload, players stay connected:
 - The new engine starts again, for each online player, the work that usually
   starts when a player joins: the end of an OP elevation, and the count of the
   time in each world.
+- The new engine connects to Discord in the background. Text for Discord is sent
+  when the connection is ready.
 - Other data in memory is lost, for example the Discord message that the chat
   relay edits.
+
+The result of a hot reload shows the time during which no engine was active.
 
 The old engine stays in memory until the next garbage collection. The result of a
 hot reload shows the number of earlier engines that are still in memory. If this
@@ -148,10 +152,6 @@ changed.
 
 1. Copy the new JAR files to the server
 2. Restart the server
-
-A hot reload keeps some memory of each old engine until the server restarts.
-Restart the server from time to time, for example at a scheduled maintenance
-time.
 
 
 ### Native Discord relay

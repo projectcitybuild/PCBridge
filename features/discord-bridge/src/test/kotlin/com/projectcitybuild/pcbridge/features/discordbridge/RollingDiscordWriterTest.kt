@@ -11,7 +11,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class RollingDiscordWriterTest {
     private val discord = FakeDiscordChannel()
-    private val writer = RollingDiscordWriter(discord.channel, refreshRateMillis = 1)
+    private val writer = RollingDiscordWriter(refreshRateMillis = 1)
 
     @AfterEach
     fun tearDown() = writer.stopImmediately()
@@ -22,11 +22,11 @@ class RollingDiscordWriterTest {
 
     @Test
     fun `shutdown sends all queued lines in order, in messages that Discord accepts`() {
-        val codeWriter = RollingDiscordWriter(discord.channel, refreshRateMillis = 1, codeBlocks = true)
+        val codeWriter = RollingDiscordWriter(refreshRateMillis = 1, codeBlocks = true)
         val lines = (1..100).map { "line $it " + "x".repeat(60) }
         lines.forEach(codeWriter::append)
 
-        codeWriter.start()
+        codeWriter.start(discord.channel)
         codeWriter.flushAndStop()
 
         assertTrue(discord.messages.size > 1)
@@ -44,7 +44,7 @@ class RollingDiscordWriterTest {
         val text = "a" + "\uD83D\uDE00".repeat(2_500)
         writer.append(text)
 
-        writer.start()
+        writer.start(discord.channel)
         writer.flushAndStop()
 
         assertTrue(discord.messages.all { it.length <= DISCORD_MESSAGE_LIMIT })
@@ -54,7 +54,7 @@ class RollingDiscordWriterTest {
 
     @Test
     fun `later text extends the last message`() {
-        writer.start()
+        writer.start(discord.channel)
         writer.append("first")
         discord.awaitRequest()
         writer.append("second")
@@ -65,7 +65,7 @@ class RollingDiscordWriterTest {
 
     @Test
     fun `text is sent again when its message was deleted`() {
-        writer.start()
+        writer.start(discord.channel)
         writer.append("first")
         discord.awaitRequest()
         discord.failures.add(ErrorResponse.UNKNOWN_MESSAGE)
@@ -79,7 +79,7 @@ class RollingDiscordWriterTest {
     @Test
     fun `text that Discord refuses does not stop later text`() {
         discord.failures.add(ErrorResponse.MISSING_PERMISSIONS)
-        writer.start()
+        writer.start(discord.channel)
         writer.append("refused")
         discord.awaitRequest()
         writer.append("later")

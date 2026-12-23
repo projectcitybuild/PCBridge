@@ -21,8 +21,12 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * Sends text and embeds to a Discord channel in batches.
+ *
+ * The writer accepts entries before [start], and sends them when it starts.
+ */
 internal class RollingDiscordWriter(
-    private val channel: MessageChannel,
     private val refreshRateMillis: Long,
     private val codeBlocks: Boolean = false,
 ) {
@@ -42,6 +46,7 @@ internal class RollingDiscordWriter(
 
     @Volatile
     private var acceptingEntries = true
+    private lateinit var channel: MessageChannel
     private var worker: Job? = null
     private var activeMessage: Message? = null
     private var activeType: Type? = null
@@ -53,8 +58,15 @@ internal class RollingDiscordWriter(
         EMBEDS,
     }
 
-    fun start() {
+    /**
+     * @param acceptsEmbeds False if the bot cannot send embeds in [channel].
+     */
+    fun start(
+        channel: MessageChannel,
+        acceptsEmbeds: Boolean = true,
+    ) {
         check(worker == null) { "Rolling writer is already running" }
+        this.channel = channel
 
         worker = scope.launch {
             while (isActive) {
@@ -66,7 +78,7 @@ internal class RollingDiscordWriter(
                     batch.add(next)
                 }
                 try {
-                    process(batch)
+                    process(if (acceptsEmbeds) batch else batch.filter { it is Entry.Text })
                 } catch (failure: CancellationException) {
                     throw failure
                 } catch (failure: Throwable) {

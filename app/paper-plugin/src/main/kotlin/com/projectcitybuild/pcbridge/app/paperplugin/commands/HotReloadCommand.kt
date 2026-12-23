@@ -51,7 +51,7 @@ class HotReloadCommand(
 
         when (result) {
             is HotReloadResult.Swapped -> {
-                sender.sendMessage(LoaderMessages.hotReloadSwapped(result.label))
+                sender.sendMessage(LoaderMessages.hotReloadSwapped(result.label, result.interruption))
                 result.stopFailure?.let {
                     sender.sendMessage(LoaderMessages.hotReloadOldEngineStopFailed(it.reason()))
                 }

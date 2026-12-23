@@ -22,8 +22,14 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class HttpServer(
     private val config: HttpServerConfig,
@@ -42,7 +48,13 @@ class HttpServer(
     private val log
         get() = LoggerFactory.getLogger("com.projectcitybuild.pcbridge.webserver")
 
-    fun start() {
+    /**
+     * Starts the server. Netty blocks its caller, thus this does not run on the
+     * thread of the caller.
+     *
+     * If the caller is cancelled, the server can be active. Call [stop] then.
+     */
+    suspend fun start() {
         require(config.authToken != "REPLACE_WITH_A_RANDOM_SECRET") {
             "web_server.token in config.json still uses the default placeholder. " +
                 "Replace it with a unique secret before starting the web server"
@@ -65,6 +77,10 @@ class HttpServer(
             configureAuthentication(authToken = config.authToken)
             configureRouting(webhookRoutes, ingress)
         }
+        withContext(Dispatchers.IO) { launch(candidate) }
+    }
+
+    private fun launch(candidate: EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration>) {
         try {
             candidate.start(wait = false)
             server = candidate
@@ -83,18 +99,44 @@ class HttpServer(
         ingress.markReady()
     }
 
-    fun stop() {
+    /**
+     * Refuses new webhooks, waits for the webhooks that are in progress, and
+     * then stops the server.
+     *
+     * Do not block the server thread here: a webhook that is in progress can
+     * need that thread to complete.
+     */
+    suspend fun stop() {
         log.info("Stopping web server")
         ingress.quiesce()
-        val running = server
-        if (running != null) {
-            running.stop(gracePeriodMillis = 1_000, timeoutMillis = 5_000)
-            server = null
+        val running = server ?: return
+
+        if (withTimeoutOrNull(DRAIN_TIMEOUT) { ingress.awaitIdle() } == null) {
+            log.warn("A webhook did not complete in $DRAIN_TIMEOUT. Stopping the web server.")
         }
+        withContext(NonCancellable + Dispatchers.IO) {
+            running.stop(
+                gracePeriodMillis = QUIET_PERIOD.inWholeMilliseconds,
+                timeoutMillis = STOP_TIMEOUT.inWholeMilliseconds,
+            )
+        }
+        server = null
     }
 
     val isReady: Boolean
         get() = server != null && ingress.isReady
+
+    private companion object {
+        val DRAIN_TIMEOUT = 1_500.milliseconds
+
+        /**
+         * Netty always waits for this time, two times. No engine runs in a hot
+         * reload during that time, thus keep it short. It lets the server send
+         * the last responses.
+         */
+        val QUIET_PERIOD = 100.milliseconds
+        val STOP_TIMEOUT = 2.seconds
+    }
 }
 
 fun Application.configureLogging() {

@@ -6,22 +6,26 @@ import com.projectcitybuild.pcbridge.core.localconfig.LocalConfigKeyValues
 import com.projectcitybuild.pcbridge.core.localconfig.default
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import com.projectcitybuild.pcbridge.runtime.lifecycle.StartReason
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import net.dv8tion.jda.api.JDA
-import net.dv8tion.jda.api.JDABuilder
 import net.dv8tion.jda.api.entities.Guild
 import net.dv8tion.jda.api.entities.SelfMember
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.mockStatic
+import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import kotlin.time.Duration.Companion.seconds
 
 class DiscordBridgeLifecycleTest {
     private val discord = FakeDiscordChannel()
@@ -29,7 +33,7 @@ class DiscordBridgeLifecycleTest {
     private val service = service()
     private val lifecycle = lifecycle(service)
 
-    private fun service() = DiscordBridgeService(
+    private fun service(createClient: () -> JDA = { jda }) = DiscordBridgeService(
         localConfig = mock<LocalConfig>().also {
             whenever(it.get()).thenReturn(
                 LocalConfigKeyValues.default().copy(
@@ -40,12 +44,17 @@ class DiscordBridgeLifecycleTest {
                 ),
             )
         },
+        createClient = { createClient() },
     )
 
-    private fun lifecycle(service: DiscordBridgeService) = DiscordBridgeLifecycle(
-        plugin = mock(),
+    private fun lifecycle(
+        service: DiscordBridgeService,
+        connectionDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+    ) = DiscordBridgeLifecycle(
+        plugin = mock(defaultAnswer = Mockito.RETURNS_DEEP_STUBS),
         discordBridge = service,
         playerEventListener = DiscordPlayerEventListener(service),
+        connectionDispatcher = connectionDispatcher,
     )
 
     private suspend fun DiscordBridgeLifecycle.startWithFakeDiscord(reason: StartReason = StartReason.SERVER_START) {
@@ -54,12 +63,7 @@ class DiscordBridgeLifecycleTest {
         whenever(discord.channel.guild).thenReturn(guild)
         whenever(discord.channel.canTalk()).thenReturn(true)
         whenever(jda.getTextChannelById("1")).thenReturn(discord.channel)
-        val builder = mock<JDABuilder>()
-        whenever(builder.build()).thenReturn(jda)
-        mockStatic(JDABuilder::class.java).use { builders ->
-            builders.`when`<JDABuilder> { JDABuilder.createLight(any()) }.thenReturn(builder)
-            start(reason)
-        }
+        start(reason)
     }
 
     @Test
@@ -122,12 +126,51 @@ class DiscordBridgeLifecycleTest {
         verify(jda, never()).shutdownNow()
     }
 
+    /**
+     * No engine is active in a hot reload until all services started.
+     */
+    @Test
+    fun `a slow connection does not delay the start and loses no chat`() = runBlocking {
+        val discordReady = CountDownLatch(1)
+        whenever(jda.awaitReady()).thenAnswer {
+            discordReady.await()
+            jda
+        }
+        val lifecycle = lifecycle(service, connectionDispatcher = Dispatchers.IO)
+
+        withTimeout(5.seconds) { lifecycle.startWithFakeDiscord(StartReason.ENGINE_SWAP) }
+        service.forwardChat(displayName = "Player", message = "hello")
+        assertTrue(discord.messages.isEmpty())
+        discordReady.countDown()
+
+        discord.awaitRequest()
+        assertTrue("hello" in discord.messages.single())
+        lifecycle.stop(ShutdownReason.ENGINE_SWAP)
+    }
+
+    @Test
+    fun `a stop does not wait for a connection that is not ready`() = runBlocking {
+        val connecting = CountDownLatch(1)
+        whenever(jda.awaitReady()).thenAnswer {
+            connecting.countDown()
+            CountDownLatch(1).await()
+        }
+        whenever(jda.awaitShutdown(any<Duration>())).thenReturn(true)
+        val lifecycle = lifecycle(service, connectionDispatcher = Dispatchers.IO)
+        lifecycle.startWithFakeDiscord()
+        connecting.await()
+
+        withTimeout(5.seconds) { lifecycle.stop(ShutdownReason.ENGINE_SWAP) }
+
+        verify(jda).shutdown()
+        assertTrue(discord.messages.isEmpty())
+    }
+
     @Test
     fun `a Discord failure does not stop the server start`() = runBlocking {
-        mockStatic(JDABuilder::class.java).use { builders ->
-            builders.`when`<JDABuilder> { JDABuilder.createLight(any()) }.thenThrow(IllegalStateException("bad token"))
-            lifecycle.start(StartReason.SERVER_START)
-        }
+        val service = service(createClient = { throw IllegalStateException("bad token") })
+        val lifecycle = lifecycle(service)
+        lifecycle.start(StartReason.SERVER_START)
 
         service.forwardChat(displayName = "Player", message = "hello")
         lifecycle.stop(ShutdownReason.SERVER_STOP)

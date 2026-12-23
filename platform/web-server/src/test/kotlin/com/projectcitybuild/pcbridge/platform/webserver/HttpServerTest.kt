@@ -2,6 +2,11 @@ package com.projectcitybuild.pcbridge.platform.webserver
 
 import com.projectcitybuild.pcbridge.platform.webserver.data.HttpServerConfig
 import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -22,10 +27,11 @@ class HttpServerTest {
     private fun server(
         authToken: String,
         webhookRoutes: List<WebhookRoute> = listOf(FakeRoute("events/test")),
+        webhookDelegate: WebhookDelegate = WebhookDelegate { received.add(it) },
     ) = HttpServer(
         config = HttpServerConfig(host = "127.0.0.1", port = port, authToken = authToken),
         webhookRoutes = webhookRoutes,
-        webhookDelegate = { received.add(it) },
+        webhookDelegate = webhookDelegate,
     )
 
     private fun post(): Int = HttpClient.newHttpClient().use { client ->
@@ -42,7 +48,7 @@ class HttpServerTest {
     }
 
     @Test
-    fun `does not start without a secret token`() {
+    fun `does not start without a secret token`() = runBlocking {
         listOf("REPLACE_WITH_A_RANDOM_SECRET", "", "  ").forEach { token ->
             val server = server(authToken = token)
             try {
@@ -64,7 +70,7 @@ class HttpServerTest {
     }
 
     @Test
-    fun `accepts webhooks only while ready and releases its port for the next engine`() {
+    fun `accepts webhooks only while ready and releases its port for the next engine`() = runBlocking {
         val old = server(authToken = "secret")
         val next = server(authToken = "secret")
         try {
@@ -87,5 +93,34 @@ class HttpServerTest {
             old.stop()
             next.stop()
         }
+    }
+
+    /**
+     * The hot reload stops the server from the server thread. PCB sends an event
+     * again if it gets no success response.
+     */
+    @Test
+    fun `a webhook in progress that needs the stopping thread completes`() = runBlocking {
+        val stoppingThread = coroutineContext
+        val eventStarted = CompletableDeferred<Unit>()
+        val stopStarted = CompletableDeferred<Unit>()
+        val server = server(
+            authToken = "secret",
+            webhookDelegate = {
+                eventStarted.complete(Unit)
+                stopStarted.await()
+                withContext(stoppingThread) { received.add(it) }
+            },
+        )
+        server.start()
+        server.acceptIngress()
+        val response = async(Dispatchers.IO) { post() }
+        eventStarted.await()
+
+        stopStarted.complete(Unit)
+        server.stop()
+
+        assertEquals(1, received.size)
+        assertEquals(200, response.await())
     }
 }

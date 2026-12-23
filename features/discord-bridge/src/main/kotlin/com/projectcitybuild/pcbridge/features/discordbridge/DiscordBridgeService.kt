@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import net.dv8tion.jda.api.EmbedBuilder
@@ -23,24 +24,39 @@ import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
+/**
+ * Forwards the chat, the player events and the console to Discord.
+ *
+ * Call [start], and then [connect]. The connection can be slow, thus text that
+ * the server forwards before the connection is ready is sent later.
+ */
 class DiscordBridgeService(
     private val localConfig: LocalConfig,
+    private val createClient: (botToken: String) -> JDA = { JDABuilder.createLight(it).build() },
 ) : ChatForwarder {
     @Volatile
     private var stopped = false
 
+    /**
+     * False when the bot cannot send player events in the chat channel.
+     */
     @Volatile
-    var playerEventsEnabled: Boolean = false
-        private set
+    private var playerEventsEnabled = true
 
+    @Volatile
+    private var chatWriter: RollingDiscordWriter? = null
     private var jda: JDA? = null
     private var chatChannel: TextChannel? = null
-    private var chatWriter: RollingDiscordWriter? = null
     private var consoleWriter: RollingDiscordWriter? = null
     private var consoleAppender: DiscordConsoleAppender? = null
     private var serverStarted = false
 
-    suspend fun start() {
+    /**
+     * Starts to collect the text for Discord.
+     *
+     * @return false if the server has no Discord bot. Do not call [connect] then.
+     */
+    fun start(): Boolean {
         val config = localConfig.get().discord
         logSync.info {
             "Starting native Discord bridge " +
@@ -49,60 +65,91 @@ class DiscordBridgeService(
         }
         if (config.botToken.isBlank()) {
             logSync.warn { "Discord bot token is not configured; native Discord forwarding is disabled" }
-            return
+            return false
         }
+        if (config.channels.chat.isNotBlank()) {
+            chatWriter = RollingDiscordWriter(CHAT_FLUSH_INTERVAL_MILLIS)
+        }
+        if (config.channels.console.isNotBlank()) {
+            val writer = RollingDiscordWriter(
+                refreshRateMillis = consoleRefreshRateMillis(config.console.refreshRateSeconds),
+                codeBlocks = true,
+            )
+            consoleWriter = writer
+            attachConsoleAppender(writer, config.console.levels)
+        }
+        return true
+    }
 
+    /**
+     * Connects to Discord. A failure disables the forwarding, but does not throw.
+     *
+     * If the caller is cancelled, call [shutdown] to stop the client.
+     *
+     * @param onConnected Runs before the writers send the collected text.
+     */
+    suspend fun connect(onConnected: suspend () -> Unit) {
+        val config = localConfig.get().discord
         var startupStage = "creating the JDA client"
         try {
-            val client = JDABuilder.createLight(config.botToken).build()
+            val client = createClient(config.botToken)
             jda = client
             startupStage = "waiting for JDA readiness"
-            withTimeout(CONNECTION_TIMEOUT.seconds) {
-                withContext(Dispatchers.IO) { client.awaitReady() }
-            }
+            // awaitReady() blocks its thread, thus only an interrupt stops it.
+            withTimeout(CONNECTION_TIMEOUT) { runInterruptible { client.awaitReady() } }
             logSync.info { "PCBridge Discord bot is connected and ready" }
 
             startupStage = "resolving Discord channels"
             val chatChannel = resolveChannel(client, config.channels.chat, "chat")
             val consoleChannel = resolveChannel(client, config.channels.console, "console")
-            if (chatChannel != null) {
-                this.chatChannel = chatChannel
-                chatWriter = RollingDiscordWriter(chatChannel, CHAT_FLUSH_INTERVAL_MILLIS)
-                    .also(RollingDiscordWriter::start)
-                logSync.info { "Discord chat forwarding is active" }
-                playerEventsEnabled = chatChannel.guild.selfMember.hasPermission(chatChannel, Permission.MESSAGE_EMBED_LINKS)
-                if (!playerEventsEnabled) {
-                    logSync.warn { "Discord bot is missing Embed Links permission in the chat channel; player events are disabled" }
-                } else {
-                    logSync.info { "Discord player event forwarding is active" }
-                }
-            }
+            this.chatChannel = chatChannel
+            onConnected()
 
-            if (consoleChannel != null) {
-                startupStage = "starting Discord console forwarding"
-                val refreshRateMillis = consoleRefreshRateMillis(config.console.refreshRateSeconds)
-                val writer = RollingDiscordWriter(consoleChannel, refreshRateMillis, codeBlocks = true)
-                writer.start()
-                consoleWriter = writer
-                attachConsoleAppender(writer, config.console.levels)
-            }
+            startupStage = "starting Discord forwarding"
+            startChat(chatChannel)
+            startConsole(consoleChannel)
+        } catch (failure: TimeoutCancellationException) {
+            logSync.warn { "Discord bot did not become ready within $CONNECTION_TIMEOUT; Discord forwarding is disabled" }
+            shutdown()
         } catch (failure: CancellationException) {
-            if (failure is TimeoutCancellationException) {
-                stopImmediately()
-                logSync.warn {
-                    "Discord bot did not become ready within ${CONNECTION_TIMEOUT}s; Discord forwarding is disabled"
-                }
-                return
-            }
-            stopImmediately()
             throw failure
         } catch (failure: Exception) {
-            stopImmediately()
             logSync.error {
                 "Could not start the PCBridge Discord bot during $startupStage " +
                     "(${failure.javaClass.simpleName}); Discord forwarding is disabled"
             }
+            shutdown()
         }
+    }
+
+    private fun startChat(channel: TextChannel?) {
+        val writer = chatWriter ?: return
+        if (channel == null) {
+            chatWriter = null
+            writer.stopImmediately()
+            return
+        }
+        playerEventsEnabled = channel.guild.selfMember.hasPermission(channel, Permission.MESSAGE_EMBED_LINKS)
+        writer.start(channel, acceptsEmbeds = playerEventsEnabled)
+        logSync.info { "Discord chat forwarding is active" }
+        if (playerEventsEnabled) {
+            logSync.info { "Discord player event forwarding is active" }
+        } else {
+            logSync.warn { "Discord bot is missing Embed Links permission in the chat channel; player events are disabled" }
+        }
+    }
+
+    private fun startConsole(channel: TextChannel?) {
+        val writer = consoleWriter ?: return
+        if (channel == null) {
+            consoleAppender?.detachFromRootLogger()
+            consoleAppender = null
+            consoleWriter = null
+            writer.stopImmediately()
+            return
+        }
+        writer.start(channel)
+        logSync.info { "Discord console forwarding is active" }
     }
 
     suspend fun announceStarted() {
@@ -154,6 +201,7 @@ class DiscordBridgeService(
         uuid: UUID,
         joined: Boolean,
     ) {
+        if (!playerEventsEnabled) return
         val eventMessage = if (joined) l10n.discord.playerJoined(username) else l10n.discord.playerLeft(username)
         val description =
             PlainTextComponentSerializer
@@ -198,7 +246,6 @@ class DiscordBridgeService(
             chatChannel = null
             chatWriter = null
             consoleWriter = null
-            playerEventsEnabled = false
             jda?.let { disconnect(it) }
             jda = null
         }
@@ -215,22 +262,6 @@ class DiscordBridgeService(
             client.shutdownNow()
             client.awaitShutdown(CLIENT_FORCED_SHUTDOWN_TIMEOUT.toJavaDuration())
         }
-    }
-
-    fun stopImmediately() {
-        if (stopped) return
-        stopped = true
-        consoleAppender?.detachFromRootLogger()
-        consoleAppender = null
-        chatChannel = null
-        chatWriter?.stopImmediately()
-        consoleWriter?.stopImmediately()
-        chatWriter = null
-        consoleWriter = null
-        jda?.shutdownNow()
-        jda = null
-        serverStarted = false
-        playerEventsEnabled = false
     }
 
     private suspend fun sendLifecycleMessage(
@@ -302,7 +333,6 @@ class DiscordBridgeService(
         }
         root.addAppender(appender)
         consoleAppender = appender
-        logSync.info { "Discord console forwarding is active" }
     }
 
     private fun consoleRefreshRateMillis(seconds: Double): Long {
@@ -316,7 +346,7 @@ class DiscordBridgeService(
     private fun String.suppressMentions() = replace("@", "@\u200B")
 
     private companion object {
-        const val CONNECTION_TIMEOUT = 30L
+        val CONNECTION_TIMEOUT = 30.seconds
         const val LIFECYCLE_MESSAGE_TIMEOUT_SECONDS = 5L
         const val WRITER_SHUTDOWN_TIMEOUT_SECONDS = 5L
         val CLIENT_SHUTDOWN_TIMEOUT = 3.seconds
