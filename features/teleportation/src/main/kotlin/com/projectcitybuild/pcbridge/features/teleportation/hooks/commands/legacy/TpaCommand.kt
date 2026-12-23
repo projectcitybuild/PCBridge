@@ -1,12 +1,13 @@
 package com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.legacy
 
+import com.projectcitybuild.pcbridge.features.teleportation.EssentialsTeleportPermissions
+import com.projectcitybuild.pcbridge.features.teleportation.TeleportationPermissions
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportService
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
 import com.projectcitybuild.pcbridge.platform.paper.commands.arguments.Argument
 import com.projectcitybuild.pcbridge.platform.paper.commands.command
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executesSuspending
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.requirePlayer
-import com.projectcitybuild.pcbridge.platform.paper.commands.requiresPermission
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
 import com.projectcitybuild.pcbridge.runtime.teleportation.teleportationTracer
 import org.bukkit.Server
@@ -19,8 +20,11 @@ class TpaCommand(
 ) : BrigadierCommand {
     override val builder = command("tpa") {
         description = "Sends a teleport request to a player"
+        requiresPermission(
+            EssentialsTeleportPermissions.TPA,
+            TeleportationPermissions.REQUEST,
+        )
         argument(Argument.onlinePlayer("player", server)) {
-            requiresPermission("essentials.tpa")
             executesSuspending(plugin) { context ->
                 context.runCommandTracedSafely(teleportationTracer) {
                     val player = context.source.requirePlayer()

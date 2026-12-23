@@ -96,43 +96,44 @@ class TeleportLegacyCommandsTest {
     }
 
     @Test
-    fun `legacy roots use their respective permissions`() {
-        whenever(operator.hasPermission(any<String>())).thenReturn(false)
-        whenever(operator.hasPermission(TeleportationPermissions.REQUEST.node)).thenReturn(true)
+    fun `legacy commands need the Essentials permission and each PCBridge permission`() {
+        val request = TeleportationPermissions.REQUEST.node
+        val others = TeleportationPermissions.OTHERS.node
+        val force = TeleportationPermissions.FORCE.node
 
-        val tpaherePlayer = commands.single { it.literal().name == "tpahere" }.literal().getChild("player")
-        val tpPlayer = dispatcher.root.getChild("tp")?.getChild("player")
-        val forcePlayer = commands.single { it.literal().name == "tpo" }.literal().getChild("player")
-        val tpoherePlayer = commands.single { it.literal().name == "tpohere" }.literal().getChild("player")
-        val tpherePlayer = commands.single { it.literal().name == "tphere" }.literal().getChild("player")
+        mapOf(
+            "tpa" to listOf("essentials.tpa", request),
+            "tpahere" to listOf("essentials.tpahere", request),
+            "tpo" to listOf("essentials.tpo", request, force),
+            "tphere" to listOf("essentials.tphere", others, force),
+            "tpohere" to listOf("essentials.tpohere", others, force),
+        ).forEach { (name, permissions) ->
+            val command = commands.single { it.literal().name == name }.literal()
+
+            grantOnly(permissions)
+            assertTrue(command.canUse(source), "/$name must be available with $permissions")
+            permissions.forEach { missing ->
+                grantOnly(permissions - missing)
+                assertFalse(command.canUse(source), "/$name must not be available without $missing")
+            }
+        }
+    }
+
+    @Test
+    fun `tp shorthand and random teleport use the PCBridge permissions`() {
+        val tpPlayer = dispatcher.root.getChild("tp").getChild("player")
         val randomAlias = commands.single { it.literal().name == "rtp" }.literal()
-        val randomSubcommand = dispatcher.root.getChild("tp")?.getChild("random")
+        val randomSubcommand = dispatcher.root.getChild("tp").getChild("random")
 
-        assertTrue(tpPlayer?.canUse(source) == true)
-        assertFalse(forcePlayer.canUse(source))
-        assertFalse(tpaherePlayer.canUse(source))
-        assertFalse(tpoherePlayer.canUse(source))
-        assertFalse(tpherePlayer.canUse(source))
-
-        whenever(operator.hasPermission("essentials.tpahere")).thenReturn(true)
-        assertTrue(tpaherePlayer.canUse(source))
-        whenever(operator.hasPermission("essentials.tphere")).thenReturn(true)
-        assertTrue(tpherePlayer.canUse(source))
-        assertFalse(tpoherePlayer.canUse(source))
-
-        whenever(operator.hasPermission("essentials.tpohere")).thenReturn(true)
-        assertTrue(tpoherePlayer.canUse(source))
-        whenever(operator.hasPermission("essentials.tpo")).thenReturn(true)
-        assertTrue(forcePlayer.canUse(source))
-        whenever(operator.hasPermission(TeleportationPermissions.REQUEST.node)).thenReturn(false)
-        whenever(operator.hasPermission("essentials.tp")).thenReturn(true)
-        assertTrue(tpPlayer?.canUse(source) == true)
-
+        grantOnly(listOf("essentials.tp"))
+        assertFalse(tpPlayer.canUse(source), "The command would be refused without the request permission")
         assertFalse(randomAlias.canUse(source))
-        assertFalse(randomSubcommand?.canUse(source) == true)
-        whenever(operator.hasPermission(TeleportationPermissions.RANDOM.node)).thenReturn(true)
+        assertFalse(randomSubcommand.canUse(source))
+
+        grantOnly(listOf(TeleportationPermissions.REQUEST.node, TeleportationPermissions.RANDOM.node))
+        assertTrue(tpPlayer.canUse(source))
         assertTrue(randomAlias.canUse(source))
-        assertTrue(randomSubcommand?.canUse(source) == true)
+        assertTrue(randomSubcommand.canUse(source))
     }
 
     @Test
@@ -270,6 +271,10 @@ class TeleportLegacyCommandsTest {
         listOf("tpall", "tpall Notch", "tppos 1 64 -2").forEach(::executeCommand)
 
         verify(operator, times(3)).sendMessage(l10n.errors.commandUnexpectedError)
+    }
+
+    private fun grantOnly(permissions: List<String>) {
+        whenever(operator.hasPermission(any<String>())).thenAnswer { it.getArgument<String>(0) in permissions }
     }
 
     private fun executeCommand(input: String) {

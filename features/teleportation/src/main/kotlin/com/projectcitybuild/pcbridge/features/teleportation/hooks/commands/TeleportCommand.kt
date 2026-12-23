@@ -7,6 +7,7 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.arguments.Argument
 import com.projectcitybuild.pcbridge.platform.paper.commands.command
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executesSuspending
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.requirePlayer
+import com.projectcitybuild.pcbridge.platform.paper.commands.requiresPermission
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
 import com.projectcitybuild.pcbridge.runtime.teleportation.teleportationTracer
 import org.bukkit.Server
@@ -30,10 +31,7 @@ class TeleportCommand(
     override val builder = command("tp") {
         description = "Teleports a player to a target"
         argument(Argument.onlinePlayer("player", server)) {
-            requires { context ->
-                context.sender.hasPermission(TeleportationPermissions.REQUEST.node) ||
-                    context.sender.hasPermission("essentials.tp")
-            }
+            requiresPermission(TeleportationPermissions.REQUEST)
             executesSuspending(plugin) { context ->
                 context.runCommandTracedSafely(teleportationTracer) {
                     application.to(
