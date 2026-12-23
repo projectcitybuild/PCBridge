@@ -1,8 +1,8 @@
 package com.projectcitybuild.pcbridge.runtime.state.store
 
 import com.projectcitybuild.pcbridge.core.testsupport.apiAccount
+import com.projectcitybuild.pcbridge.core.testsupport.apiPlayerData
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
-import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
 import com.projectcitybuild.pcbridge.runtime.state.data.Session
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -13,8 +13,8 @@ import java.util.UUID
 
 class SessionStoreTest {
     private val account = apiAccount()
-    private val playerSession = PlayerSession(
-        synced = PlayerSyncedState.Valid(account = account),
+    private val playerSession = PlayerSession.fromPlayerData(
+        data = apiPlayerData(account = account),
         connectedAt = LocalDateTime.parse("2026-01-01T00:00:00"),
     )
 

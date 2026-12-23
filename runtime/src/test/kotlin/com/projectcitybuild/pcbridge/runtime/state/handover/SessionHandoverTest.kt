@@ -4,10 +4,7 @@ import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionAuthData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
 import com.projectcitybuild.pcbridge.core.testsupport.apiAccount
-import com.projectcitybuild.pcbridge.core.testsupport.apiPlayer
 import com.projectcitybuild.pcbridge.core.testsupport.apiPlayerData
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionAuthorizer
@@ -18,12 +15,16 @@ import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMid
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionResult
 import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
 import com.projectcitybuild.pcbridge.runtime.state.data.OpElevation
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerBadge
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerProfile
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerRole
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
 import org.bukkit.OfflinePlayer
@@ -73,10 +74,9 @@ class SessionHandoverTest {
 
     private val validSession = PlayerSession(
         synced = PlayerSyncedState.Valid(
-            account = apiAccount(),
-            player = apiPlayer(lastSeenAt = "2026-11-27T00:00:00.000000Z"),
-            roles = listOf(MinecraftConnectionRoleData(1, "Admin", "admin", "Hover", "[Admin]", "staff", 10)),
-            badges = listOf(MinecraftConnectionBadgeData("Veteran", "*")),
+            player = PlayerProfile(id = 7, lastSeenAt = "2026-11-27T00:00:00.000000Z", connectionFlagged = true),
+            roles = listOf(PlayerRole(1, "Admin", "admin", "Hover", "[Admin]", "staff", 10)),
+            badges = listOf(PlayerBadge("Veteran", "*")),
             opElevation = OpElevation(
                 id = 5,
                 playerId = 7,
@@ -200,6 +200,91 @@ class SessionHandoverTest {
 
         verify(connectionRepository).auth(any(), anyOrNull())
         verifyNoInteractions(errorTracker)
+    }
+
+    @Test
+    fun `sessions from a version 2 engine continue without authorization`() = runTest {
+        // A version 2 engine made this file. Do not change it.
+        val exported = checkNotNull(javaClass.getResource("/session-handover/v2.json")).readText()
+        val uuid = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val unavailable = UUID.fromString("00000000-0000-0000-0000-000000000002")
+        val players = listOf(uuid, unavailable).map { id ->
+            mock<Player>().also { whenever(it.uniqueId).thenReturn(id) }
+        }
+        whenever(server.onlinePlayers).thenReturn(players)
+        val newStore = SessionStore()
+
+        handover(newStore).resume(exported)
+
+        val connectedAt = LocalDateTime.parse("2026-01-01T09:30:00")
+        assertEquals(
+            mapOf(
+                uuid to PlayerSession(
+                    synced = PlayerSyncedState.Valid(
+                        player = PlayerProfile(id = 1, lastSeenAt = "2026-01-01T00:00:00.000000Z", connectionFlagged = true),
+                        roles = listOf(
+                            PlayerRole(1, "Trusted", "trusted", "Trusted \"player\"", "<green>[T]</green>", "trust", 5),
+                            PlayerRole(id = 2, name = "Member"),
+                        ),
+                        badges = listOf(PlayerBadge("Anniversary <3", "★")),
+                        opElevation = OpElevation(
+                            id = 7,
+                            playerId = 1,
+                            reason = "Repair",
+                            startedAt = Instant.parse("2026-01-01T10:00:00Z"),
+                            endsAt = Instant.parse("2026-01-01T11:00:00Z"),
+                        ),
+                    ),
+                    connectedAt = connectedAt,
+                    afkStartedAt = Instant.parse("2026-01-01T10:15:00Z"),
+                    entityId = 42,
+                ),
+                unavailable to PlayerSession(PlayerSyncedState.Unavailable, connectedAt),
+            ),
+            newStore.state.players,
+        )
+        verify(connectionRepository, never()).auth(any(), anyOrNull())
+        verifyNoInteractions(errorTracker)
+    }
+
+    @Test
+    fun `the format of the current version does not change`() {
+        val uuid = UUID.fromString("00000000-0000-0000-0000-000000000001")
+
+        val exported = Json.encodeToString(
+            SessionHandoverDocument.serializer(),
+            SessionHandoverDocument(
+                version = SessionHandoverDocument.CURRENT_VERSION,
+                players = listOf(PlayerSessionRecord.from(uuid, validSession.copy(entityId = 42))),
+            ),
+        )
+
+        // If this fails, increment the version and add an upgrade.
+        assertEquals(
+            Json.parseToJsonElement(
+                """
+                {"version":3,"players":[{
+                    "uuid":"$uuid",
+                    "connectedAt":"2026-11-28T00:00",
+                    "afkStartedAt":"2026-11-28T00:00:30Z",
+                    "synced":{
+                        "player":{"id":7,"lastSeenAt":"2026-11-27T00:00:00.000000Z","connectionFlagged":true},
+                        "roles":[{
+                            "id":1,"name":"Admin","minecraftName":"admin","minecraftHoverText":"Hover",
+                            "minecraftDisplayName":"[Admin]","roleType":"staff","displayPriority":10
+                        }],
+                        "badges":[{"displayName":"Veteran","unicodeIcon":"*"}],
+                        "opElevation":{
+                            "id":5,"playerId":7,"reason":"Testing",
+                            "startedAt":"2026-11-28T00:00:00Z","endsAt":"2026-11-28T01:00:00Z"
+                        }
+                    },
+                    "entityId":42
+                }]}
+                """,
+            ),
+            Json.parseToJsonElement(exported),
+        )
     }
 
     @Test

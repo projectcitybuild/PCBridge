@@ -1,14 +1,14 @@
 package com.projectcitybuild.pcbridge.features.chatbadge.domain
 
 import com.projectcitybuild.pcbridge.core.l10n.l10n
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerBadge
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.HoverEvent
 import net.kyori.adventure.text.minimessage.MiniMessage
 
 class ChatBadgeFormatter {
     fun format(
-        badges: List<MinecraftConnectionBadgeData>,
+        badges: List<PlayerBadge>,
         icon: String,
     ): Component? {
         if (badges.isEmpty()) {

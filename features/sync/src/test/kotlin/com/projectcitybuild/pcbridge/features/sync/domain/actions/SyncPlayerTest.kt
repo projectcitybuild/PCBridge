@@ -8,6 +8,7 @@ import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaste
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
+import com.projectcitybuild.pcbridge.runtime.state.data.toDomain
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import kotlinx.coroutines.test.runTest
@@ -100,7 +101,7 @@ class SyncPlayerTest {
 
     private suspend fun existingSession(): PlayerSession {
         val existing = PlayerSession(
-            synced = PlayerSyncedState.Valid(roles = listOf(role("builder"))),
+            synced = PlayerSyncedState.Valid(roles = listOf(role("builder").toDomain())),
             connectedAt = LocalDateTime.parse("2024-01-01T00:00:00"),
             entityId = 7,
         )

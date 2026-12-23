@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.features.roles.domain
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
 import com.projectcitybuild.pcbridge.features.roles.domain.data.RoleType
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerRole
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -41,7 +41,7 @@ class RolesFilterTest {
         name: String,
         roleType: String?,
         priority: Int?,
-    ) = MinecraftConnectionRoleData(
+    ) = PlayerRole(
         id = name.hashCode(),
         name = name,
         minecraftName = null,

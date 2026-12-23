@@ -1,9 +1,9 @@
 package com.projectcitybuild.pcbridge.features.roles.hooks.listener
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
 import com.projectcitybuild.pcbridge.features.roles.domain.ChatRoleFormatter
 import com.projectcitybuild.pcbridge.features.roles.domain.RolesFilter
 import com.projectcitybuild.pcbridge.features.roles.domain.repositories.ChatRoleRepository
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerRole
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
@@ -51,7 +51,7 @@ class ChatRoleInvalidateListenerTest {
     }
 
     private suspend fun setSession(roleName: String): PlayerSession {
-        val role = MinecraftConnectionRoleData(
+        val role = PlayerRole(
             id = roleName.hashCode(),
             name = roleName,
             minecraftName = null,

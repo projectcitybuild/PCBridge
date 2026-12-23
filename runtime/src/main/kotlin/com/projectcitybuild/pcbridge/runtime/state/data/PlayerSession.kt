@@ -1,11 +1,7 @@
 package com.projectcitybuild.pcbridge.runtime.state.data
 
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Account
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionPlayerData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayer
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -47,10 +43,9 @@ data class PlayerSession(
                     PlayerSyncedState.Unavailable
                 } else {
                     PlayerSyncedState.Valid(
-                        account = data.account,
-                        player = data.player,
-                        roles = data.roles,
-                        badges = data.badges,
+                        player = data.player.toDomain(),
+                        roles = data.roles.map { it.toDomain() },
+                        badges = data.badges.map { it.toDomain() },
                         opElevation = data.elevation?.toDomain(),
                     )
                 },
@@ -64,13 +59,12 @@ sealed class PlayerSyncedState {
     }
 
     data class Valid(
-        val account: Account? = null,
-        val player: MinecraftPlayer? = null,
-        val roles: List<MinecraftConnectionRoleData> = emptyList(),
-        val badges: List<MinecraftConnectionBadgeData> = emptyList(),
+        val player: PlayerProfile? = null,
+        val roles: List<PlayerRole> = emptyList(),
+        val badges: List<PlayerBadge> = emptyList(),
         val opElevation: OpElevation? = null,
     ) : PlayerSyncedState() {
-        // The account contains the email address, thus show only the IDs.
-        override fun toString() = "Valid(accountId=${account?.id}, playerId=${player?.id})"
+        // Show only the ID, because a log must not contain personal data.
+        override fun toString() = "Valid(playerId=${player?.id})"
     }
 }

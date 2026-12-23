@@ -138,14 +138,17 @@ class SessionHandover(
     private suspend fun parse(serialized: String?): Map<UUID, PlayerSession> {
         if (serialized == null) return emptyMap()
         return try {
-            val content = json.parseToJsonElement(serialized)
+            val content = json.parseToJsonElement(serialized).jsonObject
             // Another version can have a different format, thus read the version first.
-            val version = content.jsonObject["version"]?.jsonPrimitive?.intOrNull
-            if (version != SessionHandoverDocument.CURRENT_VERSION) {
-                log.warn { "Session handover version $version is not supported. Authorizing online players again." }
-                return emptyMap()
+            val document = when (val version = content["version"]?.jsonPrimitive?.intOrNull) {
+                SessionHandoverDocument.CURRENT_VERSION -> content
+                2 -> upgradeFromVersion2(content)
+                else -> {
+                    log.warn { "Session handover version $version is not supported. Authorizing online players again." }
+                    return emptyMap()
+                }
             }
-            json.decodeFromJsonElement(SessionHandoverDocument.serializer(), content).players.associate { it.toSession() }
+            json.decodeFromJsonElement(SessionHandoverDocument.serializer(), document).players.associate { it.toSession() }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (failure: Exception) {

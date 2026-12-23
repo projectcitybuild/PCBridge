@@ -2,8 +2,8 @@ package com.projectcitybuild.pcbridge.features.onboarding.hooks.listeners
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKeyValues
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
-import com.projectcitybuild.pcbridge.core.testsupport.apiPlayer
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerProfile
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
@@ -44,7 +44,7 @@ class FirstTimeJoinListenerTest {
                         mapOf(
                             id to
                                 PlayerSession(
-                                    PlayerSyncedState.Valid(player = apiPlayer(uuid = id.toString())),
+                                    PlayerSyncedState.Valid(player = PlayerProfile(id = 1)),
                                     LocalDateTime.parse("2024-01-01T00:00:00"),
                                 ),
                         ),
@@ -83,9 +83,8 @@ class FirstTimeJoinListenerTest {
                                 PlayerSession(
                                     PlayerSyncedState.Valid(
                                         player =
-                                            apiPlayer(
+                                            PlayerProfile(
                                                 id = 1,
-                                                uuid = id.toString(),
                                                 lastSeenAt = "2023-12-31T00:00:00.000000Z",
                                             ),
                                     ),

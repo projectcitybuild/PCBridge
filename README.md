@@ -193,6 +193,12 @@ keeps state in memory that players can see, keep it through a hot reload:
 You do not have to hand over caches that the feature can load again from the
 API or from a file.
 
+Player sessions have their own format, `SessionHandoverDocument`. When you
+change it, increment `CURRENT_VERSION` and add an upgrade from the version
+before, as in `SessionHandoverUpgrade.kt`. Without an upgrade, the new engine
+authorizes all online players again and kicks them if the PCB API does not
+respond.
+
 #### Database changes
 
 The engine opens and migrates `outbox.db` when it starts, after the old engine

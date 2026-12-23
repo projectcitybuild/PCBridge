@@ -1,27 +1,12 @@
-@file:UseSerializers(
-    AccountSerializer::class,
-    BadgeSerializer::class,
-    PlayerSerializer::class,
-    RoleSerializer::class,
-)
-
 package com.projectcitybuild.pcbridge.runtime.state.handover
 
-import com.google.gson.Gson
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Account
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayer
 import com.projectcitybuild.pcbridge.runtime.state.data.OpElevation
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerBadge
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerProfile
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerRole
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
-import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.descriptors.PrimitiveKind
-import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
-import kotlinx.serialization.encoding.Decoder
-import kotlinx.serialization.encoding.Encoder
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
@@ -31,7 +16,8 @@ import java.util.UUID
  *
  * Increment [CURRENT_VERSION] when you make a change that an older engine
  * cannot read. An engine that cannot read the document authorizes the online
- * players again.
+ * players again. To prevent this, also add an upgrade from the version before,
+ * as in [upgradeFromVersion2].
  */
 @Serializable
 internal data class SessionHandoverDocument(
@@ -39,7 +25,7 @@ internal data class SessionHandoverDocument(
     val players: List<PlayerSessionRecord>,
 ) {
     companion object {
-        const val CURRENT_VERSION = 2
+        const val CURRENT_VERSION = 3
     }
 }
 
@@ -75,59 +61,100 @@ internal data class PlayerSessionRecord(
 
 @Serializable
 internal data class SyncedRecord(
-    val account: Account? = null,
-    val player: MinecraftPlayer? = null,
-    val roles: List<MinecraftConnectionRoleData> = emptyList(),
-    val badges: List<MinecraftConnectionBadgeData> = emptyList(),
+    val player: ProfileRecord? = null,
+    val roles: List<RoleRecord> = emptyList(),
+    val badges: List<BadgeRecord> = emptyList(),
     val opElevation: OpElevationRecord? = null,
 ) {
     fun toState() = PlayerSyncedState.Valid(
-        account = account,
-        player = player,
-        roles = roles,
-        badges = badges,
+        player = player?.toDomain(),
+        roles = roles.map { it.toDomain() },
+        badges = badges.map { it.toDomain() },
         opElevation = opElevation?.toDomain(),
     )
 
     companion object {
         fun from(state: PlayerSyncedState.Valid) = SyncedRecord(
-            account = state.account,
-            player = state.player,
-            roles = state.roles,
-            badges = state.badges,
+            player = state.player?.let(ProfileRecord::from),
+            roles = state.roles.map(RoleRecord::from),
+            badges = state.badges.map(BadgeRecord::from),
             opElevation = state.opElevation?.let(OpElevationRecord::from),
         )
     }
 }
 
-/**
- * Writes an OpenAPI model as a JSON string. The generated models support Gson
- * only, thus kotlinx-serialization cannot write them.
- */
-internal abstract class OpenApiModelSerializer<T : Any>(
-    private val type: Class<T>,
-) : KSerializer<T> {
-    override val descriptor = PrimitiveSerialDescriptor(type.name, PrimitiveKind.STRING)
+@Serializable
+internal data class ProfileRecord(
+    val id: Int,
+    val lastSeenAt: String? = null,
+    // Not optional: a missing value must not hide a flagged player.
+    val connectionFlagged: Boolean,
+) {
+    fun toDomain() = PlayerProfile(
+        id = id,
+        lastSeenAt = lastSeenAt,
+        connectionFlagged = connectionFlagged,
+    )
 
-    override fun serialize(
-        encoder: Encoder,
-        value: T,
-    ) = encoder.encodeString(GSON.toJson(value))
-
-    override fun deserialize(decoder: Decoder): T = GSON.fromJson(decoder.decodeString(), type)
-
-    private companion object {
-        val GSON = Gson()
+    companion object {
+        fun from(profile: PlayerProfile) = ProfileRecord(
+            id = profile.id,
+            lastSeenAt = profile.lastSeenAt,
+            connectionFlagged = profile.connectionFlagged,
+        )
     }
 }
 
-internal object AccountSerializer : OpenApiModelSerializer<Account>(Account::class.java)
+@Serializable
+internal data class RoleRecord(
+    val id: Int,
+    val name: String,
+    val minecraftName: String? = null,
+    val minecraftHoverText: String? = null,
+    val minecraftDisplayName: String? = null,
+    val roleType: String? = null,
+    val displayPriority: Int? = null,
+) {
+    fun toDomain() = PlayerRole(
+        id = id,
+        name = name,
+        minecraftName = minecraftName,
+        minecraftHoverText = minecraftHoverText,
+        minecraftDisplayName = minecraftDisplayName,
+        roleType = roleType,
+        displayPriority = displayPriority,
+    )
 
-internal object PlayerSerializer : OpenApiModelSerializer<MinecraftPlayer>(MinecraftPlayer::class.java)
+    companion object {
+        fun from(role: PlayerRole) = RoleRecord(
+            id = role.id,
+            name = role.name,
+            minecraftName = role.minecraftName,
+            minecraftHoverText = role.minecraftHoverText,
+            minecraftDisplayName = role.minecraftDisplayName,
+            roleType = role.roleType,
+            displayPriority = role.displayPriority,
+        )
+    }
+}
 
-internal object RoleSerializer : OpenApiModelSerializer<MinecraftConnectionRoleData>(MinecraftConnectionRoleData::class.java)
+@Serializable
+internal data class BadgeRecord(
+    val displayName: String,
+    val unicodeIcon: String,
+) {
+    fun toDomain() = PlayerBadge(
+        displayName = displayName,
+        unicodeIcon = unicodeIcon,
+    )
 
-internal object BadgeSerializer : OpenApiModelSerializer<MinecraftConnectionBadgeData>(MinecraftConnectionBadgeData::class.java)
+    companion object {
+        fun from(badge: PlayerBadge) = BadgeRecord(
+            displayName = badge.displayName,
+            unicodeIcon = badge.unicodeIcon,
+        )
+    }
+}
 
 @Serializable
 internal data class OpElevationRecord(

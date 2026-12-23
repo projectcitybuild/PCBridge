@@ -1,9 +1,9 @@
 package com.projectcitybuild.pcbridge.features.roles.hooks.listener
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
 import com.projectcitybuild.pcbridge.features.roles.rolesTracer
 import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.permissions.Permissions
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerRole
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
 import org.bukkit.event.EventHandler
@@ -36,7 +36,7 @@ class RoleStateChangeListener(
 
     private fun update(
         playerUUID: UUID,
-        roles: List<MinecraftConnectionRoleData>,
+        roles: List<PlayerRole>,
     ) {
         val roleSet = roles.mapNotNull { it.minecraftName }.toSet()
         permissions.provider.setUserRoles(playerUUID, roleSet)
