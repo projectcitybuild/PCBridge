@@ -28,6 +28,7 @@ import com.projectcitybuild.pcbridge.runtime.serverlist.decorators.ServerListing
 import com.projectcitybuild.pcbridge.runtime.serverlist.listeners.ServerListPingListener
 import com.projectcitybuild.pcbridge.runtime.state.handover.SessionHandover
 import com.projectcitybuild.pcbridge.runtime.state.store.StoreAutosave
+import com.projectcitybuild.pcbridge.runtime.tablist.PlayerPingUpdater
 import com.projectcitybuild.pcbridge.runtime.tablist.TabPlaceholders
 import com.projectcitybuild.pcbridge.runtime.tablist.TabRenderer
 import com.projectcitybuild.pcbridge.runtime.tablist.listeners.TabListeners
@@ -104,6 +105,14 @@ val runtimeModule =
             OnlinePlayersReporter(
                 server = get(),
                 connectionRepository = get(),
+                timer = get(),
+                minecraftDispatcher = { get<JavaPlugin>().minecraftDispatcher },
+            )
+        } bind BackgroundService::class
+        single {
+            PlayerPingUpdater(
+                server = get(),
+                tabRenderer = get(),
                 timer = get(),
                 minecraftDispatcher = { get<JavaPlugin>().minecraftDispatcher },
             )

@@ -265,6 +265,10 @@ repeating job, implement `BackgroundService` (in `runtime`) and bind it in the
 Koin module of the feature. The engine starts and stops it. Also add it to
 `BackgroundServiceRegistrationTest`, which finds services that are not bound.
 
+Do not start work in a listener for `PluginEnableEvent`: this event does not
+occur in a hot reload. Use it only for work that must occur only when the server
+starts.
+
 #### Webhooks from PCB
 
 If a feature receives a webhook, implement `WebhookRoute` (in

@@ -25,8 +25,11 @@ class BackgroundServiceRegistrationTest {
 
         assertEquals(
             setOf(
+                "AnnouncementBackgroundService",
                 "DiscordBridgeLifecycle",
+                "MaintenanceReminder",
                 "OnlinePlayersReporter",
+                "PlayerPingUpdater",
                 "StatsBackgroundService",
                 "StoreAutosave",
                 "VoteBackgroundService",

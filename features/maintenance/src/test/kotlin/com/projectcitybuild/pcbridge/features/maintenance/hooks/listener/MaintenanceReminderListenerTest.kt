@@ -3,16 +3,16 @@ package com.projectcitybuild.pcbridge.features.maintenance.hooks.listener
 import com.projectcitybuild.pcbridge.features.maintenance.domain.data.MaintenanceState
 import com.projectcitybuild.pcbridge.features.maintenance.domain.data.MaintenanceToggledEvent
 import com.projectcitybuild.pcbridge.features.maintenance.domain.data.maintenanceStateKey
+import com.projectcitybuild.pcbridge.features.maintenance.domain.services.MaintenanceReminder
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
+import com.projectcitybuild.pcbridge.runtime.lifecycle.StartReason
 import com.projectcitybuild.pcbridge.runtime.state.store.Store
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.runTest
 import net.kyori.adventure.text.Component
 import org.bukkit.Server
-import org.bukkit.event.server.PluginDisableEvent
-import org.bukkit.event.server.PluginEnableEvent
-import org.bukkit.plugin.Plugin
 import org.bukkit.plugin.java.JavaPlugin
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -34,10 +34,10 @@ class MaintenanceReminderListenerTest {
         }
     }
     private val scheduler = TestCoroutineScheduler()
-    private val plugin = mock<JavaPlugin>()
-    private val timer = SpigotTimer(plugin, StandardTestDispatcher(scheduler), mock())
+    private val timer = SpigotTimer(mock<JavaPlugin>(), StandardTestDispatcher(scheduler), mock())
     private val store = mock<Store>()
-    private val listener = MaintenanceReminderListener(plugin, store, server, timer)
+    private val reminder = MaintenanceReminder(store, server, timer)
+    private val listener = MaintenanceReminderListener(reminder)
 
     @AfterEach
     fun tearDown() = timer.shutdown()
@@ -52,26 +52,22 @@ class MaintenanceReminderListenerTest {
     }
 
     @Test
-    fun `resumes reminders when the server restarts during maintenance`() {
+    fun `continues the reminders after a hot reload during maintenance`() = runTest {
         whenever(store.state(maintenanceStateKey)).thenReturn(MaintenanceState(enabled = true))
 
-        listener.onPluginEnable(enableEvent(plugin))
+        reminder.start(StartReason.ENGINE_SWAP)
         assertTrue(remindersInNextHour() > 1)
 
-        listener.onPluginDisable(disableEvent(plugin))
+        listener.onMaintenanceToggled(MaintenanceToggledEvent(false))
         assertEquals(0, remindersInNextHour())
     }
 
     @Test
-    fun `other plugins do not start or stop reminders`() {
-        whenever(store.state(maintenanceStateKey)).thenReturn(MaintenanceState(enabled = true))
+    fun `sends no reminders when an engine starts without maintenance`() = runTest {
+        whenever(store.state(maintenanceStateKey)).thenReturn(MaintenanceState(enabled = false))
 
-        listener.onPluginEnable(enableEvent(mock<JavaPlugin>()))
+        reminder.start(StartReason.SERVER_START)
         assertEquals(0, remindersInNextHour())
-
-        listener.onPluginEnable(enableEvent(plugin))
-        listener.onPluginDisable(disableEvent(mock<JavaPlugin>()))
-        assertTrue(remindersInNextHour() > 1)
     }
 
     private fun remindersInNextHour(): Int {
@@ -80,8 +76,4 @@ class MaintenanceReminderListenerTest {
         scheduler.runCurrent()
         return reminderCount - before
     }
-
-    private fun enableEvent(plugin: Plugin) = mock<PluginEnableEvent>().also { whenever(it.plugin).thenReturn(plugin) }
-
-    private fun disableEvent(plugin: Plugin) = mock<PluginDisableEvent>().also { whenever(it.plugin).thenReturn(plugin) }
 }

@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.features.announcements.actions
 
 import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
+import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.features.announcements.repositories.AnnouncementRepository
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
@@ -24,6 +25,11 @@ class StartAnnouncementTimer(
         val interval = config.announcements.intervalInMins.minutes
 
         if (config.announcements.messages.isEmpty()) return
+        if (!interval.isPositive()) {
+            // An incorrect value from PCB must not stop the engine.
+            logSync.warn { "The announcement interval must be more than 0 minutes. Announcements are disabled." }
+            return
+        }
 
         timer.cancel(timerId)
         timer.scheduleRepeating(
