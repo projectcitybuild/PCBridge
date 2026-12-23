@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.features.teleportation.hooks.commands
 
 import com.mojang.brigadier.CommandDispatcher
 import com.mojang.brigadier.exceptions.CommandSyntaxException
+import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.features.teleportation.FakeMinecraftDispatcher
 import com.projectcitybuild.pcbridge.features.teleportation.TeleportationPermissions
 import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportFlags
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -257,6 +259,17 @@ class TeleportLegacyCommandsTest {
             parse.exceptions.isNotEmpty() || parse.reader.canRead(),
             "Unexpectedly accepted a world argument",
         )
+    }
+
+    @Test
+    fun `an unexpected failure is reported to the sender`() = runBlocking {
+        whenever(application.all(any(), anyOrNull(), any())).thenThrow(RuntimeException("failure"))
+        whenever(application.position(any(), any(), any(), any(), anyOrNull(), anyOrNull()))
+            .thenThrow(RuntimeException("failure"))
+
+        listOf("tpall", "tpall Notch", "tppos 1 64 -2").forEach(::executeCommand)
+
+        verify(operator, times(3)).sendMessage(l10n.errors.commandUnexpectedError)
     }
 
     private fun executeCommand(input: String) {
