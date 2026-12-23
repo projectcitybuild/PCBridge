@@ -1,0 +1,37 @@
+package com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.legacy
+
+import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportFlags
+import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportService
+import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
+import com.projectcitybuild.pcbridge.platform.paper.commands.arguments.Argument
+import com.projectcitybuild.pcbridge.platform.paper.commands.command
+import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executesSuspending
+import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.requirePlayer
+import com.projectcitybuild.pcbridge.platform.paper.commands.requiresPermission
+import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
+import com.projectcitybuild.pcbridge.runtime.teleportation.teleportationTracer
+import org.bukkit.Server
+import org.bukkit.plugin.Plugin
+
+class TpoCommand(
+    private val plugin: Plugin,
+    private val server: Server,
+    private val teleportService: TeleportService,
+) : BrigadierCommand {
+    override val builder = command("tpo") {
+        description = "Teleports you to a player, bypassing teleport requests"
+        argument(Argument.onlinePlayer("player", server)) {
+            requiresPermission("essentials.tpo")
+            executesSuspending(plugin) { context ->
+                context.runCommandTracedSafely(teleportationTracer) {
+                    val target = Argument.onlinePlayer("player", server).get(context)
+                    teleportService.to(
+                        requester = context.source.requirePlayer(),
+                        target = target,
+                        flags = TeleportFlags(force = true),
+                    )
+                }
+            }
+        }
+    }
+}
