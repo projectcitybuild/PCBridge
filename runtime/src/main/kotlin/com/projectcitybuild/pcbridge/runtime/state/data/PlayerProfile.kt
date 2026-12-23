@@ -8,6 +8,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
  * @param connectionFlagged True if staff must get an alert when the player
  * connects.
  * @param nickname The name to show in place of the username, or null.
+ * @param muted True if the player must not send messages.
  */
 data class PlayerProfile(
     val id: Int,
@@ -15,6 +16,7 @@ data class PlayerProfile(
     val connectionFlagged: Boolean = false,
     val teleportMode: TeleportMode = TeleportMode.REQUEST,
     val nickname: String? = null,
+    val muted: Boolean = false,
 )
 
 fun MinecraftPlayer.toDomain() = PlayerProfile(
@@ -23,4 +25,5 @@ fun MinecraftPlayer.toDomain() = PlayerProfile(
     connectionFlagged = connectionFlagged,
     teleportMode = teleportMode.toDomain(),
     nickname = nickname,
+    muted = muted != 0,
 )

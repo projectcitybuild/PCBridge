@@ -29,6 +29,19 @@ class PlayerHttpService(
         speed: Double,
     ) = update(playerUUID, MinecraftPlayerUpdateRequest(walkSpeed = speed))
 
+    suspend fun setMuted(
+        playerUUID: UUID,
+        muted: Boolean,
+    ) = withContext(Dispatchers.IO) {
+        responseParser.parse {
+            retrofit.pcb().updatePlayer(
+                playerUUID = playerUUID.toString(),
+                // The API changes only the fields that the request contains.
+                player = MinecraftPlayerUpdateRequest(muted = muted),
+            )
+        }
+    }
+
     suspend fun setTeleportMode(
         playerUUID: UUID,
         mode: TeleportMode,

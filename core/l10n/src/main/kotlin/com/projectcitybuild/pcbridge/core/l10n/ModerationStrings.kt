@@ -37,8 +37,29 @@ class ModerationStrings internal constructor() {
         Placeholder.unparsed("name", name),
     )
 
+    val youWereMuted = mm("<${Hex.ERROR}>You have been muted</${Hex.ERROR}>")
+
+    val youWereUnmuted = mm("<${Hex.SUCCESS}>You are no longer muted</${Hex.SUCCESS}>")
+
+    val errorYouAreMuted = mm("<${Hex.ERROR}>You are muted, thus your message was not sent</${Hex.ERROR}>")
+
+    fun playerMuted(name: String) = mm(
+        "<${Hex.SUCCESS}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> is now muted</${Hex.SUCCESS}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun playerUnmuted(name: String) = mm(
+        "<${Hex.SUCCESS}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> is no longer muted</${Hex.SUCCESS}>",
+        Placeholder.unparsed("name", name),
+    )
+
     fun errorPlayerUnknown(name: String) = mm(
         "<${Hex.ERROR}>No Minecraft account is named <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}></${Hex.ERROR}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun errorPlayerNeverJoined(name: String) = mm(
+        "<${Hex.ERROR}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> has never joined the server</${Hex.ERROR}>",
         Placeholder.unparsed("name", name),
     )
 

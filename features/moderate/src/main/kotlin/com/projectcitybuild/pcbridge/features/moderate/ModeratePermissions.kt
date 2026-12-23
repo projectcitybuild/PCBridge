@@ -8,4 +8,7 @@ object ModeratePermissions {
 
     // Can see when a player was last on the server
     val SEEN = PermissionNode("pcbridge.moderate.seen")
+
+    // Can mute and unmute players
+    val MUTE = PermissionNode("pcbridge.moderate.mute")
 }

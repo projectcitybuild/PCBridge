@@ -92,6 +92,7 @@ internal data class ProfileRecord(
     val connectionFlagged: Boolean,
     val teleportMode: TeleportMode,
     val nickname: String? = null,
+    val muted: Boolean = false,
 ) {
     fun toDomain() = PlayerProfile(
         id = id,
@@ -99,6 +100,7 @@ internal data class ProfileRecord(
         connectionFlagged = connectionFlagged,
         teleportMode = teleportMode,
         nickname = nickname,
+        muted = muted,
     )
 
     companion object {
@@ -108,6 +110,7 @@ internal data class ProfileRecord(
             connectionFlagged = profile.connectionFlagged,
             teleportMode = profile.teleportMode,
             nickname = profile.nickname,
+            muted = profile.muted,
         )
     }
 }

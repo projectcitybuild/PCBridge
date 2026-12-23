@@ -55,6 +55,7 @@ export const permissionNodes = {
   moderate: {
     moderate: 'pcbridge.moderate',
     seen: 'pcbridge.moderate.seen',
+    mute: 'pcbridge.moderate.mute',
   },
   nickname: {
     others: 'pcbridge.nickname.others',
