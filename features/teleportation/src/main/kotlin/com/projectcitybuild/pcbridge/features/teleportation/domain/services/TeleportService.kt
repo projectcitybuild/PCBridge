@@ -118,6 +118,7 @@ class TeleportService(
                         destination = destinationPlayer.location.clone(),
                         recipient = destinationPlayer,
                         silent = request.silent,
+                        failureRecipients = listOf(target, requester),
                     )
                 ) {
                     target.sendMessage(
@@ -214,6 +215,7 @@ class TeleportService(
             destination = operator.location.clone(),
             recipient = operator,
             silent = flags.silent,
+            failureRecipients = listOf(target, operator),
         )
         if (moved) {
             operator.sendMessage(l10n.teleportation.teleportOperationSucceeded(target.name, operator.name))
@@ -273,6 +275,7 @@ class TeleportService(
             destination = target.location.clone(),
             recipient = target,
             silent = flags.silent,
+            failureRecipients = listOf(player, operator),
         )
         if (moved) {
             operator.sendMessage(l10n.teleportation.teleportOperationSucceeded(player.name, target.name))
@@ -424,7 +427,8 @@ class TeleportService(
                 recipient = null,
                 silent = true,
                 options = options,
-                reportFailure = false,
+                // The next candidate can be successful
+                failureRecipients = emptyList(),
             )
             if (moved) {
                 val location = player.location
@@ -452,7 +456,14 @@ class TeleportService(
                 operator.sendMessage(l10n.teleportation.errorTeleportHistoryWorldUnavailable)
             }
             is TeleportHistoryStorage.Lookup.Found -> {
-                if (move(target, history.location, recipient = null, silent = true)) {
+                val moved = move(
+                    player = target,
+                    destination = history.location,
+                    recipient = null,
+                    silent = true,
+                    failureRecipients = listOf(target, operator),
+                )
+                if (moved) {
                     operator.sendMessage(l10n.teleportation.teleportBackCompleted(target.name))
                 }
             }
@@ -503,7 +514,7 @@ class TeleportService(
         recipient: Player?,
         silent: Boolean,
         options: PlayerTeleporter.TeleportOptions = PlayerTeleporter.TeleportOptions(),
-        reportFailure: Boolean = true,
+        failureRecipients: List<CommandSender> = listOf(player),
     ): Boolean {
         try {
             playerTeleporter.move(
@@ -513,13 +524,13 @@ class TeleportService(
                 options = options.copy(playSound = options.playSound && !silent),
             )
         } catch (_: SafeDestinationNotFoundException) {
-            if (reportFailure) {
-                player.sendMessage(l10n.teleportation.errorCouldNotFindSafeLocation)
+            failureRecipients.distinct().forEach {
+                it.sendMessage(l10n.teleportation.errorCouldNotFindSafeLocation)
             }
             return false
         } catch (_: TeleportFailedException) {
-            if (reportFailure) {
-                player.sendMessage(l10n.teleportation.errorTeleportFailed)
+            failureRecipients.distinct().forEach {
+                it.sendMessage(l10n.teleportation.errorTeleportFailed)
             }
             return false
         }

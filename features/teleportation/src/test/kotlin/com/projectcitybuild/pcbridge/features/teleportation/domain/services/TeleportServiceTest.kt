@@ -11,6 +11,7 @@ import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.runtime.cooldowns.Cooldown
 import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.SafeDestinationNotFoundException
+import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportFailedException
 import com.projectcitybuild.pcbridge.runtime.teleportation.storage.TeleportHistoryStorage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -405,6 +406,50 @@ class TeleportServiceTest {
         )
         assertEquals(operatorLocation.world, destination.firstValue.world)
         assertEquals(operatorLocation.x, destination.firstValue.x)
+    }
+
+    @Test
+    fun `a failed teleport is reported once to each player who takes part`() = runBlocking {
+        val staff = onlinePlayer(
+            "Staff",
+            TeleportationPermissions.OTHERS,
+            TeleportationPermissions.FORCE,
+            TeleportationPermissions.BACK,
+            TeleportationPermissions.BACK_OTHERS,
+        )
+        val moved = onlinePlayer("Alex")
+        val destination = onlinePlayer("Casey")
+        val location = Location(mock<World>(), 5.0, 70.0, 5.0)
+        listOf(staff, destination).forEach { whenever(it.location).thenReturn(location) }
+        whenever(historyStorage.retrieve(any())).thenReturn(TeleportHistoryStorage.Lookup.Found(location))
+        whenever(playerTeleporter.move(any(), any(), any(), any()))
+            .thenAnswer { throw TeleportFailedException("failure") }
+        val force = TeleportFlags(force = true)
+
+        application.here(staff, moved, force)
+        application.send(staff, moved, destination, force)
+        application.back(staff, moved)
+        verify(staff, times(3)).sendMessage(l10n.teleportation.errorTeleportFailed)
+        verify(moved, times(3)).sendMessage(l10n.teleportation.errorTeleportFailed)
+
+        application.back(staff, staff)
+        verify(staff, times(4)).sendMessage(l10n.teleportation.errorTeleportFailed)
+    }
+
+    @Test
+    fun `a failure after an accepted request is reported to both players`() = runBlocking {
+        val requester = onlinePlayer("Steve")
+        val target = onlinePlayer("Alex")
+        whenever(target.location).thenReturn(Location(mock<World>(), 5.0, 70.0, 5.0))
+        whenever(playerTeleporter.move(any(), any(), any(), any()))
+            .thenAnswer { throw TeleportFailedException("failure") }
+        requests.create(requester.uniqueId, requester.name, target.uniqueId, target.name, silent = false)
+
+        application.accept(target, requesterId = null)
+
+        verify(requester).sendMessage(l10n.teleportation.errorTeleportFailed)
+        verify(target).sendMessage(l10n.teleportation.errorTeleportFailed)
+        verify(target, never()).sendMessage(l10n.teleportation.teleportRequestAccepted(requester.name))
     }
 
     @Test
