@@ -70,6 +70,7 @@ paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
 retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }
 retrofit-gson = { module = "com.squareup.retrofit2:converter-gson", version.ref = "retrofit" }
 sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
+sentry-opentelemetry-bootstrap = { module = "io.sentry:sentry-opentelemetry-bootstrap", version.ref = "sentry" }
 sentry-opentelemetry = { module = "io.sentry:sentry-opentelemetry-agentless", version.ref = "sentry" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 

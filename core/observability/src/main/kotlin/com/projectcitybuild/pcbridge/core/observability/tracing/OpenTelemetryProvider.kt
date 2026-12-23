@@ -1,11 +1,21 @@
 package com.projectcitybuild.pcbridge.core.observability.tracing
 
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
+import io.opentelemetry.context.ContextStorage
 import io.opentelemetry.context.internal.shaded.WeakConcurrentMap
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk
+import io.sentry.opentelemetry.SentryContextStorage
 
 class OpenTelemetryProvider : AutoCloseable {
+    private val contextStorage = ReleasableContextStorage()
+
+    init {
+        // Do this before the SDK uses the storage. Each engine has its own copy
+        // of OpenTelemetry, thus this does not affect a different engine.
+        ContextStorage.addWrapper { SentryContextStorage(contextStorage) }
+    }
+
     // / See https://docs.sentry.io/platforms/java/opentelemetry/setup/agentless/
     private val otel = AutoConfiguredOpenTelemetrySdk
         .builder()
@@ -36,6 +46,7 @@ class OpenTelemetryProvider : AutoCloseable {
             otel.openTelemetrySdk.close()
         } finally {
             stopSentrySpanCleaner()
+            contextStorage.close()
         }
     }
 
