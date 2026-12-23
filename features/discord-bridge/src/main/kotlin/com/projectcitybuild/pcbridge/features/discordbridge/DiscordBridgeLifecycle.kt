@@ -1,8 +1,9 @@
 package com.projectcitybuild.pcbridge.features.discordbridge
 
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
-import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
+import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
+import com.projectcitybuild.pcbridge.runtime.lifecycle.StartReason
 import org.bukkit.event.HandlerList
 import org.bukkit.plugin.java.JavaPlugin
 
@@ -10,24 +11,20 @@ class DiscordBridgeLifecycle internal constructor(
     private val plugin: JavaPlugin,
     private val discordBridge: DiscordBridgeService,
     private val playerEventListener: DiscordPlayerEventListener,
-) : ShutdownAction {
-    // Run last. The console channel then gets the logs of the other actions, and
-    // a slow connection to Discord does not delay them.
-    override val priority = 1_000
+) : BackgroundService {
+    // Start first and stop last. The console channel then gets the logs of the
+    // other services, and a slow connection to Discord does not delay their stop.
+    override val priority = 100
 
     private var listenerRegistered = false
 
-    /**
-     * @param announce Tells if the bridge sends the "server started" message.
-     * An engine swap does not announce, because the server did not restart.
-     */
-    suspend fun start(announce: Boolean = true) {
+    override suspend fun start(reason: StartReason) {
         logSync.info { "Starting native Discord bridge lifecycle" }
         discordBridge.start()
-        if (announce) {
-            discordBridge.announceStarted()
-        } else {
-            discordBridge.continueStarted()
+        when (reason) {
+            StartReason.SERVER_START -> discordBridge.announceStarted()
+            // The server did not restart, thus do not announce it.
+            StartReason.ENGINE_SWAP -> discordBridge.continueStarted()
         }
         if (discordBridge.playerEventsEnabled) {
             plugin.server.pluginManager.registerEvents(playerEventListener, plugin)
@@ -39,7 +36,7 @@ class DiscordBridgeLifecycle internal constructor(
         }
     }
 
-    override suspend fun onShutdown(reason: ShutdownReason) {
+    override suspend fun stop(reason: ShutdownReason) {
         unregisterPlayerEvents()
         try {
             if (reason == ShutdownReason.SERVER_STOP) {

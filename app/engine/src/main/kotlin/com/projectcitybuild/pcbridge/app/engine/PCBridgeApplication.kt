@@ -5,19 +5,18 @@ import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
-import com.projectcitybuild.pcbridge.features.discordbridge.DiscordBridgeLifecycle
-import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
-import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteServer
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
-import com.projectcitybuild.pcbridge.runtime.connection.OnlinePlayersReporter
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegrationRegistrar
+import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
 import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
+import com.projectcitybuild.pcbridge.runtime.lifecycle.StartReason
+import com.projectcitybuild.pcbridge.runtime.lifecycle.StartStage
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.state.handover.SessionHandover
 import com.projectcitybuild.pcbridge.runtime.state.store.Store
@@ -61,20 +60,18 @@ class PCBridgeApplication(
     private val featureRegistrations: () -> List<PaperFeatureRegistration>,
     private val integrationRegistrar: PaperIntegrationRegistrar,
     private val integrations: () -> List<PaperIntegration>,
-    private val discordBridgeLifecycle: DiscordBridgeLifecycle,
+    backgroundServices: List<BackgroundService>,
     private val sessionHandover: SessionHandover,
-    private val statsCollector: StatsCollector,
-    private val onlinePlayersReporter: OnlinePlayersReporter,
     private val reliableEventOutbox: ReliableEventOutbox,
     private val openPersistenceStore: suspend () -> Unit,
     private val closePersistenceStore: () -> Unit,
     private val discordSend: DiscordSend,
     private val httpServer: HttpServer,
-    private val voteServer: VoteServer,
     private val timer: SpigotTimer,
     private val stateHandovers: () -> List<EngineStateHandover> = { emptyList() },
 ) {
     private val lifecycleMutex = Mutex()
+    private val backgroundServices = backgroundServices.sortedBy { it.priority }
 
     private companion object {
         val lifecycleTimeout = 30.seconds
@@ -89,7 +86,6 @@ class PCBridgeApplication(
     private var featureRegistrationAttempted = false
     private var integrationsEnabled = false
     private var httpServerStarted = false
-    private var voteServerStarted = false
     private var sentryInitialized = false
     private var resolvedStateHandovers: List<EngineStateHandover> = emptyList()
 
@@ -167,18 +163,21 @@ class PCBridgeApplication(
         // state events of the players who are online.
         sessionHandover.resume(handover?.sessions)
 
-        discordBridgeLifecycle.start(announce = handover == null)
-
-        statsCollector.start()
-        onlinePlayersReporter.start()
-
+        val startReason = if (handover == null) StartReason.SERVER_START else StartReason.ENGINE_SWAP
+        startServices(StartStage.BEFORE_HTTP_SERVER, startReason)
         httpServer.start()
         httpServerStarted = true
-        voteServer.start()
-        voteServerStarted = true
+        startServices(StartStage.AFTER_HTTP_SERVER, startReason)
         state = ApplicationState.RUNNING
         httpServer.acceptIngress()
     }
+
+    private suspend fun startServices(
+        stage: StartStage,
+        reason: StartReason,
+    ) = backgroundServices
+        .filter { it.stage == stage }
+        .forEach { it.start(reason) }
 
     private suspend fun stopWithLockHeld(reason: ShutdownReason) {
         if (state == ApplicationState.STOPPED) return
@@ -242,10 +241,11 @@ class PCBridgeApplication(
         try {
             withTimeout(lifecycleTimeout) {
                 runShutdownActions(failures, reason)
-                stopVoteServer(failures)
+                stopServices(StartStage.AFTER_HTTP_SERVER, failures, reason)
                 stopHttpServer(failures)
                 stopOutbox(failures)
-                stopBackgroundServices(failures)
+                stopServices(StartStage.BEFORE_HTTP_SERVER, failures, reason)
+                stopSharedServices(failures)
                 disableIntegrations(failures)
                 unregisterFeatures(failures)
                 persistState(failures)
@@ -273,7 +273,7 @@ class PCBridgeApplication(
         reason: ShutdownReason,
     ) {
         val actions = try {
-            shutdownActions().sortedBy { it.priority }
+            shutdownActions()
         } catch (failure: Throwable) {
             failures.add(failure)
             return
@@ -284,17 +284,19 @@ class PCBridgeApplication(
         }
     }
 
-    private suspend fun stopVoteServer(failures: MutableList<Throwable>) {
-        if (!voteServerStarted) return
+    private suspend fun stopServices(
+        stage: StartStage,
+        failures: MutableList<Throwable>,
+        reason: ShutdownReason,
+    ) = backgroundServices
+        .filter { it.stage == stage }
+        .asReversed()
+        .forEach { service -> attemptCleanupStep(failures) { service.stop(reason) } }
 
-        attemptCleanupStep(failures) {
-            voteServer.stop()
-            voteServerStarted = false
-        }
-    }
-
-    private suspend fun stopBackgroundServices(failures: MutableList<Throwable>) {
-        attemptCleanupStep(failures) { statsCollector.shutdown() }
+    /**
+     * Stops the services that background services and features use together.
+     */
+    private suspend fun stopSharedServices(failures: MutableList<Throwable>) {
         attemptCleanupStep(failures) { discordSend.shutdown() }
         attemptCleanupStep(failures) { timer.shutdownAndJoin() }
     }
@@ -326,7 +328,9 @@ class PCBridgeApplication(
     }
 
     private suspend fun persistState(failures: MutableList<Throwable>) {
-        attemptCleanupStep(failures) { statsCollector.flush() }
+        backgroundServices.forEach { service ->
+            attemptCleanupStep(failures) { service.onListenersStopped() }
+        }
         if (!storeHydrated) return
 
         attemptCleanupStep(failures) {

@@ -17,6 +17,7 @@ import com.projectcitybuild.pcbridge.runtime.exceptions.listeners.CoroutineExcep
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegrationRegistrar
+import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
 import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.permissions.Permissions
@@ -90,7 +91,7 @@ val runtimeModule =
                 timer = get(),
                 minecraftDispatcher = { get<JavaPlugin>().minecraftDispatcher },
             )
-        }
+        } bind BackgroundService::class
         factory {
             AsyncChatListener(
                 decorators = get(),

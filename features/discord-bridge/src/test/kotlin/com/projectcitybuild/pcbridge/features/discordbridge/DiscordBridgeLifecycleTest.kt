@@ -5,6 +5,7 @@ import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfigKeyValues
 import com.projectcitybuild.pcbridge.core.localconfig.default
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
+import com.projectcitybuild.pcbridge.runtime.lifecycle.StartReason
 import kotlinx.coroutines.runBlocking
 import net.dv8tion.jda.api.JDA
 import net.dv8tion.jda.api.JDABuilder
@@ -44,7 +45,7 @@ class DiscordBridgeLifecycleTest {
         playerEventListener = DiscordPlayerEventListener(service),
     )
 
-    private suspend fun DiscordBridgeLifecycle.startWithFakeDiscord(announce: Boolean = true) {
+    private suspend fun DiscordBridgeLifecycle.startWithFakeDiscord(reason: StartReason = StartReason.SERVER_START) {
         val guild = mock<Guild>()
         whenever(guild.selfMember).thenReturn(mock<SelfMember>())
         whenever(discord.channel.guild).thenReturn(guild)
@@ -54,14 +55,14 @@ class DiscordBridgeLifecycleTest {
         whenever(builder.build()).thenReturn(jda)
         mockStatic(JDABuilder::class.java).use { builders ->
             builders.`when`<JDABuilder> { JDABuilder.createLight(any()) }.thenReturn(builder)
-            start(announce)
+            start(reason)
         }
     }
 
     @Test
     fun `a server start and stop are announced`() = runBlocking {
         lifecycle.startWithFakeDiscord()
-        lifecycle.onShutdown(ShutdownReason.SERVER_STOP)
+        lifecycle.stop(ShutdownReason.SERVER_STOP)
 
         assertEquals(listOf(l10n.discord.serverStarted, l10n.discord.serverStopped), discord.messages)
     }
@@ -69,8 +70,8 @@ class DiscordBridgeLifecycleTest {
     @Test
     fun `an engine swap is not announced`() = runBlocking {
         lifecycle.startWithFakeDiscord()
-        lifecycle.onShutdown(ShutdownReason.ENGINE_SWAP)
-        lifecycle(service()).startWithFakeDiscord(announce = false)
+        lifecycle.stop(ShutdownReason.ENGINE_SWAP)
+        lifecycle(service()).startWithFakeDiscord(StartReason.ENGINE_SWAP)
 
         assertEquals(listOf(l10n.discord.serverStarted), discord.messages)
     }
@@ -78,20 +79,20 @@ class DiscordBridgeLifecycleTest {
     @Test
     fun `a server stop after an engine swap is announced`() = runBlocking {
         lifecycle.startWithFakeDiscord()
-        lifecycle.onShutdown(ShutdownReason.ENGINE_SWAP)
+        lifecycle.stop(ShutdownReason.ENGINE_SWAP)
         val next = lifecycle(service())
-        next.startWithFakeDiscord(announce = false)
-        next.onShutdown(ShutdownReason.SERVER_STOP)
+        next.startWithFakeDiscord(StartReason.ENGINE_SWAP)
+        next.stop(ShutdownReason.SERVER_STOP)
 
         assertEquals(listOf(l10n.discord.serverStarted, l10n.discord.serverStopped), discord.messages)
     }
 
     @Test
     fun `chat from the game is sent before shutdown completes and cannot mention everyone`() = runBlocking {
-        lifecycle.startWithFakeDiscord(announce = false)
+        lifecycle.startWithFakeDiscord(StartReason.ENGINE_SWAP)
 
         service.forwardChat(displayName = "Player", message = "hello @everyone")
-        lifecycle.onShutdown(ShutdownReason.ENGINE_SWAP)
+        lifecycle.stop(ShutdownReason.ENGINE_SWAP)
 
         val message = discord.messages.single()
         assertTrue("hello" in message)
@@ -102,11 +103,11 @@ class DiscordBridgeLifecycleTest {
     fun `a Discord failure does not stop the server start`() = runBlocking {
         mockStatic(JDABuilder::class.java).use { builders ->
             builders.`when`<JDABuilder> { JDABuilder.createLight(any()) }.thenThrow(IllegalStateException("bad token"))
-            lifecycle.start()
+            lifecycle.start(StartReason.SERVER_START)
         }
 
         service.forwardChat(displayName = "Player", message = "hello")
-        lifecycle.onShutdown(ShutdownReason.SERVER_STOP)
+        lifecycle.stop(ShutdownReason.SERVER_STOP)
 
         assertTrue(discord.messages.isEmpty())
     }

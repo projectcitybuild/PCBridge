@@ -2,6 +2,9 @@ package com.projectcitybuild.pcbridge.runtime.connection
 
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
+import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
+import com.projectcitybuild.pcbridge.runtime.lifecycle.StartReason
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import org.bukkit.Server
@@ -14,15 +17,18 @@ import kotlin.time.Duration.Companion.seconds
  * sessions of the reported players open, and closes a session when the
  * server stops reporting the player (for example, after a crash).
  *
- * The timer stops when the engine shuts down.
+ * The timer stops when the engine shuts down, and waits for a report that is
+ * in progress.
  */
 class OnlinePlayersReporter(
     private val server: Server,
     private val connectionRepository: ConnectionRepository,
     private val timer: SpigotTimer,
     private val minecraftDispatcher: () -> CoroutineContext,
-) {
-    fun start() {
+) : BackgroundService {
+    override val priority = 300
+
+    override suspend fun start(reason: StartReason) {
         // Report immediately, because players stay online in a hot reload
         timer.scheduleRepeating(
             identifier = TIMER_ID,
@@ -31,6 +37,10 @@ class OnlinePlayersReporter(
             work = ::report,
         )
     }
+
+    // The engine stops the timer. Do not cancel the task here, because the timer
+    // does not wait for a task that was cancelled.
+    override suspend fun stop(reason: ShutdownReason) = Unit
 
     suspend fun report() {
         val uuids = withContext(minecraftDispatcher()) {

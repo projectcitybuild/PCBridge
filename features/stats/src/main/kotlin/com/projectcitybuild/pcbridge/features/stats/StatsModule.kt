@@ -11,9 +11,11 @@ import com.projectcitybuild.pcbridge.features.stats.hooks.listeners.PlayerActivi
 import com.projectcitybuild.pcbridge.features.stats.hooks.listeners.PlayerMovementListener
 import com.projectcitybuild.pcbridge.features.stats.hooks.listeners.WorldTimeResumeAction
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
+import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
 import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
@@ -50,4 +52,6 @@ val statsModule =
                 errorTracker = get(),
             )
         }
+
+        singleOf(::StatsBackgroundService) bind BackgroundService::class
     }

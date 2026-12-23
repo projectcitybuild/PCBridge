@@ -4,19 +4,18 @@ import com.projectcitybuild.pcbridge.core.discord.DiscordSend
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
-import com.projectcitybuild.pcbridge.features.discordbridge.DiscordBridgeLifecycle
-import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
-import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteServer
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
-import com.projectcitybuild.pcbridge.runtime.connection.OnlinePlayersReporter
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegrationRegistrar
+import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
 import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
+import com.projectcitybuild.pcbridge.runtime.lifecycle.StartReason
+import com.projectcitybuild.pcbridge.runtime.lifecycle.StartStage
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.state.handover.SessionHandover
 import com.projectcitybuild.pcbridge.runtime.state.store.Store
@@ -46,7 +45,12 @@ import kotlin.time.Duration.Companion.seconds
 class PCBridgeApplicationTest {
     @Test
     fun `startup failure is reported returned to caller and rolls back completed phases`() = runTest {
-        val f = fixtures()
+        val events = mutableListOf<String>()
+        val action = mock<ShutdownAction>()
+        val f = fixtures(
+            shutdownActions = { listOf(action) },
+            backgroundServices = listOf(FakeService("service", events)),
+        )
         val failure = IllegalStateException("HTTP bind failed")
         doThrow(failure).whenever(f.httpServer).start()
 
@@ -60,9 +64,9 @@ class PCBridgeApplicationTest {
         assertSame(failure, thrown)
         assertEquals(ApplicationState.FAILED, f.application.state)
         verify(f.errorTracker).reportSafely(failure)
-        verify(f.statsCollector).shutdown()
+        assertEquals(listOf("start service", "stop service", "finish service"), events)
         verify(f.reliableEventOutbox).stop()
-        verify(f.discordBridgeLifecycle).onShutdown(ShutdownReason.SERVER_STOP)
+        verify(action).onShutdown(ShutdownReason.SERVER_STOP)
         verify(f.integrationRegistrar).disable()
         verify(f.featureRegistrar).unregister()
         verify(f.store).persist()
@@ -71,11 +75,15 @@ class PCBridgeApplicationTest {
     @Test
     fun `shutdown stops the inputs first and closes the database last`() = runTest {
         val events = mutableListOf<String>()
-        val f = fixtures(closePersistenceStore = { events.add("close database") })
-        whenever(f.voteServer.stop()).doSuspendableAnswer { events += "stop votes" }
+        val f = fixtures(
+            closePersistenceStore = { events.add("close database") },
+            backgroundServices = listOf(
+                FakeService("late", events, stage = StartStage.AFTER_HTTP_SERVER),
+                FakeService("early", events),
+            ),
+        )
         doAnswer { events.add("stop http") }.whenever(f.httpServer).stop()
         whenever(f.reliableEventOutbox.stop()).doSuspendableAnswer { events += "stop outbox" }
-        whenever(f.statsCollector.flush()).doSuspendableAnswer { events += "flush stats" }
         doAnswer { events.add("unregister listeners") }.whenever(f.featureRegistrar).unregister()
         whenever(f.store.persist()).doSuspendableAnswer { events += "persist store" }
         f.application.start()
@@ -90,16 +98,17 @@ class PCBridgeApplicationTest {
             assertTrue(events.indexOf(first) < events.indexOf(second), "$first must be before $second: $events")
         }
         // Votes and webhooks go to the listeners and to the outbox.
-        assertBefore("stop votes", "stop outbox")
-        assertBefore("stop votes", "unregister listeners")
+        assertBefore("stop late", "stop outbox")
+        assertBefore("stop late", "unregister listeners")
         assertBefore("stop http", "stop outbox")
         assertBefore("stop http", "unregister listeners")
+        assertBefore("stop http", "stop early")
         // Listeners change the statistics and the store.
-        assertBefore("unregister listeners", "flush stats")
+        assertBefore("unregister listeners", "finish early")
         assertBefore("unregister listeners", "persist store")
         // The outbox and the statistics write to the database.
         assertBefore("stop outbox", "close database")
-        assertBefore("flush stats", "close database")
+        assertBefore("finish early", "close database")
     }
 
     @Test
@@ -136,7 +145,11 @@ class PCBridgeApplicationTest {
     @Test
     fun `a cleanup step that hangs does not prevent the save of the state`() = runTest {
         var databaseClosed = false
-        val f = fixtures(closePersistenceStore = { databaseClosed = true })
+        val events = mutableListOf<String>()
+        val f = fixtures(
+            closePersistenceStore = { databaseClosed = true },
+            backgroundServices = listOf(FakeService("service", events)),
+        )
         whenever(f.reliableEventOutbox.stop()).doSuspendableAnswer { awaitCancellation() }
         f.application.start()
 
@@ -144,7 +157,7 @@ class PCBridgeApplicationTest {
 
         assertNotNull(failure)
         assertEquals(ApplicationState.STOPPED, f.application.state)
-        verify(f.statsCollector).flush()
+        assertEquals(listOf("start service", "stop service", "finish service"), events)
         verify(f.store).persist()
         assertTrue(databaseClosed)
     }
@@ -208,25 +221,50 @@ class PCBridgeApplicationTest {
     }
 
     @Test
-    fun `shutdown actions run in the order of their priority`() = runTest {
-        val order = mutableListOf<String>()
+    fun `services start by stage and priority and stop in the opposite order`() = runTest {
+        val events = mutableListOf<String>()
+        val f = fixtures(
+            backgroundServices = listOf(
+                FakeService("votes", events, priority = 1, stage = StartStage.AFTER_HTTP_SERVER),
+                FakeService("stats", events, priority = 20),
+                FakeService("discord", events, priority = 10),
+            ),
+        )
+        doAnswer { events.add("start http") }.whenever(f.httpServer).start()
+        doAnswer { events.add("accept webhooks") }.whenever(f.httpServer).acceptIngress()
+        doAnswer { events.add("stop http") }.whenever(f.httpServer).stop()
 
-        fun action(
-            name: String,
-            actionPriority: Int,
-        ) = object : ShutdownAction {
-            override val priority = actionPriority
+        f.application.start()
+        assertEquals(
+            listOf("start discord", "start stats", "start http", "start votes", "accept webhooks"),
+            events,
+        )
 
-            override suspend fun onShutdown(reason: ShutdownReason) {
-                order += name
-            }
-        }
-        val f = fixtures(shutdownActions = { listOf(action("last", 1_000), ShutdownAction { order += "default" }) })
+        events.clear()
+        f.application.stop()
+        assertEquals(
+            listOf("stop votes", "stop http", "stop stats", "stop discord"),
+            events.filter { it.startsWith("stop") },
+        )
+    }
+
+    @Test
+    fun `a service that cannot stop does not prevent the stop of other services`() = runTest {
+        val events = mutableListOf<String>()
+        val failure = IllegalStateException("stop failed")
+        val f = fixtures(
+            backgroundServices = listOf(
+                FakeService("first", events, priority = 1),
+                FakeService("second", events, priority = 2, stopFailure = failure),
+            ),
+        )
         f.application.start()
 
-        f.application.stop()
+        val thrown = runCatching { f.application.stop() }.exceptionOrNull()
 
-        assertEquals(listOf("default", "last"), order)
+        assertEquals(failure.message, thrown?.message)
+        assertTrue("stop first" in events, "$events")
+        verify(f.store).persist()
     }
 
     @Test
@@ -267,18 +305,20 @@ class PCBridgeApplicationTest {
     }
 
     @Test
-    fun `start without handover resumes no sessions and announces the start`() = runTest {
-        val f = fixtures()
+    fun `start without handover resumes no sessions and tells the services about the server start`() = runTest {
+        val service = FakeService("service", mutableListOf())
+        val f = fixtures(backgroundServices = listOf(service))
 
         f.application.start()
 
         verify(f.sessionHandover).resume(null)
-        verify(f.discordBridgeLifecycle).start(announce = true)
+        assertEquals(StartReason.SERVER_START, service.startReason)
     }
 
     @Test
-    fun `start with handover resumes sessions after integrations and does not announce`() = runTest {
-        val f = fixtures()
+    fun `start with handover resumes sessions after integrations and tells the services about the swap`() = runTest {
+        val service = FakeService("service", mutableListOf())
+        val f = fixtures(backgroundServices = listOf(service))
 
         f.application.start(ApplicationHandover(sessions = "exported"))
 
@@ -286,19 +326,21 @@ class PCBridgeApplicationTest {
         order.verify(f.featureRegistrar).register(any())
         order.verify(f.integrationRegistrar).enable(any())
         order.verify(f.sessionHandover).resume("exported")
-        verify(f.discordBridgeLifecycle).start(announce = false)
+        assertEquals(StartReason.ENGINE_SWAP, service.startReason)
     }
 
     @Test
-    fun `stop gives the shutdown reason to each shutdown action`() = runTest {
+    fun `stop gives the shutdown reason to each shutdown action and service`() = runTest {
         val action = mock<ShutdownAction>()
-        val f = fixtures(shutdownActions = { listOf(action) })
+        val service = FakeService("service", mutableListOf())
+        val f = fixtures(shutdownActions = { listOf(action) }, backgroundServices = listOf(service))
         f.application.start()
 
         f.application.stop(ShutdownReason.ENGINE_SWAP)
 
         verify(action).onShutdown(ShutdownReason.ENGINE_SWAP)
         verify(action, never()).onShutdown(ShutdownReason.SERVER_STOP)
+        assertEquals(ShutdownReason.ENGINE_SWAP, service.stopReason)
     }
 
     @Test
@@ -376,6 +418,36 @@ class PCBridgeApplicationTest {
         assertEquals(emptyMap<String, String>(), f.application.exportedStates)
     }
 
+    private class FakeService(
+        private val name: String,
+        private val events: MutableList<String>,
+        override val priority: Int = 0,
+        override val stage: StartStage = StartStage.BEFORE_HTTP_SERVER,
+        private val startFailure: Throwable? = null,
+        private val stopFailure: Throwable? = null,
+    ) : BackgroundService {
+        var startReason: StartReason? = null
+            private set
+        var stopReason: ShutdownReason? = null
+            private set
+
+        override suspend fun start(reason: StartReason) {
+            startReason = reason
+            events += "start $name"
+            startFailure?.let { throw it }
+        }
+
+        override suspend fun stop(reason: ShutdownReason) {
+            stopReason = reason
+            events += "stop $name"
+            stopFailure?.let { throw it }
+        }
+
+        override suspend fun onListenersStopped() {
+            events += "finish $name"
+        }
+    }
+
     private class FakeStateHandover(
         override val handoverKey: String,
         private val events: MutableList<String>,
@@ -416,7 +488,6 @@ class PCBridgeApplicationTest {
         assertEquals(failure.message, thrown?.message)
         assertEquals(ApplicationState.STOPPED, f.application.state)
         verify(f.timer).shutdownAndJoin()
-        verify(f.statsCollector).flush()
         verify(f.store).persist()
         assertEquals(listOf("reported", "closed"), cleanupEvents)
         val reportedFailure = argumentCaptor<Throwable>()
@@ -477,10 +548,15 @@ class PCBridgeApplicationTest {
     }
 
     @Test
-    fun `background service startup failure disables activated integrations`() = runTest {
-        val failure = IllegalStateException("stats startup failed")
-        val f = fixtures()
-        doThrow(failure).whenever(f.statsCollector).start()
+    fun `background service startup failure stops the services and disables activated integrations`() = runTest {
+        val failure = IllegalStateException("service startup failed")
+        val events = mutableListOf<String>()
+        val f = fixtures(
+            backgroundServices = listOf(
+                FakeService("first", events, priority = 1),
+                FakeService("second", events, priority = 2, startFailure = failure),
+            ),
+        )
 
         val thrown = try {
             f.application.start()
@@ -490,6 +566,7 @@ class PCBridgeApplicationTest {
         }
 
         assertSame(failure, thrown)
+        assertEquals(listOf("stop second", "stop first"), events.filter { it.startsWith("stop") })
         verify(f.integrationRegistrar).disable()
         verify(f.featureRegistrar).unregister()
         verify(f.store).persist()
@@ -499,7 +576,8 @@ class PCBridgeApplicationTest {
     private fun fixtures(
         featureRegistrations: () -> List<PaperFeatureRegistration> = { emptyList() },
         integrations: () -> List<PaperIntegration> = { emptyList() },
-        shutdownActions: (() -> List<ShutdownAction>)? = null,
+        shutdownActions: () -> List<ShutdownAction> = { emptyList() },
+        backgroundServices: List<BackgroundService> = emptyList(),
         stateHandovers: () -> List<EngineStateHandover> = { emptyList() },
         openPersistenceStore: suspend () -> Unit = {},
         closePersistenceStore: () -> Unit = {},
@@ -510,13 +588,9 @@ class PCBridgeApplicationTest {
         val store = mock<Store>()
         val featureRegistrar = mock<PaperFeatureRegistrar>()
         val integrationRegistrar = mock<PaperIntegrationRegistrar>()
-        val discordBridgeLifecycle = mock<DiscordBridgeLifecycle>()
-        val statsCollector = mock<StatsCollector>()
-        val onlinePlayersReporter = mock<OnlinePlayersReporter>()
         val reliableEventOutbox = mock<ReliableEventOutbox>()
         val discordSend = mock<DiscordSend>()
         val httpServer = mock<HttpServer>()
-        val voteServer = mock<VoteServer>()
         val timer = mock<SpigotTimer>()
         val sessionHandover = mock<SessionHandover>()
         val application = PCBridgeApplication(
@@ -524,21 +598,18 @@ class PCBridgeApplicationTest {
             sentryProvider = sentryProvider,
             remoteConfig = remoteConfig,
             store = store,
-            shutdownActions = shutdownActions ?: { listOf(discordBridgeLifecycle) },
+            shutdownActions = shutdownActions,
             featureRegistrar = featureRegistrar,
             featureRegistrations = featureRegistrations,
             integrationRegistrar = integrationRegistrar,
             integrations = integrations,
-            discordBridgeLifecycle = discordBridgeLifecycle,
+            backgroundServices = backgroundServices,
             sessionHandover = sessionHandover,
-            statsCollector = statsCollector,
-            onlinePlayersReporter = onlinePlayersReporter,
             reliableEventOutbox = reliableEventOutbox,
             openPersistenceStore = openPersistenceStore,
             closePersistenceStore = closePersistenceStore,
             discordSend = discordSend,
             httpServer = httpServer,
-            voteServer = voteServer,
             timer = timer,
             stateHandovers = stateHandovers,
         )
@@ -550,12 +621,8 @@ class PCBridgeApplicationTest {
             store,
             featureRegistrar,
             integrationRegistrar,
-            discordBridgeLifecycle,
-            statsCollector,
-            onlinePlayersReporter,
             reliableEventOutbox,
             httpServer,
-            voteServer,
             timer,
             sessionHandover,
         )
@@ -569,12 +636,8 @@ class PCBridgeApplicationTest {
         val store: Store,
         val featureRegistrar: PaperFeatureRegistrar,
         val integrationRegistrar: PaperIntegrationRegistrar,
-        val discordBridgeLifecycle: DiscordBridgeLifecycle,
-        val statsCollector: StatsCollector,
-        val onlinePlayersReporter: OnlinePlayersReporter,
         val reliableEventOutbox: ReliableEventOutbox,
         val httpServer: HttpServer,
-        val voteServer: VoteServer,
         val timer: SpigotTimer,
         val sessionHandover: SessionHandover,
     )

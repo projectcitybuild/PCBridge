@@ -199,6 +199,13 @@ before, as in `SessionHandoverUpgrade.kt`. Without an upgrade, the new engine
 authorizes all online players again and kicks them if the PCB API does not
 respond.
 
+#### Work in the background
+
+If a feature has work that runs while the engine runs, for example a server or a
+repeating job, implement `BackgroundService` (in `runtime`) and bind it in the
+Koin module of the feature. The engine starts and stops it. Also add it to
+`BackgroundServiceRegistrationTest`, which finds services that are not bound.
+
 #### Database changes
 
 The engine opens and migrates `outbox.db` when it starts, after the old engine

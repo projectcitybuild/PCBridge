@@ -35,7 +35,6 @@ import com.projectcitybuild.pcbridge.features.builds.buildsModule
 import com.projectcitybuild.pcbridge.features.chatbadge.chatBadgeModule
 import com.projectcitybuild.pcbridge.features.chatformatting.chatFormattingModule
 import com.projectcitybuild.pcbridge.features.config.configModule
-import com.projectcitybuild.pcbridge.features.discordbridge.DiscordBridgeLifecycle
 import com.projectcitybuild.pcbridge.features.discordbridge.discordBridgeModule
 import com.projectcitybuild.pcbridge.features.gameplay.gameplayModule
 import com.projectcitybuild.pcbridge.features.homes.homesModule
@@ -76,6 +75,7 @@ import com.projectcitybuild.pcbridge.platform.webserver.data.HttpServerConfig
 import com.projectcitybuild.pcbridge.runtime.cooldowns.Cooldown
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
+import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
 import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.playerlookup.PlayerLookup
@@ -129,16 +129,13 @@ private class ApplicationCompositionRoot(
         featureRegistrations = { koin.getAll<PaperFeatureRegistration>() },
         integrationRegistrar = get(),
         integrations = { koin.getAll<PaperIntegration>() },
-        discordBridgeLifecycle = get<DiscordBridgeLifecycle>(),
+        backgroundServices = koin.getAll<BackgroundService>(),
         sessionHandover = get(),
-        statsCollector = get(),
-        onlinePlayersReporter = get(),
         reliableEventOutbox = get(),
         openPersistenceStore = { get<SqliteOutboxStore>().open() },
         closePersistenceStore = { get<SqlitePersistenceStore>().close() },
         discordSend = get(),
         httpServer = get(),
-        voteServer = get(),
         timer = get(),
         stateHandovers = { koin.getAll<EngineStateHandover>() },
     )
