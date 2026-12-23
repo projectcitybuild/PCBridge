@@ -123,6 +123,7 @@ plugwright {
             acceptEula.set(true)
 
             plugins {
+                local("stub-pcb-api")
                 local("reset-player-permissions")
             }
 
@@ -146,7 +147,7 @@ plugwright {
                       "environment": "E2E",
                       "api": {
                         "token": "pcbridge_local",
-                        "base_url": "http://api.localhost/",
+                        "base_url": "http://127.0.0.1:18080/",
                         "log_level": "trace"
                       },
                       "web_server": {

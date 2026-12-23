@@ -271,5 +271,9 @@ mise install
 mise exec -- ./gradlew :app:paper-plugin:plugwrightTest
 ```
 
+The tests do not use the PCB API. The `stub-pcb-api` plugin in
+`app/paper-plugin/src/test/e2e/plugins` answers the requests of the server. If a test
+needs a different endpoint, add its response there.
+
 The server workspace, generated tests, and Node dependencies live under
 `app/paper-plugin/src/test/e2e`.
