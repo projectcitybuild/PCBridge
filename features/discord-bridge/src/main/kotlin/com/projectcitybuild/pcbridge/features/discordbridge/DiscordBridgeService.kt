@@ -21,6 +21,7 @@ import org.apache.logging.log4j.core.Logger
 import java.awt.Color
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
 
 class DiscordBridgeService(
     private val localConfig: LocalConfig,
@@ -197,9 +198,22 @@ class DiscordBridgeService(
             chatChannel = null
             chatWriter = null
             consoleWriter = null
-            jda?.shutdown()
-            jda = null
             playerEventsEnabled = false
+            jda?.let { disconnect(it) }
+            jda = null
+        }
+    }
+
+    /**
+     * Stops [client] and waits for its threads. In a hot reload, a thread that
+     * continues uses classes of an engine that the loader unloaded.
+     */
+    private suspend fun disconnect(client: JDA) = withContext(NonCancellable + Dispatchers.IO) {
+        client.shutdown()
+        if (!client.awaitShutdown(CLIENT_SHUTDOWN_TIMEOUT.toJavaDuration())) {
+            logSync.warn { "The Discord client did not stop in $CLIENT_SHUTDOWN_TIMEOUT. Stopping it immediately." }
+            client.shutdownNow()
+            client.awaitShutdown(CLIENT_FORCED_SHUTDOWN_TIMEOUT.toJavaDuration())
         }
     }
 
@@ -305,6 +319,8 @@ class DiscordBridgeService(
         const val CONNECTION_TIMEOUT = 30L
         const val LIFECYCLE_MESSAGE_TIMEOUT_SECONDS = 5L
         const val WRITER_SHUTDOWN_TIMEOUT_SECONDS = 5L
+        val CLIENT_SHUTDOWN_TIMEOUT = 3.seconds
+        val CLIENT_FORCED_SHUTDOWN_TIMEOUT = 1.seconds
         const val CHAT_FLUSH_INTERVAL_MILLIS = 1_500L
         const val MAX_AUTHOR_LENGTH = 256
         const val MAX_EMBED_DESCRIPTION_LENGTH = 3_900

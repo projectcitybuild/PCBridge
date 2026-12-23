@@ -18,7 +18,10 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.time.Duration
 
 class DiscordBridgeLifecycleTest {
     private val discord = FakeDiscordChannel()
@@ -97,6 +100,26 @@ class DiscordBridgeLifecycleTest {
         val message = discord.messages.single()
         assertTrue("hello" in message)
         assertFalse("@everyone" in message)
+    }
+
+    @Test
+    fun `a Discord client that does not stop in time is forced to stop`() = runBlocking {
+        lifecycle.startWithFakeDiscord()
+        whenever(jda.awaitShutdown(any<Duration>())).thenReturn(false)
+
+        lifecycle.stop(ShutdownReason.ENGINE_SWAP)
+
+        verify(jda).shutdownNow()
+    }
+
+    @Test
+    fun `a Discord client that stops in time sends its last requests`() = runBlocking {
+        lifecycle.startWithFakeDiscord()
+        whenever(jda.awaitShutdown(any<Duration>())).thenReturn(true)
+
+        lifecycle.stop(ShutdownReason.ENGINE_SWAP)
+
+        verify(jda, never()).shutdownNow()
     }
 
     @Test
