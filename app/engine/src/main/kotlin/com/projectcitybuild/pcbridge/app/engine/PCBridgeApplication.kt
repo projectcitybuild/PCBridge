@@ -96,12 +96,33 @@ class PCBridgeApplication(
     private var resolvedStateHandovers: List<EngineStateHandover> = emptyList()
 
     /**
-     * The state that this engine exported when it stopped for a swap. It is
-     * empty until then.
+     * True when the session store has the sessions of the previous engine. From
+     * then, this engine changes and ends sessions.
      */
     @Volatile
-    var exportedStates: Map<String, String> = emptyMap()
-        private set
+    private var sessionsRestored = false
+
+    /**
+     * The state that this engine exported when it stopped for a swap, or null if
+     * it did not run.
+     */
+    @Volatile
+    private var exportedStates: Map<String, String>? = null
+
+    /**
+     * Gets the data for the next engine. Call this after [stop].
+     *
+     * If this engine did not start, a part of the data can be the data of the
+     * previous engine. The sessions come from this engine as soon as it restored
+     * them. Without this, the next engine ends the sessions again that this
+     * engine ended.
+     *
+     * @param received The data that this engine got from the previous engine.
+     */
+    fun handover(received: ApplicationHandover?) = ApplicationHandover(
+        sessions = if (sessionsRestored) sessionHandover.export() else received?.sessions,
+        states = exportedStates ?: received?.states.orEmpty(),
+    )
 
     /**
      * @param handover The data from the previous engine in a swap, or null when
@@ -159,6 +180,7 @@ class PCBridgeApplication(
         resolvedStateHandovers = stateHandovers()
         restoreStates(handover?.states.orEmpty())
         sessionHandover.restore(handover?.sessions)
+        sessionsRestored = true
 
         featureRegistrationAttempted = true // Registration can fail after partial setup.
         featureRegistrar.register(featureRegistrations())

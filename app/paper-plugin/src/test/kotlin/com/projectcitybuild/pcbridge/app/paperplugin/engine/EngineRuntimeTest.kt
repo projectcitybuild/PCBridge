@@ -43,6 +43,7 @@ class EngineRuntimeTest {
     private inner class FakeEngine(
         override val label: String,
         private val startFailure: Throwable? = null,
+        private val changesSessionsBeforeFailure: Boolean = false,
         withExtraCommand: Boolean = false,
         private val whileStarting: suspend () -> Unit = {},
         private val whileStopping: suspend () -> Unit = {},
@@ -63,7 +64,10 @@ class EngineRuntimeTest {
             }
         }
 
+        private var unusedHandover: EngineHandover? = null
+
         override suspend fun start(handover: EngineHandover?) {
+            if (startFailure != null && !changesSessionsBeforeFailure) unusedHandover = handover
             events.add("$label:start" + (handover?.let { "(${it.values["sessions"]})" } ?: ""))
             whileStarting()
             startFailure?.let { throw it }
@@ -74,7 +78,7 @@ class EngineRuntimeTest {
             whileStopping()
         }
 
-        override fun handover() = EngineHandover(mapOf("sessions" to "from-$label"))
+        override fun handover() = unusedHandover ?: EngineHandover(mapOf("sessions" to "from-$label"))
 
         override fun discard() {
             events.add("$label:discard")
@@ -289,6 +293,19 @@ class EngineRuntimeTest {
         events.clear()
         dispatcher.execute("ping", source)
         assertEquals(listOf("v1-restored:ping"), events)
+    }
+
+    @Test
+    fun `rollback uses the sessions that the failed engine changed`() = runTest {
+        enableWith(FakeEngine("v1"))
+        provider.newest.add {
+            FakeEngine("v2", startFailure = IllegalStateException("port in use"), changesSessionsBeforeFailure = true)
+        }
+        provider.reloaded = { FakeEngine("v1-restored") }
+
+        runtime.hotReload()
+
+        assertTrue("v1-restored:start(from-v2)" in events, "$events")
     }
 
     @Test

@@ -31,7 +31,10 @@ interface PreparedEngine {
 
     /**
      * Gets the data for the next engine. The loader calls this function after
-     * [stop] with [StopReason.SWAP], also if [stop] failed.
+     * [stop] with [StopReason.SWAP], also if [start] or [stop] failed.
+     *
+     * An engine that did not start must also give the data that it received and
+     * did not use, because the loader starts a different engine next.
      */
     fun handover(): EngineHandover
 

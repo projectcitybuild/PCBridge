@@ -10,7 +10,6 @@ import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
-import com.projectcitybuild.pcbridge.runtime.state.handover.SessionHandover
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.KoinApplication
 import org.koin.core.context.GlobalContext.startKoin
@@ -22,7 +21,6 @@ import org.koin.core.context.GlobalContext.stopKoin
 internal class PreparedPCBridge private constructor(
     private val container: KoinApplication,
     private val openTelemetryProvider: OpenTelemetryProvider,
-    private val sessionHandover: SessionHandover,
     override val commands: List<EngineCommand>,
 ) : PreparedEngine {
     private var application: PCBridgeApplication? = null
@@ -32,22 +30,15 @@ internal class PreparedPCBridge private constructor(
      * [handover].
      */
     private var stoppedApplication: PCBridgeApplication? = null
+    private var receivedHandover: ApplicationHandover? = null
     private val lifecycleTracer = TracerFactory.make("app.plugin.lifecycle")
 
     override suspend fun start(handover: EngineHandover?) {
+        receivedHandover = handover?.toApplicationHandover()
         lifecycleTracer.trace("plugin.enable") {
             val startedApplication = createPCBridgeApplication(container.koin)
             application = startedApplication
-            startedApplication.start(
-                handover?.let { engineHandover ->
-                    ApplicationHandover(
-                        sessions = engineHandover.values[SESSIONS_KEY],
-                        states = engineHandover.values
-                            .filterKeys { it.startsWith(STATE_KEY_PREFIX) }
-                            .mapKeys { (key, _) -> key.removePrefix(STATE_KEY_PREFIX) },
-                    )
-                },
-            )
+            startedApplication.start(receivedHandover)
         }
     }
 
@@ -73,15 +64,25 @@ internal class PreparedPCBridge private constructor(
     }
 
     /**
-     * Exports the player sessions. The session store keeps its state after the
-     * container closes, thus this works after [stop].
+     * The session store keeps its state after the container closes, thus this
+     * works after [stop].
      */
-    override fun handover() = EngineHandover(
+    override fun handover(): EngineHandover {
+        val received = receivedHandover
+        return (stoppedApplication?.handover(received) ?: received).toEngineHandover()
+    }
+
+    private fun EngineHandover.toApplicationHandover() = ApplicationHandover(
+        sessions = values[SESSIONS_KEY],
+        states = values
+            .filterKeys { it.startsWith(STATE_KEY_PREFIX) }
+            .mapKeys { (key, _) -> key.removePrefix(STATE_KEY_PREFIX) },
+    )
+
+    private fun ApplicationHandover?.toEngineHandover() = EngineHandover(
         values = buildMap {
-            put(SESSIONS_KEY, sessionHandover.export())
-            stoppedApplication?.exportedStates?.forEach { (key, value) ->
-                put(STATE_KEY_PREFIX + key, value)
-            }
+            this@toEngineHandover?.sessions?.let { put(SESSIONS_KEY, it) }
+            this@toEngineHandover?.states?.forEach { (key, value) -> put(STATE_KEY_PREFIX + key, value) }
         },
     )
 
@@ -120,7 +121,6 @@ internal class PreparedPCBridge private constructor(
                 PreparedPCBridge(
                     container = container,
                     openTelemetryProvider = openTelemetryProvider,
-                    sessionHandover = koin.get(),
                     commands = commands,
                 )
             } catch (failure: Throwable) {

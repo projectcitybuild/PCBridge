@@ -222,7 +222,7 @@ class EngineRuntime(
             orphanedHandover ?: EngineHandover.EMPTY
         } else {
             stopFailure = stop(previous, StopReason.SWAP)
-            collectHandover(previous)
+            collectHandover(previous, fallback = EngineHandover.EMPTY)
         }
         orphanedHandover = null
         if (disabled) {
@@ -248,14 +248,17 @@ class EngineRuntime(
             // The players stay connected, thus the failed engine must not end
             // their sessions.
             stop(candidate, StopReason.SWAP)?.let(startFailure::addSuppressed)
+            // The failed engine possibly ended some sessions, thus the data from
+            // before its start is not correct now.
+            val nextHandover = collectHandover(candidate, fallback = handover)
             serverHooks.reset()
 
             if (previous == null) {
-                orphanedHandover = handover
+                orphanedHandover = nextHandover
                 serverHooks.refreshCommands()
                 return HotReloadResult.NoEngineActive(startFailure)
             }
-            return rollBack(previous, handover, startFailure)
+            return rollBack(previous, nextHandover, startFailure)
         } finally {
             release(candidate)
         }
@@ -266,6 +269,7 @@ class EngineRuntime(
         handover: EngineHandover,
         startFailure: Throwable,
     ): HotReloadResult {
+        var unusedHandover = handover
         try {
             val restored = provider.reload(previous)
             if (disabled) {
@@ -279,6 +283,7 @@ class EngineRuntime(
             }
             if (failure != null) {
                 stop(restored, StopReason.SWAP)?.let(failure::addSuppressed)
+                unusedHandover = collectHandover(restored, fallback = handover)
                 serverHooks.reset()
                 release(restored)
                 throw failure
@@ -288,7 +293,7 @@ class EngineRuntime(
             return HotReloadResult.RolledBack(previous.label, startFailure)
         } catch (rollbackFailure: Throwable) {
             startFailure.addSuppressed(rollbackFailure)
-            orphanedHandover = handover
+            orphanedHandover = unusedHandover
             logger.log(Level.SEVERE, "Engine ${previous.label} did not start again. No engine is active.", rollbackFailure)
             return HotReloadResult.NoEngineActive(startFailure)
         } finally {
@@ -369,14 +374,18 @@ class EngineRuntime(
     }
 
     /**
-     * Gets the handover of a stopped engine. If the engine cannot give it,
-     * the next engine authorizes the online players again.
+     * Gets the handover of a stopped engine, or [fallback] if the engine cannot
+     * give it. If the next engine gets no sessions, it authorizes the online
+     * players again.
      */
-    private fun collectHandover(engine: LoadedEngine): EngineHandover = try {
+    private fun collectHandover(
+        engine: LoadedEngine,
+        fallback: EngineHandover,
+    ): EngineHandover = try {
         engine.prepared.handover()
     } catch (failure: Throwable) {
         logger.log(Level.SEVERE, "Engine ${engine.label} did not give a handover", failure)
-        EngineHandover.EMPTY
+        fallback
     }
 
     /**

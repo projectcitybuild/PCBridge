@@ -470,7 +470,7 @@ class PCBridgeApplicationTest {
         f.application.stop(ShutdownReason.ENGINE_SWAP)
 
         assertEquals(listOf("export", "shutdown"), events)
-        assertEquals(mapOf("feature.v1" to "exported"), f.application.exportedStates)
+        assertEquals(mapOf("feature.v1" to "exported"), f.application.handover(received = null).states)
     }
 
     @Test
@@ -482,7 +482,36 @@ class PCBridgeApplicationTest {
         f.application.stop(ShutdownReason.SERVER_STOP)
 
         assertEquals(emptyList<String>(), events)
-        assertEquals(emptyMap<String, String>(), f.application.exportedStates)
+        assertEquals(emptyMap<String, String>(), f.application.handover(received = null).states)
+    }
+
+    @Test
+    fun `an engine that fails before it restores the sessions gives the data that it received`() = runTest {
+        val f = fixtures(openPersistenceStore = { throw IllegalStateException("database is locked") })
+        whenever(f.sessionHandover.export()).thenReturn("empty")
+        val received = ApplicationHandover(sessions = "exported", states = mapOf("feature.v1" to "saved"))
+
+        runCatching { f.application.start(received) }
+        f.application.stop(ShutdownReason.ENGINE_SWAP)
+
+        assertEquals(received, f.application.handover(received))
+    }
+
+    /**
+     * The failed engine ends the sessions of players who left. The next engine
+     * must not end them again.
+     */
+    @Test
+    fun `an engine that fails after it restored the sessions gives its own sessions`() = runTest {
+        val f = fixtures()
+        doThrow(IllegalStateException("HTTP bind failed")).whenever(f.httpServer).start()
+        whenever(f.sessionHandover.export()).thenReturn("changed")
+        val received = ApplicationHandover(sessions = "exported", states = mapOf("feature.v1" to "saved"))
+
+        runCatching { f.application.start(received) }
+        f.application.stop(ShutdownReason.ENGINE_SWAP)
+
+        assertEquals(received.copy(sessions = "changed"), f.application.handover(received))
     }
 
     private class FakeService(
