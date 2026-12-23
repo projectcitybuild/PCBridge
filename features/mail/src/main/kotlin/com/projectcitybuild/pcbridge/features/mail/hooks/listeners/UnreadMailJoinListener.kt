@@ -5,8 +5,10 @@ import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.features.mail.MailPermissions
 import com.projectcitybuild.pcbridge.features.mail.domain.repositories.MailRepository
 import com.projectcitybuild.pcbridge.features.mail.mailTracer
+import com.projectcitybuild.pcbridge.runtime.lifecycle.MissedJoinAction
 import com.projectcitybuild.pcbridge.runtime.listeners.traced
 import kotlinx.coroutines.CancellationException
+import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerJoinEvent
@@ -16,11 +18,17 @@ import org.bukkit.event.player.PlayerJoinEvent
  */
 class UnreadMailJoinListener(
     private val mailRepository: MailRepository,
-) : Listener {
+) : Listener,
+    MissedJoinAction {
     @EventHandler
     suspend fun onPlayerJoin(event: PlayerJoinEvent) = event.traced(mailTracer, this::class.java) {
-        val player = event.player
-        if (!player.hasPermission(MailPermissions.USE.node)) return@traced
+        tellUnreadCount(event.player)
+    }
+
+    override suspend fun onMissedJoin(player: Player) = tellUnreadCount(player)
+
+    private suspend fun tellUnreadCount(player: Player) {
+        if (!player.hasPermission(MailPermissions.USE.node)) return
 
         val unreadCount = try {
             mailRepository.unreadCount(player.uniqueId)
@@ -28,7 +36,7 @@ class UnreadMailJoinListener(
             throw e
         } catch (e: Exception) {
             log.warn(e) { "Failed to get unread mail count for ${player.uniqueId}" }
-            return@traced
+            return
         }
 
         if (unreadCount > 0 && player.isOnline) {

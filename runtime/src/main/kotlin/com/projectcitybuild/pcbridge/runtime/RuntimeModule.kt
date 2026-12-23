@@ -1,5 +1,6 @@
 package com.projectcitybuild.pcbridge.runtime
 
+import com.github.shynixn.mccoroutine.bukkit.launch
 import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
 import com.projectcitybuild.pcbridge.runtime.chat.ChatForwarder
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatDecoratorChain
@@ -19,6 +20,7 @@ import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegrationRegistrar
 import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
+import com.projectcitybuild.pcbridge.runtime.lifecycle.MissedJoinAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.permissions.Permissions
@@ -92,6 +94,8 @@ val runtimeModule =
                 errorTracker = get(),
                 minecraftDispatcher = { get<JavaPlugin>().minecraftDispatcher },
                 resumeActions = { getAll<OnlinePlayerResumeAction>() },
+                missedJoinActions = { getAll<MissedJoinAction>() },
+                launch = { work -> get<JavaPlugin>().launch { work() } },
             )
         }
         factoryOf(::EndConnectionListener)

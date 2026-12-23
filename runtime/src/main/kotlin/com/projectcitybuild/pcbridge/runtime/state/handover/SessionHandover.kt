@@ -6,6 +6,7 @@ import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionReauthorizer
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
+import com.projectcitybuild.pcbridge.runtime.lifecycle.MissedJoinAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
@@ -40,10 +41,12 @@ class SessionHandover(
     private val errorTracker: ErrorTracker,
     private val minecraftDispatcher: () -> CoroutineContext,
     private val resumeActions: () -> List<OnlinePlayerResumeAction> = { emptyList() },
+    private val missedJoinActions: () -> List<MissedJoinAction> = { emptyList() },
+    private val launch: (suspend () -> Unit) -> Unit,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    private var restored: Map<UUID, PlayerSession> = emptyMap()
+    private var restored = RestoredSessions.NONE
 
     /**
      * Exports the sessions that are open now.
@@ -67,8 +70,9 @@ class SessionHandover(
      */
     suspend fun restore(serialized: String?) {
         restored = parse(serialized)
-        if (restored.isEmpty()) return
-        session.mutate { state -> state.copy(players = state.players + restored) }
+        val sessions = restored.sessions
+        if (sessions.isEmpty()) return
+        session.mutate { state -> state.copy(players = state.players + sessions) }
     }
 
     /**
@@ -84,15 +88,20 @@ class SessionHandover(
      *   connecting. The session stays, unless it is older than [LOGIN_TIMEOUT].
      * - Then each [OnlinePlayerResumeAction] runs for each player who is still
      *   online.
+     * - Each [MissedJoinAction] runs for the players who joined while no engine
+     *   was active. This function does not wait for these actions.
      */
     suspend fun resume() {
         val restored = this.restored
-        this.restored = emptyMap()
-        val onlinePlayers = withContext(minecraftDispatcher()) { server.onlinePlayers.toList() }
-        if (restored.isEmpty() && onlinePlayers.isEmpty()) return
+        this.restored = RestoredSessions.NONE
+        val (onlinePlayers, missedJoins) = withContext(minecraftDispatcher()) {
+            val players = server.onlinePlayers.toList()
+            players to players.filter { restored.isReadable && !hasJoined(it.uniqueId) }
+        }
+        if (restored.sessions.isEmpty() && onlinePlayers.isEmpty()) return
 
         val onlineUuids = onlinePlayers.map { it.uniqueId }.toSet()
-        restored
+        restored.sessions
             .filterKeys { it !in onlineUuids }
             .forEach { (uuid, playerSession) ->
                 when {
@@ -105,7 +114,7 @@ class SessionHandover(
         onlinePlayers.forEach { player ->
             val uuid = player.uniqueId
             try {
-                if (uuid in restored) {
+                if (uuid in restored.sessions) {
                     announce(uuid)
                 } else {
                     reauthorizer.authorize(player)
@@ -120,7 +129,14 @@ class SessionHandover(
 
         bindEntities(onlinePlayers)
         runResumeActions(onlinePlayers)
+        runMissedJoinActions(missedJoins)
     }
+
+    /**
+     * Tells if an engine received the join of the player. The listeners of this
+     * engine are active, thus this engine possibly received it.
+     */
+    private fun hasJoined(uuid: UUID) = session.state.players[uuid]?.entityId != null
 
     private fun PlayerSession.isLoginPossible() = sessionSeconds(time).seconds < LOGIN_TIMEOUT
 
@@ -144,21 +160,44 @@ class SessionHandover(
             // A player who was kicked is not online.
             players.filter { it.isOnline }.forEach { player ->
                 actions.forEach { action ->
-                    try {
-                        action.resume(player)
-                    } catch (cancellation: CancellationException) {
-                        throw cancellation
-                    } catch (failure: Exception) {
-                        log.error(failure) { "Could not resume ${action::class.simpleName} for ${player.uniqueId}" }
-                        errorTracker.reportSafely(failure)
+                    runSafely(action, player) { action.resume(player) }
+                }
+            }
+        }
+    }
+
+    private fun runMissedJoinActions(players: List<Player>) {
+        if (players.isEmpty()) return
+
+        // Some actions call the PCB API. Do not delay the start of the engine.
+        missedJoinActions().forEach { action ->
+            launch {
+                withContext(minecraftDispatcher()) {
+                    players.filter { it.isOnline }.forEach { player ->
+                        runSafely(action, player) { action.onMissedJoin(player) }
                     }
                 }
             }
         }
     }
 
-    private suspend fun parse(serialized: String?): Map<UUID, PlayerSession> {
-        if (serialized == null) return emptyMap()
+    private suspend fun runSafely(
+        action: Any,
+        player: Player,
+        work: suspend () -> Unit,
+    ) {
+        try {
+            work()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (failure: Exception) {
+            log.error(failure) { "Could not run ${action::class.simpleName} for ${player.uniqueId}" }
+            errorTracker.reportSafely(failure)
+        }
+    }
+
+    private suspend fun parse(serialized: String?): RestoredSessions {
+        if (serialized == null) return RestoredSessions.NONE
         return try {
             val content = json.parseToJsonElement(serialized).jsonObject
             // Another version can have a different format, thus read the version first.
@@ -168,16 +207,22 @@ class SessionHandover(
                 2 -> upgradeFromVersion3(upgradeFromVersion2(content))
                 else -> {
                     log.warn { "Session handover version $version is not supported. Authorizing online players again." }
-                    return emptyMap()
+                    return RestoredSessions.NONE
                 }
             }
-            json.decodeFromJsonElement(SessionHandoverDocument.serializer(), document).players.associate { it.toSession() }
+            RestoredSessions(
+                sessions = json
+                    .decodeFromJsonElement(SessionHandoverDocument.serializer(), document)
+                    .players
+                    .associate { it.toSession() },
+                isReadable = true,
+            )
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (failure: Exception) {
             log.error(failure) { "Could not read the session handover. Authorizing online players again." }
             errorTracker.reportSafely(failure)
-            emptyMap()
+            RestoredSessions.NONE
         }
     }
 
@@ -231,6 +276,19 @@ class SessionHandover(
         } catch (failure: Exception) {
             log.error(failure) { "Could not end the session of $uuid" }
             errorTracker.reportSafely(failure)
+        }
+    }
+
+    /**
+     * @param isReadable False if there is no handover that this engine can read.
+     * Then the engine does not know which players joined during the swap.
+     */
+    private class RestoredSessions(
+        val sessions: Map<UUID, PlayerSession>,
+        val isReadable: Boolean,
+    ) {
+        companion object {
+            val NONE = RestoredSessions(sessions = emptyMap(), isReadable = false)
         }
     }
 

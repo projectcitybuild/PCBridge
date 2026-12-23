@@ -14,6 +14,7 @@ import com.projectcitybuild.pcbridge.runtime.connection.events.ConnectionPermitt
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMiddleware
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMiddlewareChain
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionResult
+import com.projectcitybuild.pcbridge.runtime.lifecycle.MissedJoinAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
 import com.projectcitybuild.pcbridge.runtime.state.data.OpElevation
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerBadge
@@ -25,6 +26,7 @@ import com.projectcitybuild.pcbridge.runtime.state.data.TeleportMode
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import net.kyori.adventure.text.Component
@@ -61,6 +63,7 @@ class SessionHandoverTest {
     private val middlewares = ConnectionMiddlewareChain()
 
     private val resumed = mutableListOf<UUID>()
+    private val missedJoins = mutableListOf<UUID>()
 
     private fun handover(session: SessionStore) = SessionHandover(
         session = session,
@@ -78,6 +81,8 @@ class SessionHandoverTest {
         errorTracker = errorTracker,
         minecraftDispatcher = { Dispatchers.Unconfined },
         resumeActions = { listOf(OnlinePlayerResumeAction { resumed.add(it.uniqueId) }) },
+        missedJoinActions = { listOf(MissedJoinAction { missedJoins.add(it.uniqueId) }) },
+        launch = { work -> runBlocking { work() } },
     )
 
     private suspend fun SessionHandover.restoreAndResume(serialized: String?) {
@@ -399,6 +404,32 @@ class SessionHandoverTest {
 
         assertEquals(validSession, newStore.state.players[uuid])
         verifyNoInteractions(connectionRepository)
+    }
+
+    @Test
+    fun `only a player who joined during the swap gets the work of a join`() = runTest {
+        val joinedBefore = UUID.randomUUID()
+        val joinedDuringSwap = UUID.randomUUID()
+        val oldStore = SessionStore()
+        oldStore.mutate {
+            it.copy(
+                players = mapOf(
+                    joinedBefore to validSession.copy(entityId = 1),
+                    joinedDuringSwap to validSession.copy(entityId = null),
+                ),
+            )
+        }
+        val players = listOf(joinedBefore, joinedDuringSwap).map { uuid ->
+            mock<Player>().also {
+                whenever(it.uniqueId).thenReturn(uuid)
+                whenever(it.isOnline).thenReturn(true)
+            }
+        }
+        whenever(server.onlinePlayers).thenReturn(players)
+
+        handover(SessionStore()).restoreAndResume(handover(oldStore).export())
+
+        assertEquals(listOf(joinedDuringSwap), missedJoins)
     }
 
     @Test

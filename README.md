@@ -125,6 +125,9 @@ During a hot reload, players stay connected:
   engine.
 - A player who logs in when the swap starts keeps their session. If the session
   is missing when the player joins, the new engine authorizes the player again.
+- A player who joins during the swap gets the unread mail message, and the
+  watchdog checks the player, when the new engine is active. The other join
+  messages are not sent.
 - While no engine runs, the loader refuses new connections and commands. The
   player can try again after the swap.
 - The old engine gives this data in memory to the new engine:
@@ -241,6 +244,10 @@ keeps state in memory that players can see, keep it through a hot reload:
 - If a feature does setup in a `PlayerJoinEvent` listener, also implement
   `OnlinePlayerResumeAction` and bind it. The new engine runs it for each
   online player after a hot reload. Do not send join messages from it.
+- If a feature does work in a `PlayerJoinEvent` listener that must not be lost,
+  for example a security check, also implement `MissedJoinAction` and bind it.
+  The new engine runs it only for the players who joined while no engine was
+  active. Also add it to `MissedJoinActionRegistrationTest`.
 
 You do not have to hand over caches that the feature can load again from the
 API or from a file.

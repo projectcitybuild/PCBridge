@@ -6,10 +6,12 @@ import com.projectcitybuild.pcbridge.features.watchdog.domain.data.WatchdogAlert
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.AlertReporter
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.InventoryIntegrityScanner
 import com.projectcitybuild.pcbridge.features.watchdog.watchDogTracer
+import com.projectcitybuild.pcbridge.runtime.lifecycle.MissedJoinAction
 import io.opentelemetry.api.trace.Span
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerJoinEvent
@@ -22,19 +24,24 @@ class InventoryScanJoinListener(
     private val alertReporter: AlertReporter,
     private val plugin: JavaPlugin,
     private val errorTracker: ErrorTracker,
-) : Listener {
+) : Listener,
+    MissedJoinAction {
     @EventHandler
-    suspend fun onPlayerJoin(event: PlayerJoinEvent) {
+    suspend fun onPlayerJoin(event: PlayerJoinEvent) = check(event.player)
+
+    override suspend fun onMissedJoin(player: Player) = check(player)
+
+    private suspend fun check(player: Player) {
         // Let the join event and other listeners finish before reading
         // the player's inventory.
         delay(50.milliseconds)
 
-        if (!event.player.isOnline) return
+        if (!player.isOnline) return
 
         try {
             val result = watchDogTracer.trace("inventory.scan") {
                 val scanResult = withContext(plugin.minecraftDispatcher) {
-                    scanner.scan(event.player)
+                    scanner.scan(player)
                 }
                 Span.current().apply {
                     setAttribute("inventory.scan.inspected_items", scanResult.inspectedItems.toLong())
@@ -47,13 +54,13 @@ class InventoryScanJoinListener(
             }
             if (result.findings.isNotEmpty()) {
                 alertReporter.alert(
-                    event.player,
+                    player,
                     WatchdogAlert(
                         type = "inventory.invalid_item",
                         detector = "watchdog.invalid_item",
                         title = "Invalid inventory item detected",
                         description = "${result.findings.size} invalid inventory finding(s) were detected.",
-                        chatMessage = "Invalid inventory item detected for ${event.player.name}: " +
+                        chatMessage = "Invalid inventory item detected for ${player.name}: " +
                             "${result.findings.size.coerceAtMost(20)} invalid finding(s).",
                         findings = result.findings,
                         findingsTruncated = result.truncated,
