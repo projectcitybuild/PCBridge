@@ -35,6 +35,12 @@ class PlayerFirstJoinSpawnListener(
                 player = player,
                 destination = spawn,
                 cause = PlayerTeleportEvent.TeleportCause.COMMAND,
+                // The player did not ask for this teleport, thus they must not
+                // hear it or go back to where they were.
+                options = PlayerTeleporter.TeleportOptions(
+                    playSound = false,
+                    recordHistory = false,
+                ),
             )
         }
     }

@@ -53,7 +53,7 @@ class PlayerFirstJoinSpawnListenerTest {
             player,
             spawn,
             PlayerTeleportEvent.TeleportCause.COMMAND,
-            PlayerTeleporter.TeleportOptions(),
+            PlayerTeleporter.TeleportOptions(playSound = false, recordHistory = false),
         )
     }
 }
