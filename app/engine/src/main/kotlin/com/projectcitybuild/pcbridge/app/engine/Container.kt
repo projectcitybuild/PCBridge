@@ -14,6 +14,7 @@ import com.projectcitybuild.pcbridge.core.localconfig.LocalConfigKeyValues
 import com.projectcitybuild.pcbridge.core.localconfig.default
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
+import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.observability.tracing.OpenTelemetryProvider
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
@@ -66,6 +67,7 @@ import com.projectcitybuild.pcbridge.persistence.sqlite.SqliteLocalBanStore
 import com.projectcitybuild.pcbridge.persistence.sqlite.SqliteOutboxStore
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
 import com.projectcitybuild.pcbridge.platform.paper.commands.PluginCommandTaskExecutor
+import com.projectcitybuild.pcbridge.platform.paper.coroutines.WorkInProgress
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.platform.paper.listeners.SpigotListenerRegistry
 import com.projectcitybuild.pcbridge.platform.paper.namespace.SpigotNamespace
@@ -142,6 +144,12 @@ private class ApplicationCompositionRoot(
         httpServer = get(),
         timer = get(),
         stateHandovers = { koin.getAll<EngineStateHandover>() },
+        awaitWorkInProgress = { timeout ->
+            val interrupted = WorkInProgress.awaitCompletion(timeout)
+            if (interrupted > 0) {
+                log.warn { "$interrupted commands or listeners did not complete in $timeout. The hot reload stops them." }
+            }
+        },
     )
 }
 

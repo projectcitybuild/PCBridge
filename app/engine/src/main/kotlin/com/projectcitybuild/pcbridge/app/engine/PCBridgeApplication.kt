@@ -73,6 +73,7 @@ class PCBridgeApplication(
     private val httpServer: HttpServer,
     private val timer: SpigotTimer,
     private val stateHandovers: () -> List<EngineStateHandover> = { emptyList() },
+    private val awaitWorkInProgress: suspend (timeout: Duration) -> Unit = {},
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     private val lifecycleMutex = Mutex()
@@ -81,6 +82,7 @@ class PCBridgeApplication(
     private companion object {
         val stopBudget = 20.seconds
         val cleanupStepTimeout = 6.seconds
+        val workInProgressTimeout = 2.seconds
         val minimumStopStepTimeout = 500.milliseconds
     }
 
@@ -211,9 +213,13 @@ class PCBridgeApplication(
     private suspend fun stopWithLockHeld(reason: ShutdownReason) {
         if (state == ApplicationState.STOPPED) return
 
-        // Export before the shutdown, because the shutdown cancels the work
-        // that holds some of the state.
         if (reason == ShutdownReason.ENGINE_SWAP && state == ApplicationState.RUNNING) {
+            // The services are necessary for this work, and the work can change
+            // the state. Do not do this when the server stops: work that needs
+            // the server thread cannot complete then.
+            awaitWorkInProgress(workInProgressTimeout)
+            // Export before the shutdown, because the shutdown cancels the work
+            // that holds some of the state.
             exportedStates = exportStates()
         }
         state = ApplicationState.STOPPING

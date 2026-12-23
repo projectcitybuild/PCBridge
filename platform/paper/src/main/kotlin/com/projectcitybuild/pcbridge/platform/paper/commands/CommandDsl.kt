@@ -54,7 +54,7 @@ class CommandBuilder internal constructor(
         block: suspend (PaperCommandContext) -> Unit,
     ) {
         builder.executes { context ->
-            executor.execute { block(context) }
+            executor.executeCommand(context.source) { block(context) }
             Command.SINGLE_SUCCESS
         }
     }

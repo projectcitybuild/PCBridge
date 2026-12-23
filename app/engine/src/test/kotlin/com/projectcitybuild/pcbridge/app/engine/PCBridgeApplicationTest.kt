@@ -43,6 +43,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -458,18 +459,19 @@ class PCBridgeApplicationTest {
     }
 
     @Test
-    fun `swap exports states before the shutdown actions run`() = runTest {
+    fun `swap completes the work in progress, then exports the states, then shuts down`() = runTest {
         val events = mutableListOf<String>()
         val action = ShutdownAction { events.add("shutdown") }
         val f = fixtures(
             shutdownActions = { listOf(action) },
             stateHandovers = { listOf(FakeStateHandover("feature.v1", events)) },
+            awaitWorkInProgress = { events.add("work") },
         )
         f.application.start()
 
         f.application.stop(ShutdownReason.ENGINE_SWAP)
 
-        assertEquals(listOf("export", "shutdown"), events)
+        assertEquals(listOf("work", "export", "shutdown"), events)
         assertEquals(mapOf("feature.v1" to "exported"), f.application.handover(received = null).states)
     }
 
@@ -678,6 +680,7 @@ class PCBridgeApplicationTest {
         openPersistenceStore: suspend () -> Unit = {},
         closePersistenceStore: () -> Unit = {},
         timeSource: TimeSource = TimeSource.Monotonic,
+        awaitWorkInProgress: suspend (Duration) -> Unit = {},
     ): Fixtures {
         val errorTracker = mock<ErrorTracker>()
         val sentryProvider = mock<SentryProvider>()
@@ -709,6 +712,7 @@ class PCBridgeApplicationTest {
             httpServer = httpServer,
             timer = timer,
             stateHandovers = stateHandovers,
+            awaitWorkInProgress = awaitWorkInProgress,
             timeSource = timeSource,
         )
         return Fixtures(

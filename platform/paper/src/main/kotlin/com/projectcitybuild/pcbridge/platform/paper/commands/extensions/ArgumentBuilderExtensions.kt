@@ -10,6 +10,7 @@ import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
 import com.projectcitybuild.pcbridge.platform.paper.commands.PluginCommandTaskExecutor
+import com.projectcitybuild.pcbridge.platform.paper.commands.executeCommand
 import org.bukkit.plugin.Plugin
 
 /**
@@ -41,7 +42,7 @@ fun <S, T> RequiredArgumentBuilder<S, T>.executesSuspending(
     executor: CommandTaskExecutor,
     block: suspend (CommandContext<S>) -> Unit,
 ): RequiredArgumentBuilder<S, T> = executes { context ->
-    executor.execute { block(context) }
+    executor.executeCommand(context.source) { block(context) }
     Command.SINGLE_SUCCESS
 }
 
@@ -60,6 +61,6 @@ fun <S> LiteralArgumentBuilder<S>.executesSuspending(
     executor: CommandTaskExecutor,
     block: suspend (CommandContext<S>) -> Unit,
 ): LiteralArgumentBuilder<S> = executes { context ->
-    executor.execute { block(context) }
+    executor.executeCommand(context.source) { block(context) }
     Command.SINGLE_SUCCESS
 }

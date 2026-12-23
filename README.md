@@ -129,6 +129,9 @@ During a hot reload, players stay connected:
 - A player who joins during the swap gets the unread mail message, and the
   watchdog checks the player, when the new engine is active. The other join
   messages are not sent.
+- The old engine waits a maximum of 2 seconds for commands and listeners that are
+  in progress. If a command does not complete in that time, its sender gets a
+  message, because the result of the command is not known.
 - While no engine runs, the loader refuses new connections and commands. The
   player can try again after the swap.
 - The old engine gives this data in memory to the new engine:

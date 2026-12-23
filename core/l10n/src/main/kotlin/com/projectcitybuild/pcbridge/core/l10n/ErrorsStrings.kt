@@ -53,6 +53,10 @@ class ErrorsStrings internal constructor() {
 
     val commandUnexpectedError = commandError("An unexpected error occurred")
 
+    val commandInterrupted = mm(
+        "<${Hex.WARNING}>PCBridge reloaded before your command completed. Check the result before you try again</${Hex.WARNING}>",
+    )
+
     fun errorWorldNotFound(name: String) = mm(
         "<${Hex.ERROR}>Could not find world <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}></${Hex.ERROR}>",
         Placeholder.unparsed("name", name),

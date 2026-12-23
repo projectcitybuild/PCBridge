@@ -1,5 +1,6 @@
 package com.projectcitybuild.pcbridge.features.worlds.hooks.commands
 
+import com.mojang.brigadier.Command
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.features.worlds.WorldsPermissions
 import com.projectcitybuild.pcbridge.features.worlds.domain.repositories.WorldBorderRepository
@@ -31,7 +32,12 @@ class BorderFillCommand(
         requiresPermission(WorldsPermissions.MANAGE)
         executesSuspending(taskExecutor) { fillService.preview(it.source.requirePlayer()) }
         literal("confirm") {
-            executesSuspending(taskExecutor) { fillService.confirm(it.source.requirePlayer()) }
+            executes {
+                // The next engine continues a fill, thus a hot reload must not
+                // wait for it as for other commands.
+                taskExecutor.execute { fillService.confirm(it.source.requirePlayer()) }
+                Command.SINGLE_SUCCESS
+            }
         }
         literal("status") {
             executesSuspending(taskExecutor) { fillService.status(it.source.requirePlayer()) }
