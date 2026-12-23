@@ -100,6 +100,77 @@ class StructuredLoggingInterceptorTest {
     }
 
     @Test
+    fun `intercept redacts both bodies of a connection authorization`() {
+        val body = """{"account":{"email":"player@example.test"}}"""
+
+        val (logged, response) = intercept(
+            path = "/v3/server/connection/authorize",
+            requestBody = """{"uuid":"example","ip":"203.0.113.10"}""",
+            responseBody = body,
+        )
+
+        assertEquals("[redacted]", logged["request"])
+        assertEquals("[redacted]", logged["response"])
+        assertEquals(body, response.body?.string())
+    }
+
+    @Test
+    fun `intercept redacts sensitive JSON fields at all levels`() {
+        val responseBody = """{"data":[{"name":"Home","player":{"account":{"id":1,"email":"player@example.test"}}}]}"""
+
+        val (logged, response) = intercept(
+            path = "/v3/builds",
+            requestBody = """{"ip":"203.0.113.10","command":"op","token":null}""",
+            responseBody = responseBody,
+        )
+
+        assertEquals("""{"ip":"[redacted]","command":"op","token":null}""", logged["request"])
+        assertEquals(
+            """{"data":[{"name":"Home","player":{"account":{"id":1,"email":"[redacted]"}}}]}""",
+            logged["response"],
+        )
+        assertEquals(responseBody, response.body?.string())
+    }
+
+    @Test
+    fun `intercept omits JSON that it cannot read`() {
+        val (logged, _) = intercept(
+            path = "/v3/builds",
+            requestBody = "",
+            responseBody = """[{"email":"player@example.test"},""",
+        )
+
+        assertEquals("[JSON that could not be read]", logged["response"])
+    }
+
+    private fun intercept(
+        path: String,
+        requestBody: String,
+        responseBody: String,
+    ): Pair<Map<String, Any?>, Response> {
+        val logged = mutableListOf<Map<String, Any?>>()
+        val request = Request.Builder()
+            .url("https://api.example.test$path")
+            .post(requestBody.toRequestBody())
+            .build()
+        val chain = mock<Interceptor.Chain>()
+        whenever(chain.request()).thenReturn(request)
+        whenever(chain.proceed(request)).thenReturn(
+            Response.Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body(responseBody.toResponseBody())
+                .build(),
+        )
+
+        val response = StructuredLoggingInterceptor(logged::add).intercept(chain)
+
+        return logged.single() to response
+    }
+
+    @Test
     fun `intercept should log and rethrow request failures`() {
         val logged = mutableListOf<Map<String, Any?>>()
         val interceptor = StructuredLoggingInterceptor(logged::add)

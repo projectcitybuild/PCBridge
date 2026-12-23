@@ -39,15 +39,41 @@ class SessionStore {
     suspend fun mutate(mutation: (Session) -> Session) =
         withContext(Dispatchers.IO) {
             tracer.trace("mutate") {
-                val prev = state
-                mutex.withLock { _state = mutation(_state) }
-                log.debug(
-                    "Session state mutated",
-                    mapOf(
-                        "prev" to prev,
-                        "next" to state,
-                    ),
-                )
+                val (prev, next) = mutex.withLock {
+                    val prev = _state
+                    val next = mutation(prev)
+                    _state = next
+                    prev to next
+                }
+                describeSessionChange(prev, next)?.let { change ->
+                    log.debug("Session state mutated", change)
+                }
             }
         }
+}
+
+/**
+ * Describes a change for the log. The sessions contain personal data, thus the
+ * description has only the UUIDs of the players whose sessions changed.
+ *
+ * @return the description, or null if no session changed.
+ */
+internal fun describeSessionChange(
+    prev: Session,
+    next: Session,
+): Map<String, Any>? {
+    val added = next.players.keys - prev.players.keys
+    val removed = prev.players.keys - next.players.keys
+    val updated = next.players.keys.filter { it in prev.players && prev.players[it] != next.players[it] }
+    val superseded = (prev.superseded.keys + next.superseded.keys)
+        .filter { prev.superseded[it] != next.superseded[it] }
+    val changes = mapOf(
+        "added" to added,
+        "removed" to removed,
+        "updated" to updated,
+        "superseded" to superseded,
+    ).filterValues { it.isNotEmpty() }
+
+    if (changes.isEmpty()) return null
+    return changes.mapValues { (_, uuids) -> uuids.joinToString() } + ("player_count" to next.players.size)
 }

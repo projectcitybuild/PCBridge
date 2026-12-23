@@ -33,6 +33,9 @@ data class PlayerSession(
         return diff.toSeconds()
     }
 
+    // The synced data contains personal data, thus do not let it go to a log.
+    override fun toString() = "PlayerSession(synced=$synced, connectedAt=$connectedAt, afkStartedAt=$afkStartedAt, entityId=$entityId)"
+
     companion object {
         fun fromPlayerData(
             data: MinecraftConnectionPlayerData?,
@@ -56,7 +59,9 @@ data class PlayerSession(
 }
 
 sealed class PlayerSyncedState {
-    object Unavailable : PlayerSyncedState()
+    object Unavailable : PlayerSyncedState() {
+        override fun toString() = "Unavailable"
+    }
 
     data class Valid(
         val account: Account? = null,
@@ -64,5 +69,8 @@ sealed class PlayerSyncedState {
         val roles: List<MinecraftConnectionRoleData> = emptyList(),
         val badges: List<MinecraftConnectionBadgeData> = emptyList(),
         val opElevation: OpElevation? = null,
-    ) : PlayerSyncedState()
+    ) : PlayerSyncedState() {
+        // The account contains the email address, thus show only the IDs.
+        override fun toString() = "Valid(accountId=${account?.id}, playerId=${player?.id})"
+    }
 }

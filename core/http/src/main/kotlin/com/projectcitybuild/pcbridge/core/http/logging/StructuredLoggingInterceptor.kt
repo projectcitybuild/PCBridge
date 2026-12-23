@@ -10,14 +10,14 @@ class StructuredLoggingInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
 
-        val requestBody = if (REDACTED_PATHS.any(request.url.encodedPath::endsWith)) {
-            "[redacted]"
-        } else {
-            request.body?.let { body ->
-                val buffer = Buffer()
-                body.writeTo(buffer)
-                buffer.readUtf8()
-            }
+        val isRedacted = REDACTED_PATHS.any(request.url.encodedPath::endsWith)
+
+        val requestBody = request.body?.let { body ->
+            if (isRedacted) return@let REDACTED
+
+            val buffer = Buffer()
+            body.writeTo(buffer)
+            redactJsonFields(buffer.readUtf8())
         }
 
         val start = System.currentTimeMillis()
@@ -37,7 +37,11 @@ class StructuredLoggingInterceptor(
         }
 
         val duration = System.currentTimeMillis() - start
-        val responseBodyString = response.peekBody(1024 * 1024) // 1MB
+        val responseBody = if (isRedacted) {
+            REDACTED
+        } else {
+            redactJsonFields(response.peekBody(1024 * 1024).string()) // 1MB
+        }
 
         log(
             mapOf(
@@ -47,7 +51,7 @@ class StructuredLoggingInterceptor(
                 "status" to response.code,
                 "duration_ms" to duration,
                 "request" to requestBody,
-                "response" to responseBodyString.string(),
+                "response" to responseBody,
             ),
         )
         return response
@@ -55,12 +59,13 @@ class StructuredLoggingInterceptor(
 
     private companion object {
         /**
-         * The requests to these paths contain IP addresses, email addresses or
-         * registration codes.
+         * The requests to these paths, or their responses, contain IP
+         * addresses, email addresses or registration codes.
          */
         val REDACTED_PATHS = listOf(
             "/v3/server/votes",
             "/v3/server/register",
+            "/v3/server/connection/authorize",
         )
     }
 }
