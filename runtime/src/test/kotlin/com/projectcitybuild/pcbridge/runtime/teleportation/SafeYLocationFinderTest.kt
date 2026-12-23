@@ -47,7 +47,7 @@ class SafeYLocationFinderTest {
 
     @Test
     fun `does not land on the roof of the nether`() {
-        assertEquals(41, findY(floors = setOf(40, 127), environment = World.Environment.NETHER, maxHeight = 128))
+        assertEquals(41, findY(floors = setOf(40, 127), environment = World.Environment.NETHER, maxHeight = 256, logicalHeight = 128))
     }
 
     private fun findY(
@@ -55,10 +55,12 @@ class SafeYLocationFinderTest {
         obstructions: Set<Int> = emptySet(),
         environment: World.Environment = World.Environment.NORMAL,
         maxHeight: Int = 16,
+        logicalHeight: Int = maxHeight,
     ): Int? {
         val world = mock<World>()
         whenever(world.minHeight).thenReturn(0)
         whenever(world.maxHeight).thenReturn(maxHeight)
+        whenever(world.logicalHeight).thenReturn(logicalHeight)
         whenever(world.environment).thenReturn(environment)
         whenever(world.isChunkLoaded(0, 0)).thenReturn(true)
         whenever(world.getBlockAt(any(), any(), any())).thenAnswer { invocation ->

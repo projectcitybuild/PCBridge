@@ -38,7 +38,9 @@ class SafeYLocationFinder {
             }
 
             val highestY = if (world.environment == World.Environment.NETHER) {
-                world.maxHeight - 32
+                // The world continues above the bedrock roof, thus maxHeight
+                // is higher than the roof. logicalHeight is the roof.
+                world.logicalHeight - 32
             } else {
                 world.maxHeight - 3
             }.coerceAtLeast(world.minHeight)
