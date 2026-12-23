@@ -189,4 +189,19 @@ class StructuredLoggingInterceptorTest {
         assertEquals("http_error", logged.single()["type"])
         assertEquals("connection failed", logged.single()["error"])
     }
+
+    @Test
+    fun `a failed webhook request does not log the token`() {
+        val logged = mutableListOf<Map<String, Any?>>()
+        val request = Request.Builder().url("https://discord.example.test/api/webhooks/123%2Fsecret-token").build()
+        val chain = mock<Interceptor.Chain>()
+        whenever(chain.request()).thenReturn(request)
+        whenever(chain.proceed(request)).thenThrow(IOException("connection failed"))
+
+        assertThrows(IOException::class.java) {
+            StructuredLoggingInterceptor(logged::add).intercept(chain)
+        }
+
+        assertEquals("https://discord.example.test/api/webhooks/[redacted]", logged.single()["url"])
+    }
 }

@@ -29,7 +29,7 @@ class StructuredLoggingInterceptor(
                 mapOf(
                     "type" to "http_error",
                     "method" to request.method,
-                    "url" to request.url.toString(),
+                    "url" to request.url.toRedactedString(),
                     "error" to e.message,
                 ),
             )
@@ -47,7 +47,7 @@ class StructuredLoggingInterceptor(
             mapOf(
                 "type" to "http",
                 "method" to request.method,
-                "url" to request.url.toString(),
+                "url" to request.url.toRedactedString(),
                 "status" to response.code,
                 "duration_ms" to duration,
                 "request" to requestBody,
