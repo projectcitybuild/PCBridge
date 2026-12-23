@@ -21,10 +21,13 @@ import com.projectcitybuild.pcbridge.runtime.state.handover.SessionHandover
 import com.projectcitybuild.pcbridge.runtime.state.store.Store
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertSame
@@ -40,8 +43,11 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class PCBridgeApplicationTest {
     @Test
     fun `startup failure is reported returned to caller and rolls back completed phases`() = runTest {
@@ -160,6 +166,50 @@ class PCBridgeApplicationTest {
         assertEquals(listOf("start service", "stop service", "finish service"), events)
         verify(f.store).persist()
         assertTrue(databaseClosed)
+    }
+
+    /**
+     * If the store is not saved, the next engine reads old data in a hot reload.
+     */
+    @Test
+    fun `slow services do not use the time that is necessary to save the state`() = runTest {
+        val events = mutableListOf<String>()
+        val slowServices = (1..8).map { index ->
+            object : BackgroundService {
+                override val priority = index
+
+                override suspend fun start(reason: StartReason) = Unit
+
+                override suspend fun stop(reason: ShutdownReason) {
+                    events += "stop $index"
+                    awaitCancellation()
+                }
+
+                override suspend fun onListenersStopped() {
+                    delay(100.milliseconds)
+                    events += "finish $index"
+                }
+            }
+        }
+        val f = fixtures(
+            closePersistenceStore = { events += "close database" },
+            backgroundServices = slowServices,
+            timeSource = testTimeSource,
+        )
+        whenever(f.store.persist()).doSuspendableAnswer {
+            delay(1.seconds)
+            events += "persist store"
+        }
+        f.application.start()
+
+        assertNotNull(runCatching { f.application.stop(ShutdownReason.ENGINE_SWAP) }.exceptionOrNull())
+
+        assertEquals(
+            (8 downTo 1).map { "stop $it" } + (1..8).map { "finish $it" } + listOf("persist store", "close database"),
+            events,
+        )
+        // The loader waits 35 seconds for an engine when the plugin is disabled.
+        assertTrue(currentTime < 35_000, "$currentTime ms")
     }
 
     @Test
@@ -596,6 +646,7 @@ class PCBridgeApplicationTest {
         stateHandovers: () -> List<EngineStateHandover> = { emptyList() },
         openPersistenceStore: suspend () -> Unit = {},
         closePersistenceStore: () -> Unit = {},
+        timeSource: TimeSource = TimeSource.Monotonic,
     ): Fixtures {
         val errorTracker = mock<ErrorTracker>()
         val sentryProvider = mock<SentryProvider>()
@@ -627,6 +678,7 @@ class PCBridgeApplicationTest {
             httpServer = httpServer,
             timer = timer,
             stateHandovers = stateHandovers,
+            timeSource = timeSource,
         )
         return Fixtures(
             application,

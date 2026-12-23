@@ -424,8 +424,8 @@ class EngineRuntime(
 
     private companion object {
         /**
-         * An engine has 30 seconds to stop. The extra time lets the hot reload
-         * complete after that.
+         * An engine usually stops in less than 30 seconds. The extra time lets
+         * the hot reload complete after that.
          */
         val HOT_RELOAD_END_TIMEOUT = 35.seconds
     }

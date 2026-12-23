@@ -28,7 +28,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 enum class ApplicationState {
     NEW,
@@ -69,13 +73,15 @@ class PCBridgeApplication(
     private val httpServer: HttpServer,
     private val timer: SpigotTimer,
     private val stateHandovers: () -> List<EngineStateHandover> = { emptyList() },
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     private val lifecycleMutex = Mutex()
     private val backgroundServices = backgroundServices.sortedBy { it.priority }
 
     private companion object {
-        val lifecycleTimeout = 30.seconds
+        val stopBudget = 20.seconds
         val cleanupStepTimeout = 6.seconds
+        val minimumStopStepTimeout = 500.milliseconds
     }
 
     @Volatile
@@ -189,7 +195,7 @@ class PCBridgeApplication(
         }
         state = ApplicationState.STOPPING
         try {
-            throwCleanupFailures(cleanupWithinTimeout(reason))
+            throwCleanupFailures(cleanUp(reason))
         } finally {
             state = ApplicationState.STOPPED
         }
@@ -202,7 +208,7 @@ class PCBridgeApplication(
         // A failed start does not end player sessions: the loader gives the
         // sessions to the engine that it starts next.
         val reason = if (originalHandover == null) ShutdownReason.SERVER_STOP else ShutdownReason.ENGINE_SWAP
-        cleanupWithinTimeout(reason).forEach(originalFailure::addSuppressed)
+        cleanUp(reason).forEach(originalFailure::addSuppressed)
         state = ApplicationState.FAILED
     }
 
@@ -236,33 +242,50 @@ class PCBridgeApplication(
         }
     }
 
-    private suspend fun cleanupWithinTimeout(reason: ShutdownReason): List<Throwable> {
+    /**
+     * Runs all cleanup steps, also if a step fails or does not complete in time.
+     *
+     * The steps that use the network share [stopBudget], because they can be
+     * slow. The steps that save the state and release the resources of the
+     * server do not use that budget: the next engine needs them in a hot reload.
+     */
+    private suspend fun cleanUp(reason: ShutdownReason): List<Throwable> {
         val failures = mutableListOf<Throwable>()
-        try {
-            withTimeout(lifecycleTimeout) {
-                runShutdownActions(failures, reason)
-                stopServices(StartStage.AFTER_HTTP_SERVER, failures, reason)
-                stopHttpServer(failures)
-                stopOutbox(failures)
-                stopServices(StartStage.BEFORE_HTTP_SERVER, failures, reason)
-                stopSharedServices(failures)
-                disableIntegrations(failures)
-                unregisterFeatures(failures)
-                persistState(failures)
-                closePersistenceStore(failures)
-                reportCleanupFailures(failures)
-                closeSentry(failures)
-            }
-        } catch (failure: Throwable) {
-            failures.add(failure)
-        }
+        val budget = StopBudget(timeSource.markNow() + stopBudget)
+
+        runShutdownActions(failures, budget, reason)
+        stopServices(StartStage.AFTER_HTTP_SERVER, failures, budget, reason)
+        stopHttpServer(failures, budget)
+        stopOutbox(failures, budget)
+        stopServices(StartStage.BEFORE_HTTP_SERVER, failures, budget, reason)
+        stopSharedServices(failures, budget)
+
+        disableIntegrations(failures)
+        unregisterFeatures(failures)
+        persistState(failures)
+        closePersistenceStore(failures)
+        reportCleanupFailures(failures)
+        closeSentry(failures)
         return failures
     }
 
-    private suspend fun stopHttpServer(failures: MutableList<Throwable>) {
+    private class StopBudget(
+        private val end: TimeMark,
+    ) {
+        /**
+         * The time for the next step. When there is no budget left, a step gets
+         * a short time, because it must at least start to stop its service.
+         */
+        fun nextTimeout(): Duration = (-end.elapsedNow()).coerceIn(minimumStopStepTimeout, cleanupStepTimeout)
+    }
+
+    private suspend fun stopHttpServer(
+        failures: MutableList<Throwable>,
+        budget: StopBudget,
+    ) {
         if (!httpServerStarted) return
 
-        attemptCleanupStep(failures) {
+        attemptCleanupStep(failures, budget.nextTimeout()) {
             httpServer.stop()
             httpServerStarted = false
         }
@@ -270,6 +293,7 @@ class PCBridgeApplication(
 
     private suspend fun runShutdownActions(
         failures: MutableList<Throwable>,
+        budget: StopBudget,
         reason: ShutdownReason,
     ) {
         val actions = try {
@@ -280,29 +304,36 @@ class PCBridgeApplication(
         }
 
         actions.forEach { action ->
-            attemptCleanupStep(failures) { action.onShutdown(reason) }
+            attemptCleanupStep(failures, budget.nextTimeout()) { action.onShutdown(reason) }
         }
     }
 
     private suspend fun stopServices(
         stage: StartStage,
         failures: MutableList<Throwable>,
+        budget: StopBudget,
         reason: ShutdownReason,
     ) = backgroundServices
         .filter { it.stage == stage }
         .asReversed()
-        .forEach { service -> attemptCleanupStep(failures) { service.stop(reason) } }
+        .forEach { service -> attemptCleanupStep(failures, budget.nextTimeout()) { service.stop(reason) } }
 
     /**
      * Stops the services that background services and features use together.
      */
-    private suspend fun stopSharedServices(failures: MutableList<Throwable>) {
-        attemptCleanupStep(failures) { discordSend.shutdown() }
-        attemptCleanupStep(failures) { timer.shutdownAndJoin() }
+    private suspend fun stopSharedServices(
+        failures: MutableList<Throwable>,
+        budget: StopBudget,
+    ) {
+        attemptCleanupStep(failures, budget.nextTimeout()) { discordSend.shutdown() }
+        attemptCleanupStep(failures, budget.nextTimeout()) { timer.shutdownAndJoin() }
     }
 
-    private suspend fun stopOutbox(failures: MutableList<Throwable>) {
-        attemptCleanupStep(failures) { reliableEventOutbox.stop() }
+    private suspend fun stopOutbox(
+        failures: MutableList<Throwable>,
+        budget: StopBudget,
+    ) {
+        attemptCleanupStep(failures, budget.nextTimeout()) { reliableEventOutbox.stop() }
     }
 
     private suspend fun closePersistenceStore(failures: MutableList<Throwable>) {
@@ -355,10 +386,11 @@ class PCBridgeApplication(
 
     private suspend fun attemptCleanupStep(
         failures: MutableList<Throwable>,
+        timeout: Duration = cleanupStepTimeout,
         action: suspend () -> Unit,
     ) {
         try {
-            withTimeout(cleanupStepTimeout) { action() }
+            withTimeout(timeout) { action() }
         } catch (failure: Throwable) {
             failures.add(failure)
         }
