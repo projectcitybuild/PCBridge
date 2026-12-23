@@ -564,6 +564,21 @@ class TeleportServiceTest {
     }
 
     @Test
+    fun `position reports where the player is when a border changes the destination`() = runBlocking {
+        val world = mock<World>()
+        val player = player("Steve", TeleportationPermissions.POSITION)
+        whenever(player.world).thenReturn(world)
+
+        whenever(player.location).thenReturn(Location(world, 99.7, 64.0, -8.0))
+        application.position(player = player, x = 500.0, y = 64.0, z = -8.0)
+        verify(player).sendMessage(l10n.teleportation.teleportedToCoordinate(99, 64, -8))
+
+        whenever(player.location).thenReturn(Location(world, 12.5, 63.9, -8.0))
+        application.position(player = player, x = 12.5, y = 64.0, z = -8.0)
+        verify(player).sendMessage(l10n.teleportation.teleportedToCoordinate(12.5, 64.0, -8.0))
+    }
+
+    @Test
     fun `position uses supplied yaw and pitch`() = runBlocking {
         val world = mock<World>()
         val player = player("Steve", TeleportationPermissions.POSITION)

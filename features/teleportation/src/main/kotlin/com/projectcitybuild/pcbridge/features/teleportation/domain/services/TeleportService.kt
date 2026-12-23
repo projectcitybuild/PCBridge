@@ -28,6 +28,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.hypot
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toKotlinDuration
@@ -420,7 +421,16 @@ class TeleportService(
             pitch ?: currentLocation.pitch,
         )
         if (move(player, destination, recipient = null, silent = true)) {
-            player.sendMessage(l10n.teleportation.teleportedToCoordinate(x, y, z))
+            // A world border can change the destination
+            val location = player.location
+            val isAtDestination = hypot(location.x - x, location.z - z) < 1.0
+            player.sendMessage(
+                if (isAtDestination) {
+                    l10n.teleportation.teleportedToCoordinate(x, y, z)
+                } else {
+                    l10n.teleportation.teleportedToCoordinate(location.blockX, location.blockY, location.blockZ)
+                },
+            )
         }
     }
 
