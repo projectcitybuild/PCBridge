@@ -133,11 +133,17 @@ plugwright {
 
             writeFiles {
                 file("plugins/PCBridge/engine/pcbridge-engine.jar", stagedEngineJar.get().asFile)
+                // The tests put players in the air above y=79. A usual world has
+                // a random seed, thus there can be a hill. The top block of this
+                // flat world is at y=69.
                 file(
                     "server.properties",
                     """
                     online-mode=false
                     enforce-secure-profile=false
+                    level-type=minecraft:flat
+                    generate-structures=false
+                    generator-settings={"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:stone","height":129},{"block":"minecraft:dirt","height":3},{"block":"minecraft:grass_block","height":1}]}
                     """.trimIndent(),
                 )
                 file(

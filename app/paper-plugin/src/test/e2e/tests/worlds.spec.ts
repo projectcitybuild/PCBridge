@@ -38,7 +38,8 @@ test('world borders block movement, teleports, and ender pearls outside the bord
   await grantWorldManagement(server, player);
 
   // Create a runway so movement and the ender pearl reach the border without falling.
-  await server.execute('fill -2 79 -12 2 79 12 stone');
+  // It continues past the border, because the pearl lands there.
+  await server.execute('fill -2 79 -12 2 79 40 stone');
   await player.teleport(0, 80, 0);
   await runAndExpectMessage(player, rectangleBorderCommand, /World border set: rectangle/);
 
