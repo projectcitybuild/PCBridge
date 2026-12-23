@@ -1,0 +1,84 @@
+[versions]
+cache4k = "0.13.0"
+diff = "0.7.0"
+dotenv = "4.0.0"
+dynmap = "3.7-beta-6"
+essentialsx = "2.21.2"
+jda = "6.7.0"
+junit = "5.8.2"
+klogging = "0.11.6"
+koin = "3.5.6"
+kotlin = "2.2.0"
+kotlinx-coroutines = "1.10.2"
+kotlinx-serialization = "1.7.3"
+ktlint-gradle = "12.1.1"
+ktor = "3.0.0"
+log4j = "2.24.1"
+luckperms = "5.4"
+mccoroutine = "2.15.0"
+mockito = "5.24.0"
+mockito-kotlin = "5.0.0"
+okhttp = "4.10.0"
+okhttp-mockwebserver = "4.12.0"
+openapi-generator = "7.13.0"
+opentelemetry-kotlin = "1.43.0"
+opentelemetry-okhttp = "2.22.0-alpha"
+opentelemetry-sdk = "1.51.0"
+paper = "1.21.10-R0.1-SNAPSHOT"
+plugwright = "3.0.0"
+retrofit = "2.11.0"
+run-paper = "3.0.2"
+sentry = "8.27.1"
+shadow = "8.1.1"
+sqlite-jdbc = "3.50.3.0"
+
+[libraries]
+cache4k = { module = "io.github.reactivecircus.cache4k:cache4k", version.ref = "cache4k" }
+diff = { module = "io.github.petertrr:kotlin-multiplatform-diff", version.ref = "diff" }
+dynmap-api = { module = "us.dynmap:DynmapCoreAPI", version.ref = "dynmap" }
+essentialsx = { module = "net.essentialsx:EssentialsX", version.ref = "essentialsx" }
+jda = { module = "net.dv8tion:JDA", version.ref = "jda" }
+junit-jupiter-api = { module = "org.junit.jupiter:junit-jupiter-api", version.ref = "junit" }
+junit-jupiter-engine = { module = "org.junit.jupiter:junit-jupiter-engine", version.ref = "junit" }
+# JUnit Jupiter selects the version.
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+klogging = { module = "io.klogging:klogging", version.ref = "klogging" }
+koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
+kotlin-compiler-embeddable = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+ktor-serialization-gson = { module = "io.ktor:ktor-serialization-gson", version.ref = "ktor" }
+ktor-server-auth = { module = "io.ktor:ktor-server-auth", version.ref = "ktor" }
+ktor-server-call-logging = { module = "io.ktor:ktor-server-call-logging", version.ref = "ktor" }
+ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation", version.ref = "ktor" }
+ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
+ktor-server-netty = { module = "io.ktor:ktor-server-netty", version.ref = "ktor" }
+ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor" }
+log4j-core = { module = "org.apache.logging.log4j:log4j-core", version.ref = "log4j" }
+luckperms-api = { module = "net.luckperms:api", version.ref = "luckperms" }
+mccoroutine-api = { module = "com.github.shynixn.mccoroutine:mccoroutine-bukkit-api", version.ref = "mccoroutine" }
+mccoroutine-core = { module = "com.github.shynixn.mccoroutine:mccoroutine-bukkit-core", version.ref = "mccoroutine" }
+mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
+mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockito-kotlin" }
+okhttp-logging-interceptor = { module = "com.squareup.okhttp3:logging-interceptor", version.ref = "okhttp" }
+okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "okhttp-mockwebserver" }
+opentelemetry-kotlin = { module = "io.opentelemetry:opentelemetry-extension-kotlin", version.ref = "opentelemetry-kotlin" }
+opentelemetry-okhttp = { module = "io.opentelemetry.instrumentation:opentelemetry-okhttp-3.0", version.ref = "opentelemetry-okhttp" }
+opentelemetry-sdk-trace = { module = "io.opentelemetry:opentelemetry-sdk-trace", version.ref = "opentelemetry-sdk" }
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
+retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }
+retrofit-gson = { module = "com.squareup.retrofit2:converter-gson", version.ref = "retrofit" }
+sentry = { module = "io.sentry:sentry", version.ref = "sentry" }
+sentry-opentelemetry = { module = "io.sentry:sentry-opentelemetry-agentless", version.ref = "sentry" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
+
+[plugins]
+dotenv = { id = "co.uzzu.dotenv.gradle", version.ref = "dotenv" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-gradle" }
+openapi-generator = { id = "org.openapi.generator", version.ref = "openapi-generator" }
+plugwright = { id = "io.github.drownek.plugwright", version.ref = "plugwright" }
+run-paper = { id = "xyz.jpenilla.run-paper", version.ref = "run-paper" }
+shadow = { id = "com.github.johnrengelman.shadow", version.ref = "shadow" }

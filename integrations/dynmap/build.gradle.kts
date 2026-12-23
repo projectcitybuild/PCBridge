@@ -17,11 +17,11 @@ dependencies {
     implementation(project(":features:worlds"))
     implementation(project(":platform:paper"))
     implementation(project(":runtime"))
-    implementation("com.github.shynixn.mccoroutine:mccoroutine-bukkit-api:2.15.0")
-    implementation("io.insert-koin:koin-core:3.5.6")
+    implementation(libs.mccoroutine.api)
+    implementation(libs.koin.core)
 
-    compileOnly("us.dynmap:DynmapCoreAPI:3.7-beta-6")
+    compileOnly(libs.dynmap.api)
 
     testImplementation(project(":core:support:tests"))
-    testImplementation("us.dynmap:DynmapCoreAPI:3.7-beta-6")
+    testImplementation(libs.dynmap.api)
 }

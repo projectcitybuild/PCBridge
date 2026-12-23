@@ -11,12 +11,12 @@ repositories {
 }
 
 dependencies {
-    implementation("io.ktor:ktor-server-core:3.0.0")
-    implementation("io.ktor:ktor-server-netty:3.0.0")
-    implementation("io.ktor:ktor-server-call-logging:3.0.0")
-    implementation("io.ktor:ktor-server-auth:3.0.0")
-    implementation("io.ktor:ktor-server-content-negotiation:3.0.0")
-    implementation("io.ktor:ktor-serialization-gson:3.0.0")
+    implementation(libs.ktor.server.core)
+    implementation(libs.ktor.server.netty)
+    implementation(libs.ktor.server.call.logging)
+    implementation(libs.ktor.server.auth)
+    implementation(libs.ktor.server.content.negotiation)
+    implementation(libs.ktor.serialization.gson)
 
-    testImplementation("io.ktor:ktor-server-test-host:3.0.0")
+    testImplementation(libs.ktor.server.test.host)
 }

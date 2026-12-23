@@ -7,7 +7,7 @@ repositories {
 }
 
 dependencies {
-    testImplementation("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.2.0")
+    testImplementation(libs.kotlin.compiler.embeddable)
 }
 
 val stringsEnSource = layout.projectDirectory

@@ -12,8 +12,8 @@ dependencies {
     implementation(project(":core:permissions"))
     implementation(project(":core:l10n"))
 
-    implementation("com.github.shynixn.mccoroutine:mccoroutine-bukkit-api:2.15.0")
-    implementation("com.github.shynixn.mccoroutine:mccoroutine-bukkit-core:2.15.0")
+    implementation(libs.mccoroutine.api)
+    implementation(libs.mccoroutine.core)
 
     testImplementation(project(":core:support:tests"))
 }

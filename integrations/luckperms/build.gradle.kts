@@ -9,6 +9,6 @@ repositories {
 dependencies {
     implementation(project(":core:observability"))
     implementation(project(":runtime"))
-    implementation("io.insert-koin:koin-core:3.5.6")
-    compileOnly("net.luckperms:api:5.4")
+    implementation(libs.koin.core)
+    compileOnly(libs.luckperms.api)
 }

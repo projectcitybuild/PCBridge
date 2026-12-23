@@ -160,11 +160,11 @@ tasks.matching {
 }
 
 dependencies {
-    api("com.squareup.retrofit2:retrofit:2.11.0")
-    api("com.squareup.retrofit2:converter-gson:2.11.0")
-    api("com.squareup.okhttp3:logging-interceptor:4.10.0")
-    api("io.opentelemetry.instrumentation:opentelemetry-okhttp-3.0:2.22.0-alpha")
+    api(libs.retrofit)
+    api(libs.retrofit.gson)
+    api(libs.okhttp.logging.interceptor)
+    api(libs.opentelemetry.okhttp)
 
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
-    testImplementation("io.opentelemetry:opentelemetry-sdk-trace:1.51.0")
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.opentelemetry.sdk.trace)
 }

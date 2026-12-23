@@ -15,8 +15,8 @@ dependencies {
     implementation(project(":core:observability"))
     implementation(project(":platform:paper"))
     implementation(project(":runtime"))
-    implementation("com.github.shynixn.mccoroutine:mccoroutine-bukkit-api:2.15.0")
-    implementation("io.insert-koin:koin-core:3.5.6")
+    implementation(libs.mccoroutine.api)
+    implementation(libs.koin.core)
 
-    compileOnly("net.essentialsx:EssentialsX:2.21.2")
+    compileOnly(libs.essentialsx)
 }

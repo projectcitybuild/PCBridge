@@ -1,9 +1,9 @@
 import me.drownek.plugwright.local.LocalMode
 
 plugins {
-    id("com.github.johnrengelman.shadow") version "8.1.1"
-    id("xyz.jpenilla.run-paper") version "3.0.2"
-    id("io.github.drownek.plugwright") version "3.0.0"
+    alias(libs.plugins.shadow)
+    alias(libs.plugins.run.paper)
+    alias(libs.plugins.plugwright)
     id("pcbridge.e2e-permissions")
     id("pcbridge.paper-conventions")
 }
@@ -20,8 +20,8 @@ repositories {
  */
 dependencies {
     implementation(project(":app:engine-api"))
-    implementation("com.github.shynixn.mccoroutine:mccoroutine-bukkit-api:2.15.0")
-    implementation("com.github.shynixn.mccoroutine:mccoroutine-bukkit-core:2.15.0")
+    implementation(libs.mccoroutine.api)
+    implementation(libs.mccoroutine.core)
 
     // The Kotlin standard library finds kotlin-reflect with its own class
     // loader. Thus kotlin-reflect must be in the same JAR.

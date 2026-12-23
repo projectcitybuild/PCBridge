@@ -22,8 +22,8 @@ dependencies {
 
     testImplementation(project(":core:support:tests"))
 
-    implementation("io.opentelemetry:opentelemetry-extension-kotlin:1.43.0")
-    implementation("com.github.shynixn.mccoroutine:mccoroutine-bukkit-api:2.15.0")
-    implementation("com.github.shynixn.mccoroutine:mccoroutine-bukkit-core:2.15.0")
-    implementation("io.insert-koin:koin-core:3.5.6")
+    implementation(libs.opentelemetry.kotlin)
+    implementation(libs.mccoroutine.api)
+    implementation(libs.mccoroutine.core)
+    implementation(libs.koin.core)
 }
