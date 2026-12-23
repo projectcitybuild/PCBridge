@@ -103,12 +103,14 @@ class TeleportRequestService(
         if (recipients.any { it.id == requesterId }) {
             return@synchronized CreateManyResult.SelfTarget
         }
-        if (pendingRequests.values.any { it.requesterId == requesterId }) {
-            return@synchronized CreateManyResult.AlreadyPending
-        }
-        val uniqueRecipients = recipients.distinctBy(Recipient::id)
-        if (uniqueRecipients.isEmpty()) {
+        if (recipients.isEmpty()) {
             return@synchronized CreateManyResult.NoRecipients
+        }
+        val uniqueRecipients = recipients
+            .distinctBy(Recipient::id)
+            .filterNot { pendingRequests.containsKey(RequestKey(requesterId, it.id)) }
+        if (uniqueRecipients.isEmpty()) {
+            return@synchronized CreateManyResult.AlreadyPending
         }
 
         val requests = uniqueRecipients.map { recipient ->
@@ -121,6 +123,7 @@ class TeleportRequestService(
                 expiresAt = now.plus(expiration),
                 silent = silent,
                 direction = TeleportRequest.Direction.HERE,
+                blocksRequester = false,
             )
         }
         requests.forEach { request ->
@@ -143,7 +146,8 @@ class TeleportRequestService(
         if (requesterId == targetId) {
             return@synchronized CreateResult.SelfTarget
         }
-        if (pendingRequests.values.any { it.requesterId == requesterId }) {
+        val isBlocked = pendingRequests.values.any { it.requesterId == requesterId && it.blocksRequester }
+        if (isBlocked || pendingRequests.containsKey(RequestKey(requesterId, targetId))) {
             return@synchronized CreateResult.AlreadyPending
         }
 

@@ -23,7 +23,7 @@ class TeleportRequestHandover(
     private val server: Server,
     private val minecraftDispatcher: () -> CoroutineContext,
 ) : EngineStateHandover {
-    override val handoverKey = "teleportation.requests.v1"
+    override val handoverKey = "teleportation.requests.v2"
 
     override fun exportState(): String? {
         val requests = requestService.snapshot()
@@ -67,6 +67,7 @@ class TeleportRequestHandover(
         val expiresAt: String,
         val silent: Boolean,
         val direction: String,
+        val blocksRequester: Boolean,
     ) {
         fun toRequest() = TeleportRequest(
             requesterId = UUID.fromString(requesterId),
@@ -77,6 +78,7 @@ class TeleportRequestHandover(
             expiresAt = Instant.parse(expiresAt),
             silent = silent,
             direction = TeleportRequest.Direction.valueOf(direction),
+            blocksRequester = blocksRequester,
         )
 
         companion object {
@@ -89,6 +91,7 @@ class TeleportRequestHandover(
                 expiresAt = request.expiresAt.toString(),
                 silent = request.silent,
                 direction = request.direction.name,
+                blocksRequester = request.blocksRequester,
             )
         }
     }

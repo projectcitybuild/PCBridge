@@ -12,6 +12,8 @@ data class TeleportRequest(
     val expiresAt: Instant,
     val silent: Boolean,
     val direction: Direction,
+    // If true, the requester cannot make a different request until this one ends.
+    val blocksRequester: Boolean = true,
 ) {
     enum class Direction {
         TO,

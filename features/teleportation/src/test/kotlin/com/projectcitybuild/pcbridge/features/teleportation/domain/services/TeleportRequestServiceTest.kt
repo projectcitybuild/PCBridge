@@ -80,6 +80,35 @@ class TeleportRequestServiceTest {
     }
 
     @Test
+    fun `requests to many players do not block a different request`() {
+        val service = TeleportRequestService()
+        val requester = UUID.randomUUID()
+        val recipient = TeleportRequestService.Recipient(UUID.randomUUID(), "Blair")
+        val newRecipient = TeleportRequestService.Recipient(UUID.randomUUID(), "Casey")
+        val other = UUID.randomUUID()
+
+        fun requestAll(vararg recipients: TeleportRequestService.Recipient) =
+            service.createHereForMany(requester, "Alex", recipients.toList(), silent = false)
+
+        requestAll(recipient)
+
+        assertEquals(TeleportRequestService.CreateManyResult.AlreadyPending, requestAll(recipient))
+        assertEquals(
+            TeleportRequestService.CreateResult.AlreadyPending,
+            service.create(requester, "Alex", recipient.id, recipient.name, silent = false),
+        )
+        assertInstanceOf(
+            TeleportRequestService.CreateResult.Created::class.java,
+            service.create(requester, "Alex", other, "Devon", silent = false),
+        )
+        val created = assertInstanceOf(
+            TeleportRequestService.CreateManyResult.Created::class.java,
+            requestAll(recipient, newRecipient),
+        )
+        assertEquals(listOf(newRecipient.id), created.requests.map { it.targetId })
+    }
+
+    @Test
     fun `take incoming detects ambiguity and consumes a request only once`() {
         val service = TeleportRequestService()
         val target = UUID.randomUUID()
