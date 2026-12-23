@@ -42,8 +42,10 @@ class JarEngineProviderTest {
             host = mock<EngineHost>(),
             parentClassLoader = LoaderWithoutEngines(javaClass.classLoader),
             logger = Logger.getAnonymousLogger().apply { useParentHandlers = false },
+            watchCollections = { CollectionWatch { isMemoryCollected } },
         )
     }
+    private var isMemoryCollected = false
 
     @Test
     fun `loads the most recent engine from its own class loader`() = runTest {
@@ -108,21 +110,23 @@ class JarEngineProviderTest {
             val classLoader = startAndReleaseEngine(threads)
 
             assertTrue(classLoader.isClearedByGarbageCollector())
-            assertEquals(emptyList<String>(), provider.unloadedEnginesInMemory())
+            isMemoryCollected = true
+            assertEquals(emptyList<String>(), provider.leakedEngines())
         }
     }
 
     @Test
-    fun `an unloaded engine that something still uses is in memory`() = runTest {
+    fun `an unloaded engine that something still uses is a leak after a full garbage collection`() = runTest {
         writeJar("engine.jar", version = "1.0")
         val engine = provider.loadNewest()
-        assertEquals(emptyList<String>(), provider.unloadedEnginesInMemory())
+        assertEquals(emptyList<String>(), provider.leakedEngines())
 
         engine.release()
-        System.gc()
+        assertEquals(emptyList<String>(), provider.leakedEngines())
 
-        val inMemory = provider.unloadedEnginesInMemory()
-        assertTrue("1.0" in inMemory.single(), "$inMemory")
+        isMemoryCollected = true
+        val leaked = provider.leakedEngines()
+        assertTrue("1.0" in leaked.single(), "$leaked")
         Reference.reachabilityFence(engine)
     }
 

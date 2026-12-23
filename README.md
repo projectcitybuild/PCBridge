@@ -145,10 +145,10 @@ During a hot reload, players stay connected:
 
 The result of a hot reload shows the time during which no engine was active.
 
-The old engine stays in memory until the next garbage collection. The result of a
-hot reload shows the number of earlier engines that are still in memory. If this
-number increases with each hot reload, there is a memory leak: restart the server
-when possible.
+The old engine stays in memory until the next full garbage collection. If that
+does not remove an earlier engine, the result of the next hot reload shows the
+number of these engines. If this number increases with each hot reload, there is a
+memory leak: restart the server when possible.
 
 **Restart.** Use this way when the commands changed, or when the loader JAR
 changed.

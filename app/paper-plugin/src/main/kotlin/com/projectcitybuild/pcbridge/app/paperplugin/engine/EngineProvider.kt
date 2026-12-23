@@ -20,8 +20,9 @@ interface EngineProvider {
     suspend fun reload(engine: LoadedEngine): LoadedEngine
 
     /**
-     * Gets the labels of the engines that are unloaded, but that are still in
-     * memory. An engine can stay in this list until the next garbage collection.
+     * Gets the labels of the unloaded engines that a garbage collection should
+     * have removed from the memory, but did not. An engine that waits for a
+     * garbage collection is not in this list.
      */
-    fun unloadedEnginesInMemory(): List<String>
+    fun leakedEngines(): List<String>
 }

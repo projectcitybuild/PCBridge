@@ -96,7 +96,7 @@ class EngineRuntimeTest {
 
     private inner class FakeProvider : EngineProvider {
         val newest = ArrayDeque<() -> LoadedEngine>()
-        val inMemory = mutableListOf<String>()
+        val leaked = mutableListOf<String>()
         var reloaded: (LoadedEngine) -> LoadedEngine = { error("Unexpected reload of ${it.label}") }
 
         override fun cleanUp() {
@@ -110,7 +110,7 @@ class EngineRuntimeTest {
             return reloaded(engine)
         }
 
-        override fun unloadedEnginesInMemory() = inMemory.toList()
+        override fun leakedEngines() = leaked.toList()
     }
 
     private inner class FakeHooks : EngineServerHooks {
@@ -220,14 +220,14 @@ class EngineRuntimeTest {
     }
 
     @Test
-    fun `hot reload tells how many earlier engines are still in memory`() = runTest {
+    fun `hot reload tells how many earlier engines the garbage collection did not remove`() = runTest {
         enableWith(FakeEngine("v3"))
-        provider.inMemory.addAll(listOf("v1", "v2"))
+        provider.leaked.addAll(listOf("v1", "v2"))
         provider.newest.add { FakeEngine("v4") }
 
         val result = runtime.hotReload()
 
-        assertEquals(HotReloadResult.Swapped("v4", stopFailure = null, enginesInMemory = 2), result)
+        assertEquals(HotReloadResult.Swapped("v4", stopFailure = null, leakedEngines = 2), result)
     }
 
     @Test

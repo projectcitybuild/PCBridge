@@ -8,14 +8,14 @@ sealed interface HotReloadResult {
      * The new engine is active.
      *
      * @param stopFailure The failure of the old engine to stop, if any.
-     * @param enginesInMemory The number of engines of earlier hot reloads that
-     * are still in memory.
+     * @param leakedEngines The number of engines of earlier hot reloads that a
+     * garbage collection should have removed from the memory, but did not.
      * @param interruption The time during which no engine was active.
      */
     data class Swapped(
         val label: String,
         val stopFailure: Throwable?,
-        val enginesInMemory: Int = 0,
+        val leakedEngines: Int = 0,
         val interruption: Duration = Duration.ZERO,
     ) : HotReloadResult
 

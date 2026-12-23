@@ -32,12 +32,14 @@ import kotlin.io.path.name
  * @param directory The directory that contains the engine JARs.
  * @param host What the loader gives to each engine.
  * @param parentClassLoader The parent of each engine class loader.
+ * @param watchCollections Starts to watch the garbage collector.
  */
 class JarEngineProvider(
     private val directory: Path,
     private val host: EngineHost,
     private val parentClassLoader: ClassLoader,
     private val logger: Logger,
+    private val watchCollections: () -> CollectionWatch = { JvmCollectionWatch() },
 ) : EngineProvider {
     private val stagingDirectory: Path = directory.resolve(".staged")
     private val unloadedEngines = CopyOnWriteArrayList<UnloadedEngine>()
@@ -64,9 +66,9 @@ class JarEngineProvider(
         return load(engine.stagedJar, sourceName = engine.sourceName)
     }
 
-    override fun unloadedEnginesInMemory(): List<String> {
+    override fun leakedEngines(): List<String> {
         unloadedEngines.removeIf { it.classLoader.refersTo(null) }
-        return unloadedEngines.map { it.label }
+        return unloadedEngines.filter { it.collectionWatch.isComplete() }.map { it.label }
     }
 
     private suspend fun load(
@@ -91,7 +93,9 @@ class JarEngineProvider(
                 sourceName = sourceName,
                 stagedJar = stagedJar,
                 classLoader = classLoader,
-                onUnload = unloadedEngines::add,
+                onUnload = { label, classLoader ->
+                    unloadedEngines += UnloadedEngine(label, WeakReference(classLoader), watchCollections())
+                },
             )
         } catch (failure: Throwable) {
             try {
@@ -152,6 +156,7 @@ class JarEngineProvider(
     private class UnloadedEngine(
         val label: String,
         val classLoader: WeakReference<ClassLoader>,
+        val collectionWatch: CollectionWatch,
     )
 
     private class JarEngine(
@@ -160,10 +165,10 @@ class JarEngineProvider(
         val sourceName: String,
         val stagedJar: Path,
         private val classLoader: EngineClassLoader,
-        private val onUnload: (UnloadedEngine) -> Unit,
+        private val onUnload: (label: String, classLoader: ClassLoader) -> Unit,
     ) : LoadedEngine {
         override fun closeClassLoader() {
-            onUnload(UnloadedEngine(label, WeakReference(classLoader)))
+            onUnload(label, classLoader)
             classLoader.close()
         }
 
