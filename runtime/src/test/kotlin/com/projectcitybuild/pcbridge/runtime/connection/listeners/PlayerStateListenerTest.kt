@@ -60,6 +60,7 @@ class PlayerStateListenerTest {
 
     private fun player(entityId: Int): Player = mock<Player>().also {
         whenever(it.uniqueId).thenReturn(uuid)
+        whenever(it.isOnline).thenReturn(true)
         whenever(it.entityId).thenReturn(entityId)
     }
 

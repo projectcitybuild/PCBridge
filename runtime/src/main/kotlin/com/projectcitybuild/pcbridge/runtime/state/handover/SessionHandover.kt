@@ -12,7 +12,10 @@ import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
@@ -42,7 +45,7 @@ class SessionHandover(
     private val minecraftDispatcher: () -> CoroutineContext,
     private val resumeActions: () -> List<OnlinePlayerResumeAction> = { emptyList() },
     private val missedJoinActions: () -> List<MissedJoinAction> = { emptyList() },
-    private val launch: (suspend () -> Unit) -> Unit,
+    private val launch: (suspend () -> Unit) -> Job,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -90,6 +93,10 @@ class SessionHandover(
      *   online.
      * - Each [MissedJoinAction] runs for the players who joined while no engine
      *   was active. This function does not wait for these actions.
+     *
+     * No engine is active until this function returns. Thus it does not wait
+     * until the PCB API ends a session, and waits only [AUTHORIZATION_WAIT] for
+     * the authorizations. Then they continue in the background.
      */
     suspend fun resume() {
         val restored = this.restored
@@ -111,25 +118,30 @@ class SessionHandover(
                 }
             }
 
-        onlinePlayers.forEach { player ->
-            val uuid = player.uniqueId
-            try {
-                if (uuid in restored.sessions) {
-                    announce(uuid)
-                } else {
-                    reauthorizer.authorize(player)
-                }
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (failure: Exception) {
-                log.error(failure) { "Could not continue the session of $uuid" }
-                errorTracker.reportSafely(failure)
+        val (continuing, unknown) = onlinePlayers.partition { it.uniqueId in restored.sessions }
+        continuing.forEach { player -> runSafely("continue the session", player) { announce(player.uniqueId) } }
+        prepare(continuing, missedJoins)
+
+        val authorizations = unknown.map { player ->
+            launch {
+                runSafely("continue the session", player) { reauthorizer.authorize(player) }
+                prepare(listOf(player), missedJoins)
             }
         }
+        withTimeoutOrNull(AUTHORIZATION_WAIT) { authorizations.joinAll() }
+            ?: log.warn { "PCB did not authorize all players in $AUTHORIZATION_WAIT. Continuing in the background." }
+    }
 
-        bindEntities(onlinePlayers)
-        runResumeActions(onlinePlayers)
-        runMissedJoinActions(missedJoins)
+    /**
+     * Does the work of a join for [players], who have a session now.
+     */
+    private suspend fun prepare(
+        players: List<Player>,
+        missedJoins: List<Player>,
+    ) {
+        bindEntities(players)
+        runResumeActions(players)
+        runMissedJoinActions(players.filter { it in missedJoins })
     }
 
     /**
@@ -160,7 +172,7 @@ class SessionHandover(
             // A player who was kicked is not online.
             players.filter { it.isOnline }.forEach { player ->
                 actions.forEach { action ->
-                    runSafely(action, player) { action.resume(player) }
+                    runSafely("run ${action::class.simpleName}", player) { action.resume(player) }
                 }
             }
         }
@@ -174,7 +186,7 @@ class SessionHandover(
             launch {
                 withContext(minecraftDispatcher()) {
                     players.filter { it.isOnline }.forEach { player ->
-                        runSafely(action, player) { action.onMissedJoin(player) }
+                        runSafely("run ${action::class.simpleName}", player) { action.onMissedJoin(player) }
                     }
                 }
             }
@@ -182,7 +194,7 @@ class SessionHandover(
     }
 
     private suspend fun runSafely(
-        action: Any,
+        description: String,
         player: Player,
         work: suspend () -> Unit,
     ) {
@@ -191,7 +203,7 @@ class SessionHandover(
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (failure: Exception) {
-            log.error(failure) { "Could not run ${action::class.simpleName} for ${player.uniqueId}" }
+            log.error(failure) { "Could not $description of ${player.uniqueId}" }
             errorTracker.reportSafely(failure)
         }
     }
@@ -258,24 +270,27 @@ class SessionHandover(
         uuid: UUID,
         playerSession: PlayerSession,
     ) {
-        try {
-            if (!remove(uuid)) return
-            val location = withContext(minecraftDispatcher()) { server.getOfflinePlayer(uuid).location }
-            if (location == null) {
-                log.warn { "Could not end the session of $uuid: the last location is unknown" }
-                return
+        if (!remove(uuid)) return
+        val sessionSeconds = playerSession.sessionSeconds(time)
+        launch {
+            try {
+                val location = withContext(minecraftDispatcher()) { server.getOfflinePlayer(uuid).location }
+                if (location == null) {
+                    log.warn { "Could not end the session of $uuid: the last location is unknown" }
+                    return@launch
+                }
+                log.info { "Ending the session of $uuid, who left during an engine swap" }
+                connectionRepository.end(
+                    uuid = uuid,
+                    sessionSeconds = sessionSeconds,
+                    location = location,
+                )
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (failure: Exception) {
+                log.error(failure) { "Could not end the session of $uuid" }
+                errorTracker.reportSafely(failure)
             }
-            log.info { "Ending the session of $uuid, who left during an engine swap" }
-            connectionRepository.end(
-                uuid = uuid,
-                sessionSeconds = playerSession.sessionSeconds(time),
-                location = location,
-            )
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (failure: Exception) {
-            log.error(failure) { "Could not end the session of $uuid" }
-            errorTracker.reportSafely(failure)
         }
     }
 
@@ -298,5 +313,7 @@ class SessionHandover(
          * the player. The client can download a resource pack in this time.
          */
         val LOGIN_TIMEOUT = 5.minutes
+
+        val AUTHORIZATION_WAIT = 2.seconds
     }
 }

@@ -41,12 +41,17 @@ class ConnectionReauthorizer(
             log.info { "No session to continue for $uuid. Authorizing again." }
 
             when (val decision = decide(player)) {
-                is ConnectionDecision.Allowed -> eventBroadcaster.broadcast(
-                    ConnectionPermittedEvent(
-                        playerData = decision.playerData,
-                        playerUUID = uuid,
-                    ),
-                )
+                is ConnectionDecision.Allowed -> {
+                    // If the player left during the authorization, a session
+                    // would stay, because no quit event ends it.
+                    if (!player.isOnline) return
+                    eventBroadcaster.broadcast(
+                        ConnectionPermittedEvent(
+                            playerData = decision.playerData,
+                            playerUUID = uuid,
+                        ),
+                    )
+                }
                 // Fail closed, as when the player connects.
                 is ConnectionDecision.Denied -> kick(player, decision.reason)
                 null -> kick(player, l10n.connection.errorUnableToAuthConnection)

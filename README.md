@@ -120,7 +120,8 @@ During a hot reload, players stay connected:
   call the PCB API for these players.
 - If the new engine cannot read the sessions (for example, the session format
   changed), it authorizes each online player again, as when the player
-  connects. A player who is not allowed to connect is kicked.
+  connects. A player who is not allowed to connect is kicked. If PCB is slow,
+  this continues after the new engine is active.
 - A player who leaves during the swap has their session ended by the new
   engine.
 - A player who logs in when the swap starts keeps their session. If the session

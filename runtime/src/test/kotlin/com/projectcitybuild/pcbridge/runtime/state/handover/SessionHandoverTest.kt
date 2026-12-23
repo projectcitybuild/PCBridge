@@ -25,9 +25,15 @@ import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
 import com.projectcitybuild.pcbridge.runtime.state.data.TeleportMode
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import net.kyori.adventure.text.Component
 import org.bukkit.Location
@@ -41,8 +47,10 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -53,6 +61,8 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.time.Duration.Companion.seconds
 
 class SessionHandoverTest {
     private val errorTracker = mock<ErrorTracker>()
@@ -64,6 +74,7 @@ class SessionHandoverTest {
 
     private val resumed = mutableListOf<UUID>()
     private val missedJoins = mutableListOf<UUID>()
+    private val launched = CopyOnWriteArrayList<Job>()
 
     private fun handover(session: SessionStore) = SessionHandover(
         session = session,
@@ -82,12 +93,13 @@ class SessionHandoverTest {
         minecraftDispatcher = { Dispatchers.Unconfined },
         resumeActions = { listOf(OnlinePlayerResumeAction { resumed.add(it.uniqueId) }) },
         missedJoinActions = { listOf(MissedJoinAction { missedJoins.add(it.uniqueId) }) },
-        launch = { work -> runBlocking { work() } },
+        launch = { work -> CoroutineScope(Dispatchers.Default).launch { work() }.also(launched::add) },
     )
 
     private suspend fun SessionHandover.restoreAndResume(serialized: String?) {
         restore(serialized)
         resume()
+        launched.joinAll()
     }
 
     private val validSession = PlayerSession(
@@ -158,6 +170,7 @@ class SessionHandoverTest {
         val uuid = UUID.randomUUID()
         val player = mock<Player>()
         whenever(player.uniqueId).thenReturn(uuid)
+        whenever(player.isOnline).thenReturn(true)
         whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         val playerData = apiPlayerData(account = apiAccount())
@@ -178,6 +191,7 @@ class SessionHandoverTest {
         val uuid = UUID.randomUUID()
         val player = mock<Player>()
         whenever(player.uniqueId).thenReturn(uuid)
+        whenever(player.isOnline).thenReturn(true)
         whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = null))
@@ -193,6 +207,7 @@ class SessionHandoverTest {
     fun `unreadable handover falls back to authorization`() = runTest {
         val player = mock<Player>()
         whenever(player.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(player.isOnline).thenReturn(true)
         whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = null))
@@ -207,6 +222,7 @@ class SessionHandoverTest {
         val uuid = UUID.randomUUID()
         val player = mock<Player>()
         whenever(player.uniqueId).thenReturn(uuid)
+        whenever(player.isOnline).thenReturn(true)
         whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = null))
@@ -338,6 +354,7 @@ class SessionHandoverTest {
     fun `player who is denied on authorization again is kicked`() = runTest {
         val player = mock<Player>()
         whenever(player.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(player.isOnline).thenReturn(true)
         whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = null))
@@ -362,6 +379,7 @@ class SessionHandoverTest {
     fun `player is kicked when the authorization fails`() = runTest {
         val player = mock<Player>()
         whenever(player.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(player.isOnline).thenReturn(true)
         whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         whenever(connectionRepository.auth(any(), anyOrNull())).thenThrow(IllegalStateException("API down"))
@@ -558,5 +576,42 @@ class SessionHandoverTest {
         assertEquals(setOf(continuing), newStore.state.players.keys)
         assertEquals(listOf(continuing), resumed)
         verify(deniedPlayer).kick(any())
+    }
+
+    /**
+     * No engine is active until the resume completes.
+     */
+    @Test
+    fun `a PCB API that does not respond does not delay the engine, and the player gets their session later`() = runBlocking {
+        val departed = UUID.randomUUID()
+        val oldStore = SessionStore()
+        oldStore.mutate { it.copy(players = mapOf(departed to validSession.copy(entityId = 1))) }
+        val offlinePlayer = mock<OfflinePlayer>()
+        whenever(offlinePlayer.location).thenReturn(mock<Location>())
+        whenever(server.getOfflinePlayer(departed)).thenReturn(offlinePlayer)
+        val unknown = UUID.randomUUID()
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(unknown)
+        whenever(player.isOnline).thenReturn(true)
+        whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        val pcbResponds = CompletableDeferred<Unit>()
+        connectionRepository.stub {
+            onBlocking { end(any(), any(), any()) } doSuspendableAnswer { pcbResponds.await() }
+            onBlocking { auth(any(), anyOrNull()) } doSuspendableAnswer {
+                pcbResponds.await()
+                MinecraftConnectionAuthData(bans = null, player = null)
+            }
+        }
+        val handover = handover(SessionStore())
+        handover.restore(handover(oldStore).export())
+
+        withTimeout(5.seconds) { handover.resume() }
+
+        assertTrue(resumed.isEmpty())
+        pcbResponds.complete(Unit)
+        launched.joinAll()
+        verify(eventBroadcaster).broadcast(any<ConnectionPermittedEvent>())
+        assertEquals(listOf(unknown), resumed)
     }
 }
