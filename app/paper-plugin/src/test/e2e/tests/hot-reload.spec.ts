@@ -28,6 +28,28 @@ test('hot reload swaps the engine, and engine commands and listeners continue to
   await expect(player).toHaveReceivedMessage(/Maintenance mode is currently (?:ON|OFF)/);
 });
 
+// An engine that does not release a port, the database or a listener breaks a
+// later hot reload, not always the first one.
+test('a player stays connected through several hot reloads', async ({ player, server }) => {
+  await grantPermission(server, player.bot.player.uuid, hotReloadPermission);
+  await grantPermission(server, player.bot.player.uuid, permissionNodes.maintenance.manage);
+  await player.rejoin();
+  let disconnected = false;
+  player.bot.once('end', () => { disconnected = true; });
+
+  for (let reload = 1; reload <= 3; reload++) {
+    let since = player.messageBuffer.length;
+    runPluginCommand(player, 'pcbridge hotreload');
+    await expect(player).toHaveReceivedMessage(/Hot reload complete\. Engine .+ is now active\./, { since, timeout: 30000 });
+
+    since = player.messageBuffer.length;
+    runPluginCommand(player, 'maintenance');
+    await expect(player).toHaveReceivedMessage(/Maintenance mode is currently (?:ON|OFF)/, { since });
+  }
+
+  expect(disconnected).toBe(false);
+});
+
 test('hot reload keeps state in memory, such as a world border fill preview', async ({ player, server }) => {
   await grantPermission(server, player.bot.player.uuid, hotReloadPermission);
   await grantPermission(server, player.bot.player.uuid, permissionNodes.worlds.manage);
