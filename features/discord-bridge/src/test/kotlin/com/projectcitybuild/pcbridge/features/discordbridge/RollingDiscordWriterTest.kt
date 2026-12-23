@@ -88,6 +88,20 @@ class RollingDiscordWriterTest {
         assertEquals(listOf("later"), discord.messages)
     }
 
+    /**
+     * No engine is active in a hot reload until the writer stopped.
+     */
+    @Test
+    fun `shutdown does not wait for the refresh interval`() {
+        val slowWriter = RollingDiscordWriter(refreshRateMillis = 60_000)
+        slowWriter.start(discord.channel)
+        slowWriter.append("waiting")
+
+        slowWriter.flushAndStop()
+
+        assertEquals(listOf("waiting"), discord.messages)
+    }
+
     private companion object {
         const val DISCORD_MESSAGE_LIMIT = 2_000
     }

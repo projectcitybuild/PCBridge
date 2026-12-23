@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -229,18 +230,7 @@ class DiscordBridgeService(
 
         try {
             withContext(NonCancellable) {
-                listOfNotNull(chatWriter, consoleWriter).forEach { writer ->
-                    try {
-                        withTimeout(WRITER_SHUTDOWN_TIMEOUT_SECONDS.seconds) {
-                            writer.shutdown()
-                        }
-                    } catch (failure: Throwable) {
-                        writer.stopImmediately()
-                        logSync.error {
-                            "Failed to flush a PCBridge Discord message writer (${failure.javaClass.simpleName})"
-                        }
-                    }
-                }
+                listOfNotNull(chatWriter, consoleWriter).forEach { writer -> launch { flush(writer) } }
             }
         } finally {
             chatChannel = null
@@ -248,6 +238,17 @@ class DiscordBridgeService(
             consoleWriter = null
             jda?.let { disconnect(it) }
             jda = null
+        }
+    }
+
+    private suspend fun flush(writer: RollingDiscordWriter) {
+        try {
+            withTimeout(WRITER_SHUTDOWN_TIMEOUT_SECONDS.seconds) { writer.shutdown() }
+        } catch (failure: Throwable) {
+            writer.stopImmediately()
+            logSync.error {
+                "Failed to flush a PCBridge Discord message writer (${failure.javaClass.simpleName})"
+            }
         }
     }
 

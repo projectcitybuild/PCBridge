@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.features.discordbridge
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -10,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import net.dv8tion.jda.api.entities.Message
 import net.dv8tion.jda.api.entities.MessageEmbed
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel
@@ -43,6 +45,7 @@ internal class RollingDiscordWriter(
     private val queue = Channel<Entry>(capacity = 10_000)
     private val dropped = AtomicLong()
     private val scope = CoroutineScope(Dispatchers.IO)
+    private val stopping = CompletableDeferred<Unit>()
 
     @Volatile
     private var acceptingEntries = true
@@ -71,7 +74,9 @@ internal class RollingDiscordWriter(
         worker = scope.launch {
             while (isActive) {
                 val first = queue.receiveCatching().getOrNull() ?: break
-                delay(refreshRateMillis.coerceAtLeast(1L).milliseconds)
+                // Collect more entries for the batch. A stop ends this wait,
+                // because no engine is active in a hot reload until it stops.
+                withTimeoutOrNull(refreshRateMillis.coerceAtLeast(1L).milliseconds) { stopping.await() }
                 val batch = mutableListOf(first)
                 while (true) {
                     val next = queue.tryReceive().getOrNull() ?: break
@@ -234,9 +239,13 @@ internal class RollingDiscordWriter(
         return null
     }
 
+    /**
+     * Sends the entries in the queue immediately, and then stops.
+     */
     suspend fun shutdown() {
         acceptingEntries = false
         queue.close()
+        stopping.complete(Unit)
         val activeWorker = worker ?: return
         activeWorker.join()
         worker = null
