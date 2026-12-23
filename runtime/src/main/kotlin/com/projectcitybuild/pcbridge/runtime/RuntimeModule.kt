@@ -7,6 +7,7 @@ import com.projectcitybuild.pcbridge.runtime.chat.listeners.AsyncChatListener
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionAuthorizer
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionLifecycleService
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionPreAuthorizationCheck
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionReauthorizer
 import com.projectcitybuild.pcbridge.runtime.connection.OnlinePlayersReporter
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.AuthorizeConnectionListener
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.EndConnectionListener
@@ -72,10 +73,19 @@ val runtimeModule =
             )
         }
         single {
+            ConnectionReauthorizer(
+                session = get(),
+                authorizer = get(),
+                eventBroadcaster = get(),
+                errorTracker = get(),
+                minecraftDispatcher = { get<JavaPlugin>().minecraftDispatcher },
+            )
+        }
+        single {
             SessionHandover(
                 session = get(),
                 server = get(),
-                authorizer = get(),
+                reauthorizer = get(),
                 connectionRepository = get(),
                 eventBroadcaster = get(),
                 time = get(),

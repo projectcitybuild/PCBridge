@@ -8,6 +8,7 @@ import com.projectcitybuild.pcbridge.core.testsupport.apiAccount
 import com.projectcitybuild.pcbridge.core.testsupport.apiPlayerData
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionAuthorizer
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionReauthorizer
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
 import com.projectcitybuild.pcbridge.runtime.connection.events.ConnectionPermittedEvent
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMiddleware
@@ -64,7 +65,13 @@ class SessionHandoverTest {
     private fun handover(session: SessionStore) = SessionHandover(
         session = session,
         server = server,
-        authorizer = ConnectionAuthorizer(connectionRepository, middlewares),
+        reauthorizer = ConnectionReauthorizer(
+            session = session,
+            authorizer = ConnectionAuthorizer(connectionRepository, middlewares),
+            eventBroadcaster = eventBroadcaster,
+            errorTracker = errorTracker,
+            minecraftDispatcher = { Dispatchers.Unconfined },
+        ),
         connectionRepository = connectionRepository,
         eventBroadcaster = eventBroadcaster,
         time = time,
@@ -72,6 +79,11 @@ class SessionHandoverTest {
         minecraftDispatcher = { Dispatchers.Unconfined },
         resumeActions = { listOf(OnlinePlayerResumeAction { resumed.add(it.uniqueId) }) },
     )
+
+    private suspend fun SessionHandover.restoreAndResume(serialized: String?) {
+        restore(serialized)
+        resume()
+    }
 
     private val validSession = PlayerSession(
         synced = PlayerSyncedState.Valid(
@@ -106,7 +118,7 @@ class SessionHandoverTest {
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         val newStore = SessionStore()
 
-        handover(newStore).resume(exported)
+        handover(newStore).restoreAndResume(exported)
 
         assertEquals(validSession, newStore.state.players[uuid])
         val events = argumentCaptor<Event>()
@@ -131,7 +143,7 @@ class SessionHandoverTest {
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         val newStore = SessionStore()
 
-        handover(newStore).resume(handover(oldStore).export())
+        handover(newStore).restoreAndResume(handover(oldStore).export())
 
         assertEquals(session, newStore.state.players[uuid])
     }
@@ -146,7 +158,7 @@ class SessionHandoverTest {
         val playerData = apiPlayerData(account = apiAccount())
         whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = playerData))
 
-        handover(SessionStore()).resume(serialized = null)
+        handover(SessionStore()).restoreAndResume(serialized = null)
 
         val events = argumentCaptor<Event>()
         verify(eventBroadcaster).broadcast(events.capture())
@@ -166,7 +178,7 @@ class SessionHandoverTest {
         whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = null))
         val newStore = SessionStore()
 
-        handover(newStore).resume("""{"version":999,"players":[{"uuid":"$uuid","connectedAt":"2026-11-28T00:00"}]}""")
+        handover(newStore).restoreAndResume("""{"version":999,"players":[{"uuid":"$uuid","connectedAt":"2026-11-28T00:00"}]}""")
 
         assertTrue(newStore.state.players.isEmpty())
         verify(connectionRepository).auth(any(), anyOrNull())
@@ -180,7 +192,7 @@ class SessionHandoverTest {
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = null))
 
-        handover(SessionStore()).resume("not json")
+        handover(SessionStore()).restoreAndResume("not json")
 
         verify(connectionRepository).auth(any(), anyOrNull())
     }
@@ -194,7 +206,7 @@ class SessionHandoverTest {
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = null))
 
-        handover(SessionStore()).resume(
+        handover(SessionStore()).restoreAndResume(
             """
             {"version":1,"players":[{
                 "uuid":"$uuid",
@@ -220,7 +232,7 @@ class SessionHandoverTest {
         whenever(server.onlinePlayers).thenReturn(players)
         val newStore = SessionStore()
 
-        handover(newStore).resume(exported)
+        handover(newStore).restoreAndResume(exported)
 
         val connectedAt = LocalDateTime.parse("2026-01-01T09:30:00")
         assertEquals(
@@ -263,7 +275,7 @@ class SessionHandoverTest {
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         val newStore = SessionStore()
 
-        handover(newStore).resume(exported)
+        handover(newStore).restoreAndResume(exported)
 
         val synced = validSession.syncedValue!!
         assertEquals(
@@ -335,7 +347,7 @@ class SessionHandoverTest {
             },
         )
 
-        handover(SessionStore()).resume(serialized = null)
+        handover(SessionStore()).restoreAndResume(serialized = null)
 
         verify(player).kick(reason)
         verify(eventBroadcaster, never()).broadcast(any())
@@ -349,7 +361,7 @@ class SessionHandoverTest {
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         whenever(connectionRepository.auth(any(), anyOrNull())).thenThrow(IllegalStateException("API down"))
 
-        handover(SessionStore()).resume(serialized = null)
+        handover(SessionStore()).restoreAndResume(serialized = null)
 
         verify(player).kick(l10n.connection.errorUnableToAuthConnection)
     }
@@ -358,7 +370,7 @@ class SessionHandoverTest {
     fun `session of a player who left during the swap ends`() = runTest {
         val uuid = UUID.randomUUID()
         val oldStore = SessionStore()
-        oldStore.mutate { it.copy(players = mapOf(uuid to validSession)) }
+        oldStore.mutate { it.copy(players = mapOf(uuid to validSession.copy(entityId = 1))) }
         val exported = handover(oldStore).export()
         val location = mock<Location>()
         val offlinePlayer = mock<OfflinePlayer>()
@@ -367,11 +379,60 @@ class SessionHandoverTest {
         whenever(server.onlinePlayers).thenReturn(emptyList())
         val newStore = SessionStore()
 
-        handover(newStore).resume(exported)
+        handover(newStore).restoreAndResume(exported)
 
         verify(connectionRepository).end(uuid = uuid, sessionSeconds = 60, location = location)
         assertTrue(newStore.state.players.isEmpty())
         verify(eventBroadcaster, never()).broadcast(any())
+    }
+
+    @Test
+    fun `a player who logs in during the swap keeps their session until they join`() = runTest {
+        val uuid = UUID.randomUUID()
+        val oldStore = SessionStore()
+        // The old engine authorized the player, but the player did not join yet.
+        oldStore.mutate { it.copy(players = mapOf(uuid to validSession.copy(entityId = null))) }
+        whenever(server.onlinePlayers).thenReturn(emptyList())
+        val newStore = SessionStore()
+
+        handover(newStore).restoreAndResume(handover(oldStore).export())
+
+        assertEquals(validSession, newStore.state.players[uuid])
+        verifyNoInteractions(connectionRepository)
+    }
+
+    @Test
+    fun `the session of a login that did not complete is removed`() = runTest {
+        val uuid = UUID.randomUUID()
+        val oldStore = SessionStore()
+        val abandoned = validSession.copy(connectedAt = time.now().minusMinutes(5))
+        oldStore.mutate { it.copy(players = mapOf(uuid to abandoned)) }
+        whenever(server.onlinePlayers).thenReturn(emptyList())
+        val newStore = SessionStore()
+
+        handover(newStore).restoreAndResume(handover(oldStore).export())
+
+        assertTrue(newStore.state.players.isEmpty())
+        // The player did not join, thus PCB has no session to end.
+        verifyNoInteractions(connectionRepository)
+    }
+
+    @Test
+    fun `a session that ended while the engine started does not end again`() = runTest {
+        val uuid = UUID.randomUUID()
+        val oldStore = SessionStore()
+        oldStore.mutate { it.copy(players = mapOf(uuid to validSession.copy(entityId = 1))) }
+        whenever(server.onlinePlayers).thenReturn(emptyList())
+        val newStore = SessionStore()
+        val handover = handover(newStore)
+
+        handover.restore(handover(oldStore).export())
+        // The quit listener of the new engine ends the session.
+        newStore.mutate { it.copy(players = it.players - uuid) }
+        handover.resume()
+
+        verifyNoInteractions(connectionRepository)
+        assertTrue(newStore.state.players.isEmpty())
     }
 
     @Test
@@ -385,7 +446,7 @@ class SessionHandoverTest {
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         val newStore = SessionStore()
 
-        handover(newStore).resume(handover(oldStore).export())
+        handover(newStore).restoreAndResume(handover(oldStore).export())
 
         assertEquals(listOf(uuid), resumed)
     }
@@ -399,7 +460,7 @@ class SessionHandoverTest {
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         whenever(connectionRepository.auth(any(), anyOrNull())).thenThrow(IllegalStateException("API down"))
 
-        handover(SessionStore()).resume(serialized = null)
+        handover(SessionStore()).restoreAndResume(serialized = null)
 
         verify(player).kick(l10n.connection.errorUnableToAuthConnection)
         assertTrue(resumed.isEmpty())
@@ -417,7 +478,7 @@ class SessionHandoverTest {
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         val newStore = SessionStore()
 
-        handover(newStore).resume(handover(oldStore).export())
+        handover(newStore).restoreAndResume(handover(oldStore).export())
 
         assertEquals(7, newStore.state.players[uuid]?.entityId)
     }
@@ -434,7 +495,7 @@ class SessionHandoverTest {
         whenever(server.onlinePlayers).thenReturn(listOf(player))
         val newStore = SessionStore()
 
-        handover(newStore).resume(handover(oldStore).export())
+        handover(newStore).restoreAndResume(handover(oldStore).export())
 
         assertEquals(7, newStore.state.players[uuid]?.entityId)
     }
@@ -445,7 +506,7 @@ class SessionHandoverTest {
         val denied = UUID.randomUUID()
         val continuing = UUID.randomUUID()
         val oldStore = SessionStore()
-        oldStore.mutate { it.copy(players = mapOf(departed to validSession, continuing to validSession)) }
+        oldStore.mutate { it.copy(players = mapOf(departed to validSession.copy(entityId = 1), continuing to validSession)) }
         val location = mock<Location>()
         val offlinePlayer = mock<OfflinePlayer>()
         whenever(offlinePlayer.location).thenReturn(location)
@@ -461,7 +522,7 @@ class SessionHandoverTest {
         whenever(server.onlinePlayers).thenReturn(listOf(deniedPlayer, continuingPlayer))
         val newStore = SessionStore()
 
-        handover(newStore).resume(handover(oldStore).export())
+        handover(newStore).restoreAndResume(handover(oldStore).export())
 
         assertEquals(setOf(continuing), newStore.state.players.keys)
         assertEquals(listOf(continuing), resumed)

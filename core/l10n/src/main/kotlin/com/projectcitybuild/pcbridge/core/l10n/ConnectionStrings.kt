@@ -11,11 +11,4 @@ class ConnectionStrings internal constructor() {
 
     val errorUnableToAuthConnection =
         Component.text("Unable to authorize your connection. Please try again later.", errorColor)
-
-    val playerStateUnavailableWarning =
-        Component.text(
-            "Warning: Unable to retrieve player data. Your permissions, rank, and other data may be missing. " +
-                "Please type /sync or try reconnecting in a moment.",
-            warningColor,
-        )
 }

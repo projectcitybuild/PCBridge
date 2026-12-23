@@ -1,9 +1,9 @@
 package com.projectcitybuild.pcbridge.runtime.connection.listeners
 
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
-import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionReauthorizer
 import com.projectcitybuild.pcbridge.runtime.connection.connectionTracer
 import com.projectcitybuild.pcbridge.runtime.connection.events.ConnectionPermittedEvent
 import com.projectcitybuild.pcbridge.runtime.listeners.traced
@@ -23,6 +23,7 @@ class PlayerStateListener(
     private val session: SessionStore,
     private val time: LocalizedTime,
     private val eventBroadcaster: SpigotEventBroadcaster,
+    private val reauthorizer: ConnectionReauthorizer,
 ) : Listener {
     @EventHandler(
         priority = EventPriority.MONITOR,
@@ -49,18 +50,18 @@ class PlayerStateListener(
     }
 
     /**
-     * Warns the player if we failed to fetch their data
+     * Records that the player joined with their session.
+     *
+     * The session can be missing after a hot reload. Then the player is
+     * authorized again, because without a session the server does not know if the
+     * player is banned, and which roles the player has.
      */
     @EventHandler(ignoreCancelled = true)
     suspend fun onPlayerJoin(event: PlayerJoinEvent) = event.traced(stateTracer, this::class.java) {
-        // TODO: warn the user if their data was unable to be fetched
-
         val player = event.player
-        val playerState = session.state.players[player.uniqueId]
-        if (playerState == null) {
+        if (player.uniqueId !in session.state.players) {
             log.warn { "Player state was missing on join event" }
-            player.sendMessage(l10n.connection.playerStateUnavailableWarning)
-            return@traced
+            reauthorizer.authorize(player)
         }
         session.bindEntity(player.uniqueId, player.entityId)
     }

@@ -158,6 +158,7 @@ class PCBridgeApplication(
         // listeners see the state of the previous engine.
         resolvedStateHandovers = stateHandovers()
         restoreStates(handover?.states.orEmpty())
+        sessionHandover.restore(handover?.sessions)
 
         featureRegistrationAttempted = true // Registration can fail after partial setup.
         featureRegistrar.register(featureRegistrations())
@@ -167,7 +168,7 @@ class PCBridgeApplication(
 
         // The listeners and integrations are active now, thus they receive the
         // state events of the players who are online.
-        sessionHandover.resume(handover?.sessions)
+        sessionHandover.resume()
 
         val startReason = if (handover == null) StartReason.SERVER_START else StartReason.ENGINE_SWAP
         startServices(StartStage.BEFORE_HTTP_SERVER, startReason)

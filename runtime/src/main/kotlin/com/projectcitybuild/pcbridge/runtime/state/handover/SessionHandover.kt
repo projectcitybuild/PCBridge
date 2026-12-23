@@ -1,14 +1,11 @@
 package com.projectcitybuild.pcbridge.runtime.state.handover
 
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
-import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
-import com.projectcitybuild.pcbridge.runtime.connection.ConnectionAuthorizer
-import com.projectcitybuild.pcbridge.runtime.connection.ConnectionDecision
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionReauthorizer
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
-import com.projectcitybuild.pcbridge.runtime.connection.events.ConnectionPermittedEvent
 import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
@@ -23,6 +20,8 @@ import org.bukkit.Server
 import org.bukkit.entity.Player
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Moves player sessions from one engine to the next in a swap.
@@ -34,7 +33,7 @@ import kotlin.coroutines.CoroutineContext
 class SessionHandover(
     private val session: SessionStore,
     private val server: Server,
-    private val authorizer: ConnectionAuthorizer,
+    private val reauthorizer: ConnectionReauthorizer,
     private val connectionRepository: ConnectionRepository,
     private val eventBroadcaster: SpigotEventBroadcaster,
     private val time: LocalizedTime,
@@ -43,6 +42,8 @@ class SessionHandover(
     private val resumeActions: () -> List<OnlinePlayerResumeAction> = { emptyList() },
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+
+    private var restored: Map<UUID, PlayerSession> = emptyMap()
 
     /**
      * Exports the sessions that are open now.
@@ -58,42 +59,61 @@ class SessionHandover(
     )
 
     /**
-     * Continues the sessions of the online players. Call this after the
-     * listeners and integrations of the engine are active.
-     *
-     * - An online player with an exported session gets that session again.
-     * - An online player without an exported session is authorized again, as
-     *   when the player connects. If the player is not allowed, the player is
-     *   kicked.
-     * - A player with an exported session who is not online now left during the
-     *   swap. That session ends.
-     * - Then each [OnlinePlayerResumeAction] runs for each player who is still
-     *   online.
+     * Puts the sessions of the previous engine in the session store. Call this
+     * before the listeners of the engine are active. Then the listeners find the
+     * session of a player who joins or leaves while the engine starts.
      *
      * @param serialized The value from [export], or null if there is none.
      */
-    suspend fun resume(serialized: String?) {
-        val restored = parse(serialized)
+    suspend fun restore(serialized: String?) {
+        restored = parse(serialized)
+        if (restored.isEmpty()) return
+        session.mutate { state -> state.copy(players = state.players + restored) }
+    }
+
+    /**
+     * Continues the sessions of the online players. Call this after [restore],
+     * when the listeners and integrations of the engine are active.
+     *
+     * - An online player with a restored session continues that session.
+     * - An online player without a restored session is authorized again, as when
+     *   the player connects. If the player is not allowed, the player is kicked.
+     * - A player who joined with a restored session, and who is not online now,
+     *   left during the swap. That session ends.
+     * - A player who did not join with their restored session is possibly still
+     *   connecting. The session stays, unless it is older than [LOGIN_TIMEOUT].
+     * - Then each [OnlinePlayerResumeAction] runs for each player who is still
+     *   online.
+     */
+    suspend fun resume() {
+        val restored = this.restored
+        this.restored = emptyMap()
         val onlinePlayers = withContext(minecraftDispatcher()) { server.onlinePlayers.toList() }
         if (restored.isEmpty() && onlinePlayers.isEmpty()) return
 
         val onlineUuids = onlinePlayers.map { it.uniqueId }.toSet()
         restored
             .filterKeys { it !in onlineUuids }
-            .forEach { (uuid, playerSession) -> endDepartedSession(uuid, playerSession) }
+            .forEach { (uuid, playerSession) ->
+                when {
+                    playerSession.entityId != null -> endDepartedSession(uuid, playerSession)
+                    playerSession.isLoginPossible() -> announce(uuid)
+                    else -> remove(uuid)
+                }
+            }
 
         onlinePlayers.forEach { player ->
-            val playerSession = restored[player.uniqueId]
+            val uuid = player.uniqueId
             try {
-                if (playerSession != null) {
-                    restore(player.uniqueId, playerSession)
+                if (uuid in restored) {
+                    announce(uuid)
                 } else {
-                    authorizeAgain(player)
+                    reauthorizer.authorize(player)
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (failure: Exception) {
-                log.error(failure) { "Could not continue the session of ${player.uniqueId}" }
+                log.error(failure) { "Could not continue the session of $uuid" }
                 errorTracker.reportSafely(failure)
             }
         }
@@ -101,6 +121,8 @@ class SessionHandover(
         bindEntities(onlinePlayers)
         runResumeActions(onlinePlayers)
     }
+
+    private fun PlayerSession.isLoginPossible() = sessionSeconds(time).seconds < LOGIN_TIMEOUT
 
     /**
      * Records the entity of each online player in their session, as when the
@@ -159,14 +181,13 @@ class SessionHandover(
         }
     }
 
-    private suspend fun restore(
-        uuid: UUID,
-        playerSession: PlayerSession,
-    ) {
+    /**
+     * Tells the listeners about the session of a player, if the player did not
+     * leave in the meantime.
+     */
+    private suspend fun announce(uuid: UUID) {
+        val playerSession = session.state.players[uuid] ?: return
         log.info { "Continuing player state for $uuid" }
-        session.mutate { state ->
-            state.copy(players = state.players + (uuid to playerSession))
-        }
         eventBroadcaster.broadcast(
             PlayerStateCreatedEvent(
                 state = playerSession,
@@ -175,42 +196,17 @@ class SessionHandover(
         )
     }
 
-    private suspend fun authorizeAgain(player: Player) {
-        log.info { "No session to continue for ${player.uniqueId}. Authorizing again." }
-
-        val address = player.address?.address
-        val decision = if (address == null) {
-            null
-        } else {
-            try {
-                authorizer.authorize(player.uniqueId, address)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (failure: Exception) {
-                errorTracker.reportSafely(failure)
-                null
-            }
+    /**
+     * @return false if the session was not in the store. Then the player left
+     * after the listeners became active, and the listeners ended the session.
+     */
+    private suspend fun remove(uuid: UUID): Boolean {
+        var removed = false
+        session.mutate { state ->
+            removed = uuid in state.players
+            state.copy(players = state.players - uuid)
         }
-
-        when (decision) {
-            is ConnectionDecision.Allowed -> eventBroadcaster.broadcast(
-                ConnectionPermittedEvent(
-                    playerData = decision.playerData,
-                    playerUUID = player.uniqueId,
-                ),
-            )
-            // Fail closed, as when the player connects.
-            is ConnectionDecision.Denied -> kick(player, decision.reason)
-            null -> kick(player, l10n.connection.errorUnableToAuthConnection)
-        }
-    }
-
-    private suspend fun kick(
-        player: Player,
-        reason: net.kyori.adventure.text.Component,
-    ) = withContext(minecraftDispatcher()) {
-        log.info { "Kicking ${player.uniqueId}: the player is not allowed to connect" }
-        player.kick(reason)
+        return removed
     }
 
     private suspend fun endDepartedSession(
@@ -218,6 +214,7 @@ class SessionHandover(
         playerSession: PlayerSession,
     ) {
         try {
+            if (!remove(uuid)) return
             val location = withContext(minecraftDispatcher()) { server.getOfflinePlayer(uuid).location }
             if (location == null) {
                 log.warn { "Could not end the session of $uuid: the last location is unknown" }
@@ -235,5 +232,13 @@ class SessionHandover(
             log.error(failure) { "Could not end the session of $uuid" }
             errorTracker.reportSafely(failure)
         }
+    }
+
+    private companion object {
+        /**
+         * The maximum time from the authorization of a connection to the join of
+         * the player. The client can download a resource pack in this time.
+         */
+        val LOGIN_TIMEOUT = 5.minutes
     }
 }

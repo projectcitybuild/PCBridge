@@ -365,7 +365,7 @@ class PCBridgeApplicationTest {
         val order = inOrder(f.featureRegistrar, f.integrationRegistrar, f.sessionHandover, f.httpServer)
         order.verify(f.featureRegistrar).register(emptyList())
         order.verify(f.integrationRegistrar).enable(emptyList())
-        order.verify(f.sessionHandover).resume(null)
+        order.verify(f.sessionHandover).resume()
         order.verify(f.httpServer).acceptIngress()
     }
 
@@ -376,7 +376,7 @@ class PCBridgeApplicationTest {
 
         f.application.start()
 
-        verify(f.sessionHandover).resume(null)
+        verify(f.sessionHandover).restore(null)
         assertEquals(StartReason.SERVER_START, service.startReason)
     }
 
@@ -388,9 +388,11 @@ class PCBridgeApplicationTest {
         f.application.start(ApplicationHandover(sessions = "exported"))
 
         val order = inOrder(f.featureRegistrar, f.integrationRegistrar, f.sessionHandover)
+        // The listeners need the sessions of players who leave during the start.
+        order.verify(f.sessionHandover).restore("exported")
         order.verify(f.featureRegistrar).register(any())
         order.verify(f.integrationRegistrar).enable(any())
-        order.verify(f.sessionHandover).resume("exported")
+        order.verify(f.sessionHandover).resume()
         assertEquals(StartReason.ENGINE_SWAP, service.startReason)
     }
 

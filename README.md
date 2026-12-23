@@ -123,6 +123,8 @@ During a hot reload, players stay connected:
   connects. A player who is not allowed to connect is kicked.
 - A player who leaves during the swap has their session ended by the new
   engine.
+- A player who logs in when the swap starts keeps their session. If the session
+  is missing when the player joins, the new engine authorizes the player again.
 - While no engine runs, the loader refuses new connections and commands. The
   player can try again after the swap.
 - The old engine gives this data in memory to the new engine:
