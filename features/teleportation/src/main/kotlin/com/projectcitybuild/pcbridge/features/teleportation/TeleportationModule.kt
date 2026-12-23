@@ -2,6 +2,8 @@ package com.projectcitybuild.pcbridge.features.teleportation
 
 import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
+import com.projectcitybuild.pcbridge.features.teleportation.domain.repositories.TeleportModeRepository
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.FindRandomLocation
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportRequestHandover
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportRequestService
@@ -15,6 +17,7 @@ import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.Telep
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportDenyCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportHereCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportLegacyCommands
+import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportModeCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportPosCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportRandomCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportSendCommand
@@ -63,6 +66,13 @@ val teleportationModule =
         factoryOf(::TeleportAcceptCommand)
         factoryOf(::TeleportDenyCommand)
         factoryOf(::TeleportCancelCommand)
+        factoryOf(::TeleportModeCommand)
+        factory {
+            TeleportModeRepository(
+                playerHttpService = get<PCBHttp>().players,
+                session = get(),
+            )
+        }
         singleOf(::TeleportService)
         single { TeleportRequestService() }
         single {

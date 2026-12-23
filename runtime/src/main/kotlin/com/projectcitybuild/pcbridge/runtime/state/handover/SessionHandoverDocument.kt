@@ -6,6 +6,7 @@ import com.projectcitybuild.pcbridge.runtime.state.data.PlayerProfile
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerRole
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
+import com.projectcitybuild.pcbridge.runtime.state.data.TeleportMode
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.LocalDateTime
@@ -17,7 +18,7 @@ import java.util.UUID
  * Increment [CURRENT_VERSION] when you make a change that an older engine
  * cannot read. An engine that cannot read the document authorizes the online
  * players again. To prevent this, also add an upgrade from the version before,
- * as in [upgradeFromVersion2].
+ * as in [upgradeFromVersion3].
  */
 @Serializable
 internal data class SessionHandoverDocument(
@@ -25,7 +26,7 @@ internal data class SessionHandoverDocument(
     val players: List<PlayerSessionRecord>,
 ) {
     companion object {
-        const val CURRENT_VERSION = 3
+        const val CURRENT_VERSION = 4
     }
 }
 
@@ -89,11 +90,13 @@ internal data class ProfileRecord(
     val lastSeenAt: String? = null,
     // Not optional: a missing value must not hide a flagged player.
     val connectionFlagged: Boolean,
+    val teleportMode: TeleportMode,
 ) {
     fun toDomain() = PlayerProfile(
         id = id,
         lastSeenAt = lastSeenAt,
         connectionFlagged = connectionFlagged,
+        teleportMode = teleportMode,
     )
 
     companion object {
@@ -101,6 +104,7 @@ internal data class ProfileRecord(
             id = profile.id,
             lastSeenAt = profile.lastSeenAt,
             connectionFlagged = profile.connectionFlagged,
+            teleportMode = profile.teleportMode,
         )
     }
 }

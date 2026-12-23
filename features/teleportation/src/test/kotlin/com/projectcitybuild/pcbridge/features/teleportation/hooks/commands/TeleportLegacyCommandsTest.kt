@@ -75,6 +75,7 @@ class TeleportLegacyCommandsTest {
                 accept = TeleportAcceptCommand(plugin, server, application),
                 deny = TeleportDenyCommand(plugin, server, application),
                 cancel = TeleportCancelCommand(plugin, server, application),
+                mode = TeleportModeCommand(plugin, mock()),
             ).literal(),
         )
         commands.forEach { root.addChild(it.literal()) }

@@ -1,0 +1,18 @@
+{"version":3,"players":[{
+    "uuid":"00000000-0000-0000-0000-000000000001",
+    "connectedAt":"2026-11-28T00:00",
+    "afkStartedAt":"2026-11-28T00:00:30Z",
+    "synced":{
+        "player":{"id":7,"lastSeenAt":"2026-11-27T00:00:00.000000Z","connectionFlagged":true},
+        "roles":[{
+            "id":1,"name":"Admin","minecraftName":"admin","minecraftHoverText":"Hover",
+            "minecraftDisplayName":"[Admin]","roleType":"staff","displayPriority":10
+        }],
+        "badges":[{"displayName":"Veteran","unicodeIcon":"*"}],
+        "opElevation":{
+            "id":5,"playerId":7,"reason":"Testing",
+            "startedAt":"2026-11-28T00:00:00Z","endsAt":"2026-11-28T01:00:00Z"
+        }
+    },
+    "entityId":42
+}]}

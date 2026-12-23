@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.core.l10n
 
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.JoinConfiguration
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEvent
 import net.kyori.adventure.text.format.TextDecoration
@@ -33,6 +34,48 @@ class TeleportationStrings internal constructor() {
     val errorTeleportCoordinatesInvalid = mm("<${Hex.ERROR}>Coordinates must be finite numbers</${Hex.ERROR}>")
 
     val errorTeleportExplicitTargetRequired = mm("<${Hex.ERROR}>Specify an online destination player</${Hex.ERROR}>")
+
+    val errorTeleportModeUnavailable = mm(
+        "<${Hex.ERROR}>Your player data is not available. Reconnect, and then try again</${Hex.ERROR}>",
+    )
+
+    fun errorTeleportModeOff(name: String) = mm(
+        "<${Hex.ERROR}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> does not allow teleports</${Hex.ERROR}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    private val teleportModes = listOf("request", "auto", "off")
+
+    val teleportModeRequestDescription = mm("<${Hex.SECONDARY}>Players must ask before they teleport to you</${Hex.SECONDARY}>")
+
+    val teleportModeAutoDescription = mm("<${Hex.SECONDARY}>Players teleport to you without asking</${Hex.SECONDARY}>")
+
+    val teleportModeOffDescription = mm("<${Hex.SECONDARY}>Players cannot teleport to you</${Hex.SECONDARY}>")
+
+    fun teleportMode(
+        mode: String,
+        description: Component,
+    ) = mm(
+        "<${Hex.SECONDARY}>Teleport mode: <${Hex.DYNAMIC}><mode></${Hex.DYNAMIC}>. <description>. " +
+            "Change: <modes></${Hex.SECONDARY}>",
+        Placeholder.unparsed("mode", mode),
+        Placeholder.component("description", description),
+        Placeholder.component("modes", Component.join(JoinConfiguration.spaces(), (teleportModes - mode).map(::modeButton))),
+    )
+
+    fun teleportModeChanged(
+        mode: String,
+        description: Component,
+    ) = mm(
+        "<${Hex.SUCCESS}>Teleport mode set to <${Hex.DYNAMIC}><mode></${Hex.DYNAMIC}>.</${Hex.SUCCESS}> <description>",
+        Placeholder.unparsed("mode", mode),
+        Placeholder.component("description", description),
+    )
+
+    private fun modeButton(mode: String) = Component
+        .text("[$mode]", linkColor)
+        .clickEvent(ClickEvent.runCommand("/tp mode $mode"))
+        .hoverEvent(HoverEvent.showText(Component.text("Click to change")))
 
     val searchingForSafeLocation = mm("<${Hex.SECONDARY}><i>Searching for a safe location...</i></${Hex.SECONDARY}>")
 

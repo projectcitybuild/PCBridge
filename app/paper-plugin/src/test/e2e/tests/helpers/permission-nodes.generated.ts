@@ -16,6 +16,13 @@ export const permissionNodes = {
   config: {
     reload: 'pcbridge.config.reload',
   },
+  essentialsTeleport: {
+    tpHere: 'essentials.tphere',
+    tpa: 'essentials.tpa',
+    tpaHere: 'essentials.tpahere',
+    tpo: 'essentials.tpo',
+    tpoHere: 'essentials.tpohere',
+  },
   gameplay: {
     burn: 'pcbridge.gameplay.burn',
     die: 'pcbridge.gameplay.die',
@@ -65,6 +72,7 @@ export const permissionNodes = {
     back: 'pcbridge.teleport.back',
     backOthers: 'pcbridge.teleport.back.others',
     force: 'pcbridge.teleport.force',
+    mode: 'pcbridge.teleport.mode',
     others: 'pcbridge.teleport.others',
     position: 'pcbridge.teleport.position',
     random: 'pcbridge.teleport.random',

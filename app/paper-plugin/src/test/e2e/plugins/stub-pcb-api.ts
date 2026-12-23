@@ -15,8 +15,6 @@ const port = 18080;
  * does not read.
  */
 const responses: Record<string, unknown> = {
-  // No bans, and no PCB data for the player.
-  'POST /v3/server/connection/authorize': { bans: null, player: null },
   'POST /v3/server/connection/start': {},
   'POST /v3/server/connection/end': {},
   'POST /v3/server/players/online': {},
@@ -38,12 +36,49 @@ const responses: Record<string, unknown> = {
   'POST /v3/server/audit/item-content': {},
 };
 
-function respond(request: IncomingMessage, response: ServerResponse) {
+// The API keeps the teleport mode of each player, thus the mode must be the
+// same when the player connects again.
+const teleportModes = new Map<string, string>();
+
+// The API sends more fields, but the plugin does not read them.
+function authorize(uuid: string) {
+  return {
+    bans: null,
+    player: {
+      player: {
+        id: 1,
+        uuid,
+        last_seen_at: '2026-01-01T00:00:00.000000Z',
+        teleport_mode: teleportModes.get(uuid) ?? 'request',
+        connection_flagged: false,
+      },
+      roles: [],
+      badges: [],
+      permission_groups: [],
+      permission_nodes: [],
+    },
+  };
+}
+
+function responseTo(route: string, requestBody: string): unknown {
+  if (route === 'POST /v3/server/connection/authorize') {
+    return authorize(JSON.parse(requestBody).uuid);
+  }
+  const updatedPlayer = route.match(/^PATCH \/v3\/players\/([^/]+)$/)?.[1];
+  if (updatedPlayer) {
+    teleportModes.set(updatedPlayer, JSON.parse(requestBody).teleport_mode);
+    return {};
+  }
+  return responses[route];
+}
+
+async function respond(request: IncomingMessage, response: ServerResponse) {
   const path = new URL(request.url ?? '/', `http://${host}:${port}`).pathname;
   const route = `${request.method} ${path}`;
-  const body = responses[route];
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(chunk as Buffer);
+  const body = responseTo(route, Buffer.concat(chunks).toString());
 
-  request.resume();
   response.setHeader('Content-Type', 'application/json');
   if (body === undefined) {
     console.warn(`[stub-pcb-api] No response for ${route}`);

@@ -20,6 +20,7 @@ import com.projectcitybuild.pcbridge.runtime.state.data.PlayerProfile
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerRole
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
+import com.projectcitybuild.pcbridge.runtime.state.data.TeleportMode
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +75,12 @@ class SessionHandoverTest {
 
     private val validSession = PlayerSession(
         synced = PlayerSyncedState.Valid(
-            player = PlayerProfile(id = 7, lastSeenAt = "2026-11-27T00:00:00.000000Z", connectionFlagged = true),
+            player = PlayerProfile(
+                id = 7,
+                lastSeenAt = "2026-11-27T00:00:00.000000Z",
+                connectionFlagged = true,
+                teleportMode = TeleportMode.AUTO,
+            ),
             roles = listOf(PlayerRole(1, "Admin", "admin", "Hover", "[Admin]", "staff", 10)),
             badges = listOf(PlayerBadge("Veteran", "*")),
             opElevation = OpElevation(
@@ -248,6 +254,30 @@ class SessionHandoverTest {
     }
 
     @Test
+    fun `sessions from a version 3 engine continue without authorization`() = runTest {
+        // This is the format of a version 3 engine. Do not change it.
+        val exported = checkNotNull(javaClass.getResource("/session-handover/v3.json")).readText()
+        val uuid = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(uuid)
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        val newStore = SessionStore()
+
+        handover(newStore).resume(exported)
+
+        val synced = validSession.syncedValue!!
+        assertEquals(
+            validSession.copy(
+                synced = synced.copy(player = synced.player!!.copy(teleportMode = TeleportMode.REQUEST)),
+                entityId = 42,
+            ),
+            newStore.state.players[uuid],
+        )
+        verify(connectionRepository, never()).auth(any(), anyOrNull())
+        verifyNoInteractions(errorTracker)
+    }
+
+    @Test
     fun `the format of the current version does not change`() {
         val uuid = UUID.fromString("00000000-0000-0000-0000-000000000001")
 
@@ -263,12 +293,12 @@ class SessionHandoverTest {
         assertEquals(
             Json.parseToJsonElement(
                 """
-                {"version":3,"players":[{
+                {"version":4,"players":[{
                     "uuid":"$uuid",
                     "connectedAt":"2026-11-28T00:00",
                     "afkStartedAt":"2026-11-28T00:00:30Z",
                     "synced":{
-                        "player":{"id":7,"lastSeenAt":"2026-11-27T00:00:00.000000Z","connectionFlagged":true},
+                        "player":{"id":7,"lastSeenAt":"2026-11-27T00:00:00.000000Z","connectionFlagged":true,"teleportMode":"AUTO"},
                         "roles":[{
                             "id":1,"name":"Admin","minecraftName":"admin","minecraftHoverText":"Hover",
                             "minecraftDisplayName":"[Admin]","roleType":"staff","displayPriority":10

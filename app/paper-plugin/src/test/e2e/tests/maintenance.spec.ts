@@ -17,7 +17,10 @@ test('maintenance mode can be toggled and reports the current state', async ({ p
     runPluginCommand(player, 'maintenance');
     await expect(player).toHaveReceivedMessage('Maintenance mode is currently ON');
   } finally {
+    // Ignore the earlier OFF message. If the test ends before this command runs,
+    // the server refuses the players of all subsequent tests.
+    const since = player.messageBuffer.length;
     runPluginCommand(player, 'maintenance off');
-    await expect(player).toHaveReceivedMessage(/Maintenance mode is (?:now|already) OFF/);
+    await expect(player).toHaveReceivedMessage(/Maintenance mode is (?:now|already) OFF/, { since });
   }
 });

@@ -86,6 +86,38 @@ test('here requests move the target only after acceptance', async ({ player, cre
   await expect(player).toHaveReceivedMessage(`Teleported ${target.username} to ${player.username}`);
 });
 
+test('the teleport mode of a player decides if others need to ask', async ({ player, createPlayer, server }) => {
+  const target = await createPlayer();
+  await expectPluginCommandDenied(target, 'tp mode');
+  await grantPermission(server, player.bot.player.uuid, permissionNodes.teleportation.request);
+  await grantPermission(server, target.bot.player.uuid, permissionNodes.teleportation.mode);
+
+  await prepareFloor(server, 0, 0);
+  await prepareFloor(server, 100, 100);
+  await player.teleport(0, 80, 0);
+  await target.teleport(100, 80, 100);
+
+  runPluginCommand(target, 'tp mode');
+  await expect(target).toHaveReceivedMessage('Teleport mode: request. Players must ask before they teleport to you.');
+
+  runPluginCommand(target, 'tp mode off');
+  await expect(target).toHaveReceivedMessage('Teleport mode set to off.');
+  runPluginCommand(player, `tp to ${target.username}`);
+  await expect(player).toHaveReceivedMessage(`${target.username} does not allow teleports`);
+  await expect(player).toBeNear(0, 80, 0, { tolerance: 2 });
+
+  runPluginCommand(target, 'tp mode auto');
+  await expect(target).toHaveReceivedMessage('Teleport mode set to auto.');
+
+  // PCB stores the mode, thus the player has it after a new connection.
+  await target.rejoin();
+  await target.teleport(100, 80, 100);
+  runPluginCommand(player, `tp to ${target.username}`);
+  await expect(player).toHaveReceivedMessage(`Teleported to ${target.username}`);
+  await expect(target).toHaveReceivedMessage(`${player.username} teleported to you`);
+  await expect(player).toBeNear(100, 80, 100, { tolerance: 2, timeout: 15000 });
+});
+
 test('force teleports directly without a consent request', async ({ player, createPlayer, server }) => {
   const target = await createPlayer();
   await expectPluginCommandDenied(player, `tp to ${target.username}`);

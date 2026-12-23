@@ -32,6 +32,27 @@ internal fun upgradeFromVersion2(document: JsonObject): JsonObject {
     )
 }
 
+/**
+ * Changes a version 3 document to the version 4 format, which adds the teleport
+ * mode. A version 3 engine did not know the mode, thus the player must accept
+ * requests until the next connection or sync.
+ */
+internal fun upgradeFromVersion3(document: JsonObject): JsonObject {
+    val players = document["players"]?.jsonArray.orEmpty().map { player ->
+        player.jsonObject.replace("synced") { synced ->
+            synced.jsonObject.replace("player") { profile ->
+                JsonObject(profile.jsonObject + ("teleportMode" to JsonPrimitive("REQUEST")))
+            }
+        }
+    }
+    return JsonObject(
+        document + mapOf(
+            "version" to JsonPrimitive(4),
+            "players" to JsonArray(players),
+        ),
+    )
+}
+
 private fun upgradeSynced(synced: JsonElement): JsonElement = JsonObject(synced.jsonObject - "account")
     .replace("player") { it.unwrap(PLAYER_FIELDS) }
     .replace("roles") { roles -> JsonArray(roles.jsonArray.map { it.unwrap(ROLE_FIELDS) }) }

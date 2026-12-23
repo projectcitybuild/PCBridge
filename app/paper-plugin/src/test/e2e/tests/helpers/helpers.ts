@@ -5,8 +5,14 @@ export type TestServer = {
   execute(command: string): Promise<string>;
 };
 
+// LuckPerms runs its commands in the background, and does not tell the console
+// when they are complete. A player who runs a command or rejoins immediately can
+// be without the permission.
+const permissionSettleDelayMs = 250;
+
 export async function grantPermission(server: TestServer, uuid: string, permission: string) {
   await server.execute(`lp user ${uuid} permission set ${permission} true`);
+  await new Promise(resolve => setTimeout(resolve, permissionSettleDelayMs));
 }
 
 export function runPluginCommand(player: PlayerWrapper, command: string) {

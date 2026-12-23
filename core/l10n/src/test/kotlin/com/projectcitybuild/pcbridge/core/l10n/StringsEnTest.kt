@@ -110,6 +110,15 @@ class StringsEnTest {
             listOf("/tp accept Alex", "/tp deny Alex"),
             commands(strings.teleportation.teleportSendRequestReceived("Notch", destination = "Alex")),
         )
+        assertEquals(
+            listOf("/tp mode auto", "/tp mode off"),
+            commands(
+                strings.teleportation.teleportMode(
+                    mode = "request",
+                    description = strings.teleportation.teleportModeRequestDescription,
+                ),
+            ),
+        )
         assertEquals(listOf("/mail list"), commands(strings.mail.newMailReceived("Notch")))
         assertEquals(listOf("/mail list"), commands(strings.mail.newAnnouncementReceived))
         assertEquals(listOf("/mail list"), commands(strings.mail.newSystemMailReceived))

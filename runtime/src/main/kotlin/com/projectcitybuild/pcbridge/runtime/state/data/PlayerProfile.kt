@@ -12,10 +12,12 @@ data class PlayerProfile(
     val id: Int,
     val lastSeenAt: String? = null,
     val connectionFlagged: Boolean = false,
+    val teleportMode: TeleportMode = TeleportMode.REQUEST,
 )
 
 fun MinecraftPlayer.toDomain() = PlayerProfile(
     id = id,
     lastSeenAt = lastSeenAt,
     connectionFlagged = connectionFlagged,
+    teleportMode = teleportMode.toDomain(),
 )

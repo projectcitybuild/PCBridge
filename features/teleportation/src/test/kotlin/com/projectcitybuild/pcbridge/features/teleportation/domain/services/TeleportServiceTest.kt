@@ -6,9 +6,11 @@ import com.projectcitybuild.pcbridge.features.teleportation.FakeMinecraftDispatc
 import com.projectcitybuild.pcbridge.features.teleportation.TeleportationPermissions
 import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportFlags
 import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportRequest
+import com.projectcitybuild.pcbridge.features.teleportation.domain.repositories.TeleportModeRepository
 import com.projectcitybuild.pcbridge.features.teleportation.domain.validation.TeleportValidator
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.runtime.cooldowns.Cooldown
+import com.projectcitybuild.pcbridge.runtime.state.data.TeleportMode
 import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.SafeDestinationNotFoundException
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportFailedException
@@ -56,6 +58,9 @@ class TeleportServiceTest {
     private val findRandomLocation = mock<FindRandomLocation>()
     private val validator = TeleportValidator()
     private val requests = TeleportRequestService()
+    private val teleportModes = mock<TeleportModeRepository>().also {
+        whenever(it.get(any())).thenReturn(TeleportMode.REQUEST)
+    }
     private val application =
         TeleportService(
             plugin = plugin,
@@ -67,6 +72,7 @@ class TeleportServiceTest {
             timer = timer,
             cooldown = cooldown,
             findRandomLocation = findRandomLocation,
+            teleportModes = teleportModes,
         )
 
     @Test
@@ -504,6 +510,79 @@ class TeleportServiceTest {
     }
 
     @Test
+    fun `a player goes immediately to a target who has mode auto`() = runBlocking {
+        val requester = onlinePlayer("Steve", TeleportationPermissions.REQUEST)
+        val target = onlinePlayer("Alex")
+        val location = Location(mock<World>(), 5.0, 70.0, 5.0)
+        whenever(target.location).thenReturn(location)
+        whenever(teleportModes.get(target.uniqueId)).thenReturn(TeleportMode.AUTO)
+
+        application.to(requester, target)
+
+        verify(playerTeleporter).move(eq(requester), eq(location), any(), any())
+        verify(requester).sendMessage(l10n.teleportation.teleportCompleted(target.name))
+        verify(target).sendMessage(l10n.teleportation.teleportReceived(requester.name))
+        assertEquals(emptyList<TeleportRequest>(), requests.snapshot())
+    }
+
+    @Test
+    fun `mode auto does not replace the request permission`() = runBlocking {
+        val requester = onlinePlayer("Steve")
+        val target = onlinePlayer("Alex")
+        whenever(teleportModes.get(target.uniqueId)).thenReturn(TeleportMode.AUTO)
+
+        application.to(requester, target)
+
+        verify(requester).sendMessage(l10n.teleportation.errorTeleportPermission)
+        verifyNoInteractions(playerTeleporter)
+    }
+
+    @Test
+    fun `the mode of the requester has no effect`() = runBlocking {
+        val requester = onlinePlayer("Steve", TeleportationPermissions.REQUEST)
+        val target = onlinePlayer("Alex")
+        whenever(teleportModes.get(requester.uniqueId)).thenReturn(TeleportMode.AUTO)
+
+        application.to(requester, target)
+
+        verify(target).sendMessage(l10n.teleportation.teleportRequestReceived(requester.name))
+        verifyNoInteractions(playerTeleporter)
+    }
+
+    @Test
+    fun `mode off refuses requests of players, but not a forced teleport`() = runBlocking {
+        val requester = onlinePlayer("Steve", TeleportationPermissions.REQUEST, TeleportationPermissions.FORCE)
+        val target = onlinePlayer("Alex")
+        whenever(target.location).thenReturn(Location(mock<World>(), 5.0, 70.0, 5.0))
+        whenever(teleportModes.get(target.uniqueId)).thenReturn(TeleportMode.OFF)
+
+        application.to(requester, target)
+        application.requestHere(requester, target)
+
+        verify(requester, times(2)).sendMessage(l10n.teleportation.errorTeleportModeOff(target.name))
+        verify(target, never()).sendMessage(any<Component>())
+        assertEquals(emptyList<TeleportRequest>(), requests.snapshot())
+        verifyNoInteractions(playerTeleporter)
+
+        application.to(requester, target, TeleportFlags(force = true))
+        verify(playerTeleporter).move(eq(requester), any(), any(), any())
+    }
+
+    @Test
+    fun `mode auto does not let a player move the target`() = runBlocking {
+        val requester = onlinePlayer("Steve", TeleportationPermissions.REQUEST, TeleportationPermissions.OTHERS)
+        val target = onlinePlayer("Alex")
+        whenever(teleportModes.get(target.uniqueId)).thenReturn(TeleportMode.AUTO)
+
+        application.requestHere(requester, target)
+        requests.cancel(requester.uniqueId, targetId = null)
+        application.here(requester, target)
+
+        verify(target, times(2)).sendMessage(l10n.teleportation.teleportHereRequestReceived(requester.name))
+        verifyNoInteractions(playerTeleporter)
+    }
+
+    @Test
     fun `deny and cancel consume the canonical request state`() {
         val requester = player("Steve")
         val target = player("Alex")
@@ -619,6 +698,7 @@ class TeleportServiceTest {
             timer = realTimer,
             cooldown = cooldown,
             findRandomLocation = findRandomLocation,
+            teleportModes = teleportModes,
         )
         return service to realTimer
     }

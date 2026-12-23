@@ -8,10 +8,12 @@ import com.projectcitybuild.pcbridge.core.validation.ValidationResult
 import com.projectcitybuild.pcbridge.core.validation.errors
 import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportFlags
 import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportRequest
+import com.projectcitybuild.pcbridge.features.teleportation.domain.repositories.TeleportModeRepository
 import com.projectcitybuild.pcbridge.features.teleportation.domain.validation.TeleportValidationError
 import com.projectcitybuild.pcbridge.features.teleportation.domain.validation.TeleportValidator
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.runtime.cooldowns.Cooldown
+import com.projectcitybuild.pcbridge.runtime.state.data.TeleportMode
 import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.SafeDestinationNotFoundException
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportFailedException
@@ -43,6 +45,7 @@ class TeleportService(
     private val timer: SpigotTimer,
     private val cooldown: Cooldown,
     private val findRandomLocation: FindRandomLocation,
+    private val teleportModes: TeleportModeRepository,
 ) {
     suspend fun to(
         requester: Player,
@@ -53,12 +56,21 @@ class TeleportService(
             return
         }
         if (!flags.force) {
-            createRequest(
-                requester = requester,
-                target = target,
-                silent = flags.silent,
-            )
-            return
+            when (teleportModes.get(target.uniqueId)) {
+                TeleportMode.REQUEST -> {
+                    createRequest(
+                        requester = requester,
+                        target = target,
+                        silent = flags.silent,
+                    )
+                    return
+                }
+                TeleportMode.OFF -> {
+                    requester.sendMessage(l10n.teleportation.errorTeleportModeOff(target.name))
+                    return
+                }
+                TeleportMode.AUTO -> Unit
+            }
         }
         val moved = move(
             player = requester,
@@ -211,12 +223,20 @@ class TeleportService(
         }
     }
 
+    // The modes "request" and "auto" both make a request here. Mode "auto" lets
+    // players come to the target, but it does not let them move the target.
+    //
     // TODO: Only for the legacy /tphere command. Ideally this should be removed in the future.
     fun requestHere(
         requester: Player,
         target: Player,
     ) {
         if (!validate(requester, validator.requestHere(requester, target))) return
+
+        if (teleportModes.get(target.uniqueId) == TeleportMode.OFF) {
+            requester.sendMessage(l10n.teleportation.errorTeleportModeOff(target.name))
+            return
+        }
 
         createRequest(
             requester,

@@ -27,6 +27,9 @@ object TeleportationPermissions {
     // Can return another player to their previous location
     val BACK_OTHERS = PermissionNode("pcbridge.teleport.back.others")
 
+    // Can choose what happens when a player teleports to them
+    val MODE = PermissionNode("pcbridge.teleport.mode")
+
     // Can suppress destination-side teleport notifications
     val SILENT = PermissionNode("pcbridge.teleport.silent")
 }

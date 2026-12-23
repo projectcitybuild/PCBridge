@@ -142,7 +142,8 @@ class SessionHandover(
             // Another version can have a different format, thus read the version first.
             val document = when (val version = content["version"]?.jsonPrimitive?.intOrNull) {
                 SessionHandoverDocument.CURRENT_VERSION -> content
-                2 -> upgradeFromVersion2(content)
+                3 -> upgradeFromVersion3(content)
+                2 -> upgradeFromVersion3(upgradeFromVersion2(content))
                 else -> {
                     log.warn { "Session handover version $version is not supported. Authorizing online players again." }
                     return emptyMap()

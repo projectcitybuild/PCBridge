@@ -11,6 +11,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ItemTextAudit
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.MailHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.MinecraftPlayerNicknameChangeHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.OpElevateHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.PlayerHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.RegisterHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ServerAlertHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.StatsHttpService
@@ -54,6 +55,9 @@ class PCBHttp(
 
     val connection
         get() = ConnectionHttpService(client, responseParser)
+
+    val players
+        get() = PlayerHttpService(client, responseParser)
 
     val opElevate
         get() = OpElevateHttpService(client, responseParser)

@@ -27,6 +27,7 @@ class TeleportCommand(
     private val accept: TeleportAcceptCommand,
     private val deny: TeleportDenyCommand,
     private val cancel: TeleportCancelCommand,
+    private val mode: TeleportModeCommand,
 ) : BrigadierCommand {
     override val builder = command("tp") {
         description = "Teleports a player to a target"
@@ -51,5 +52,6 @@ class TeleportCommand(
         then(accept)
         then(deny)
         then(cancel)
+        then(mode)
     }
 }

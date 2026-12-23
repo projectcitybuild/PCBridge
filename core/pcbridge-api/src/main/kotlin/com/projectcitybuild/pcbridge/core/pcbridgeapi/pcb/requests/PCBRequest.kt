@@ -22,6 +22,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerHomeUpdateRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerKillStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerNicknameChangeStoreRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerUpdateRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftRegisterStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftRegisterUpdateRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest
@@ -279,6 +280,12 @@ internal interface PCBRequest {
     suspend fun getHomeLimit(
         @Path(value = "player_uuid") playerUUID: String,
     ): HomesMinecraftPlayerHomeLimit200Response
+
+    @PATCH("v3/players/{player_uuid}")
+    suspend fun updatePlayer(
+        @Path(value = "player_uuid") playerUUID: String,
+        @Body player: MinecraftPlayerUpdateRequest,
+    )
 
     @GET("v3/players/{player_uuid}/bans")
     suspend fun getPlayerBans(

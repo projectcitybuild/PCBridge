@@ -41,6 +41,7 @@ fun apiPlayer(
     alias: String? = null,
     connectionFlagged: Boolean = false,
     lastSeenAt: String? = null,
+    teleportMode: TeleportMode = TeleportMode.request,
 ) = MinecraftPlayer(
     id = id,
     uuid = uuid,
@@ -60,7 +61,7 @@ fun apiPlayer(
     lastConnectedAt = null,
     createdAt = null,
     updatedAt = null,
-    teleportMode = TeleportMode.entries.first(),
+    teleportMode = teleportMode,
     moveMode = MoveMode.entries.first(),
     lastLocationWorldUuid = null,
     lastLocationX = null,
