@@ -67,6 +67,13 @@ class SafeYLocationFinderTest {
     }
 
     @Test
+    fun `floors that cause damage are hazards`() {
+        listOf(Material.MAGMA_BLOCK, Material.CAMPFIRE, Material.SOUL_CAMPFIRE, Material.CACTUS).forEach { material ->
+            assertEquals(LandingType.HAZARD, landingTypeOf(block(material, isPassable = false)), "$material")
+        }
+    }
+
+    @Test
     fun `can land on the lowest block of the world`() {
         assertEquals(1, findY(floors = setOf(0)))
     }

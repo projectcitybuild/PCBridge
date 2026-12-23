@@ -119,4 +119,8 @@ private val hazardousMaterials = setOf(
     Material.END_GATEWAY,
     // Blocks that cause damage to a player who touches them
     Material.CACTUS,
+    Material.MAGMA_BLOCK,
+    Material.CAMPFIRE,
+    Material.SOUL_CAMPFIRE,
+    Material.POINTED_DRIPSTONE,
 )
