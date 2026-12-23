@@ -63,6 +63,8 @@ import com.projectcitybuild.pcbridge.features.worlds.worldsModule
 import com.projectcitybuild.pcbridge.integrations.dynmap.dynmapModule
 import com.projectcitybuild.pcbridge.integrations.essentials.essentialsModule
 import com.projectcitybuild.pcbridge.integrations.luckperms.luckPermsModule
+import com.projectcitybuild.pcbridge.persistence.sqlite.SqliteDatabaseSchema
+import com.projectcitybuild.pcbridge.persistence.sqlite.SqliteLocalBanStore
 import com.projectcitybuild.pcbridge.persistence.sqlite.SqliteOutboxStore
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
 import com.projectcitybuild.pcbridge.platform.paper.commands.PluginCommandTaskExecutor
@@ -132,7 +134,7 @@ private class ApplicationCompositionRoot(
         backgroundServices = koin.getAll<BackgroundService>(),
         sessionHandover = get(),
         reliableEventOutbox = get(),
-        openPersistenceStore = { get<SqliteOutboxStore>().open() },
+        openPersistenceStore = { get<SqliteDatabaseSchema>().open() },
         closePersistenceStore = { get<SqlitePersistenceStore>().close() },
         discordSend = get(),
         httpServer = get(),
@@ -152,9 +154,9 @@ private fun mainModule(
             databasePath = plugin.dataFolder.toPath().resolve("outbox.db"),
         )
     }
-    single { SqliteOutboxStore(get()) }
-    single<OutboxStore> { get<SqliteOutboxStore>() }
-    single<LocalBanStore> { get<SqliteOutboxStore>() }
+    single { SqliteDatabaseSchema(get()) }
+    single<OutboxStore> { SqliteOutboxStore(get()) }
+    single<LocalBanStore> { SqliteLocalBanStore(get()) }
     single {
         ReliableEventOutbox(
             store = get(),

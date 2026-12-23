@@ -212,7 +212,7 @@ The engine opens and migrates `outbox.db` when it starts, after the old engine
 stops. Do not open the database in a constructor or in a Koin definition: the
 loader makes the services of a new engine while the old engine runs.
 
-When you change the schema, increment `SCHEMA_VERSION` in `SqliteOutboxStore`.
+When you change the schema, increment `SCHEMA_VERSION` in `SqliteDatabaseSchema`.
 If older engines cannot use the new schema, also set
 `MIN_COMPATIBLE_SCHEMA_VERSION` to the new version. Older engines then refuse
 the database, and a hot reload cannot go back to them. Engines that do not have

@@ -111,7 +111,7 @@ class SqliteOutboxDeliveryTest {
         }
         SqlitePersistenceStore(tempDir.resolve("outbox.db")).use { database ->
             val outbox = ReliableEventOutbox(
-                store = SqliteOutboxStore(database).apply { open() },
+                store = SqliteStores(database).apply { open() },
                 handlers = mapOf(EVENT_TYPE to handler),
                 logger = Logger.getLogger("SqliteOutboxDeliveryTest").apply { useParentHandlers = false },
                 clock = Clock.fixed(at, ZoneOffset.UTC),
