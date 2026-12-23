@@ -20,4 +20,13 @@ class DynmapDelegate : DynmapCommonAPIListener() {
     override fun apiDisabled(api: DynmapCommonAPI?) {
         dynmap = null
     }
+
+    /**
+     * Removes this listener from Dynmap. Dynmap keeps its listeners in a static
+     * list, thus without this call the engine stays in memory after a hot reload.
+     */
+    fun close() {
+        unregister(this)
+        dynmap = null
+    }
 }

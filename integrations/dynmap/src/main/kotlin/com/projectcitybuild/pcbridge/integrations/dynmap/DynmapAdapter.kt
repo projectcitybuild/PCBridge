@@ -7,6 +7,8 @@ import java.util.UUID
 class DynmapAdapter(
     private val delegate: DynmapDelegate = DynmapDelegate(),
 ) {
+    fun close() = delegate.close()
+
     fun createMarker(
         id: String,
         label: String,

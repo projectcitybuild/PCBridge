@@ -69,6 +69,7 @@ class DynmapIntegration(
 
     override fun disable() {
         HandlerList.unregisterAll(this)
+        adapter?.close()
         adapter = null
 
         logSync.info { "Dynmap integration disabled" }

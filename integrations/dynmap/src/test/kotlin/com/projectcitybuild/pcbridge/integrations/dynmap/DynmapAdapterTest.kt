@@ -1,10 +1,12 @@
 package com.projectcitybuild.pcbridge.integrations.dynmap
 
 import org.dynmap.DynmapCommonAPI
+import org.dynmap.DynmapCommonAPIListener
 import org.dynmap.markers.AreaMarker
 import org.dynmap.markers.CircleMarker
 import org.dynmap.markers.MarkerAPI
 import org.dynmap.markers.MarkerSet
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.verify
@@ -12,6 +14,20 @@ import org.mockito.kotlin.whenever
 import java.util.UUID
 
 class DynmapAdapterTest {
+    @Test
+    fun `Dynmap does not call the engine after the adapter closes`() {
+        val delegate = DynmapDelegate()
+        try {
+            DynmapAdapter(delegate).close()
+
+            DynmapCommonAPIListener.apiInitialized(mock(DynmapCommonAPI::class.java))
+
+            assertNull(delegate.instance)
+        } finally {
+            DynmapCommonAPIListener.apiTerminated()
+        }
+    }
+
     @Test
     fun `removes both possible marker shapes for an unloaded world`() {
         val delegate = mock(DynmapDelegate::class.java)
