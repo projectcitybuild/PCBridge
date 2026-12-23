@@ -24,7 +24,7 @@ class BanConnectionMiddleware(
     }
 }
 
-private fun CheckBan.Ban.toMessage() = when (this) {
+internal fun CheckBan.Ban.toMessage() = when (this) {
     is CheckBan.Ban.UUID -> value.toMiniMessage()
     is CheckBan.Ban.IP -> value.toMiniMessage()
 }

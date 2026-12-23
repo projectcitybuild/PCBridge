@@ -28,6 +28,7 @@ class BackgroundServiceRegistrationTest {
                 "AnnouncementBackgroundService",
                 "DiscordBridgeLifecycle",
                 "MaintenanceReminder",
+                "MissedWebhookRecovery",
                 "OnlinePlayersReporter",
                 "PlayerPingUpdater",
                 "StatsBackgroundService",

@@ -9,6 +9,7 @@ import com.projectcitybuild.pcbridge.features.bans.domain.services.BanOutboxHand
 import com.projectcitybuild.pcbridge.features.bans.hooks.commands.BanCommand
 import com.projectcitybuild.pcbridge.features.bans.hooks.commands.UnbanCommand
 import com.projectcitybuild.pcbridge.features.bans.hooks.listeners.BanDialogListener
+import com.projectcitybuild.pcbridge.features.bans.hooks.listeners.BanRefreshAction
 import com.projectcitybuild.pcbridge.features.bans.hooks.listeners.BanWebhookListener
 import com.projectcitybuild.pcbridge.features.bans.hooks.middleware.BanConnectionMiddleware
 import com.projectcitybuild.pcbridge.features.bans.hooks.middleware.LocalBanPreAuthorizationCheck
@@ -18,6 +19,7 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
 import com.projectcitybuild.pcbridge.platform.webserver.WebhookRoute
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionPreAuthorizationCheck
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
+import com.projectcitybuild.pcbridge.runtime.lifecycle.PlayerDataRefreshAction
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
@@ -51,6 +53,7 @@ val bansModule =
         } bind ConnectionPreAuthorizationCheck::class
         factoryOf(::BanConnectionMiddleware)
         factoryOf(::BanWebhookListener)
+        factoryOf(::BanRefreshAction) bind PlayerDataRefreshAction::class
         factoryOf(::BanDialogListener)
         factory {
             BanCommand(

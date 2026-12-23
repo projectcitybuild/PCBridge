@@ -139,6 +139,10 @@ During a hot reload, players stay connected:
 - The new engine starts again, for each online player, the work that usually
   starts when a player joins: the end of an OP elevation, and the count of the
   time in each world.
+- The web server does not run during the swap, thus it cannot receive webhooks
+  from PCB. After the swap, the new engine gets the remote configuration and the
+  data of the online players again. A player who PCB banned in that time is
+  kicked.
 - The new engine connects to Discord in the background. Text for Discord is sent
   when the connection is ready.
 - Other data in memory is lost, for example the Discord message that the chat
@@ -276,6 +280,11 @@ If a feature receives a webhook, implement `WebhookRoute` (in
 `platform/web-server`) and bind it in the Koin module of the feature. The web
 server does the authentication. To receive the event, listen to
 `WebhookReceivedEvent`. Also add the path to `WebhookRegistrationTest`.
+
+The server does not receive webhooks during a hot reload. If a webhook changes
+data of an online player that must not be lost, also implement
+`PlayerDataRefreshAction` (in `runtime`) and bind it. The new engine runs it for
+each online player after a hot reload.
 
 #### Database changes
 

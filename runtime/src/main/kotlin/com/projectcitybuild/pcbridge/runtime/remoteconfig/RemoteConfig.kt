@@ -41,6 +41,16 @@ class RemoteConfig(
         return next
     }
 
+    /**
+     * Fetches the configuration again, because an update from PCB was possibly
+     * lost. An update that arrives during the request is newer, thus it stays.
+     */
+    suspend fun refresh() {
+        val before = cached
+        val next = configHttpService.get()
+        if (cached == before) set(next)
+    }
+
     suspend fun set(
         next: RemoteConfigVersion,
         persist: Boolean = true,

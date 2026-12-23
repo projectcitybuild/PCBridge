@@ -13,8 +13,10 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.File
@@ -54,6 +56,25 @@ class RemoteConfigTest {
         assertEquals(first, updated.prev)
         assertEquals(next, updated.next)
         assertEquals(next, remoteConfig.latest)
+    }
+
+    @Test
+    fun `a refresh does not replace an update that arrives during its request`() = runTest {
+        val first = RemoteConfigVersion(1, RemoteConfigKeyValues())
+        val update = RemoteConfigVersion(2, RemoteConfigKeyValues(motd = "updated"))
+        val remoteConfig = remoteConfig()
+        whenever(service.get()).thenReturn(first)
+        remoteConfig.initialize()
+        service.stub {
+            onBlocking { get() } doSuspendableAnswer {
+                remoteConfig.set(update)
+                first
+            }
+        }
+
+        remoteConfig.refresh()
+
+        assertEquals(update, remoteConfig.latest)
     }
 
     @Test
