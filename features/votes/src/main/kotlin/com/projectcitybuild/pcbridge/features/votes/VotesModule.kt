@@ -60,6 +60,7 @@ val votesModule = module {
             logger = plugin.logger,
             onStart = get<VoteProcessor>()::start,
             onStop = get<VoteProcessor>()::stop,
+            socketHandover = get(),
         )
     }
 

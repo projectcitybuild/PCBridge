@@ -7,15 +7,18 @@ import com.projectcitybuild.pcbridge.features.votes.domain.data.Vote
 import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteServer
 import com.projectcitybuild.pcbridge.features.votes.domain.services.VotifierKeyStore
 import com.projectcitybuild.pcbridge.features.votes.domain.services.VotifierProtocol
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ServerSocketHandover
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.BufferedReader
 import java.io.InputStreamReader
+import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -332,6 +335,70 @@ class VoteServerTest {
         return server to receivedVotes
     }
 
+    private class FakeSocketHandover : ServerSocketHandover {
+        private val sockets = mutableMapOf<String, ServerSocket>()
+
+        override fun give(
+            key: String,
+            socket: ServerSocket,
+        ) {
+            sockets[key] = socket
+        }
+
+        override fun take(key: String) = sockets.remove(key)
+    }
+
+    /**
+     * Vote sites usually do not try again. If the port refuses the connection,
+     * the player does not get the reward.
+     */
+    @Test
+    fun `a vote that arrives during a hot reload gets to the next engine`() = runBlocking {
+        val token = "shared-vote-token"
+        val port = availablePort()
+        val dataDirectory = temporaryDirectory.resolve("handover")
+        val handover = FakeSocketHandover()
+        val old = createServer(true, dataDirectory, token, port, socketHandover = handover)
+        val receivedVotes = LinkedBlockingQueue<Vote>()
+        val next = createServer(true, dataDirectory, token, port, receivedVotes, socketHandover = handover)
+        old.start()
+        old.stop(keepSocket = true)
+
+        Socket().use { socket ->
+            socket.soTimeout = 5000
+            socket.connect(InetSocketAddress("127.0.0.1", port), 2000)
+            next.start()
+            val challenge = socket.reader().readLine().split(' ').last()
+            socket.outputStream.write(encodeV2(challenge, token))
+            socket.outputStream.flush()
+
+            assertEquals("ExamplePlayer", receivedVotes.poll(5, TimeUnit.SECONDS)?.username)
+        }
+        next.stop()
+        assertThrows<ConnectException> { Socket("127.0.0.1", port).close() }
+        Unit
+    }
+
+    @Test
+    fun `the next engine uses a new port if the configuration changed`() = runBlocking {
+        val oldPort = availablePort()
+        val dataDirectory = temporaryDirectory.resolve("handover-port")
+        val handover = FakeSocketHandover()
+        val old = createServer(true, dataDirectory, port = oldPort, socketHandover = handover)
+        val next = createServer(true, dataDirectory, socketHandover = handover)
+        old.start()
+        old.stop(keepSocket = true)
+
+        next.start()
+        try {
+            connect(next).use { assertTrue(it.reader().readLine().startsWith("VOTIFIER 2 ")) }
+            assertThrows<ConnectException> { Socket("127.0.0.1", oldPort).close() }
+        } finally {
+            next.stop()
+        }
+        Unit
+    }
+
     private fun createServer(
         enabled: Boolean,
         dataDirectory: Path,
@@ -340,6 +407,7 @@ class VoteServerTest {
         receivedVotes: LinkedBlockingQueue<Vote> = LinkedBlockingQueue(),
         voteHandler: suspend (Vote) -> Unit = { receivedVotes.offer(it) },
         logger: Logger = Logger.getLogger("VoteServerTest").apply { useParentHandlers = false },
+        socketHandover: ServerSocketHandover? = null,
     ) = VoteServer(
         config =
             LocalConfigKeyValues.Votifier(
@@ -351,6 +419,7 @@ class VoteServerTest {
         keyStore = VotifierKeyStore(dataDirectory.resolve("votifier")),
         voteHandler = voteHandler,
         logger = logger,
+        socketHandover = socketHandover,
     )
 
     private fun connect(server: VoteServer): Socket = Socket().apply {

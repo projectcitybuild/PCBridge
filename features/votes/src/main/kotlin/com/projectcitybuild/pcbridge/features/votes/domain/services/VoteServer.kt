@@ -2,9 +2,11 @@ package com.projectcitybuild.pcbridge.features.votes.domain.services
 
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfigKeyValues
 import com.projectcitybuild.pcbridge.features.votes.domain.data.Vote
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ServerSocketHandover
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import java.io.Closeable
 import java.io.DataInputStream
 import java.io.IOException
 import java.io.OutputStream
@@ -30,6 +32,7 @@ class VoteServer(
     private val logger: Logger,
     private val onStart: () -> Unit = {},
     private val onStop: suspend () -> Unit = {},
+    private val socketHandover: ServerSocketHandover? = null,
 ) {
     private val lock = Any()
     private val connections = ConcurrentHashMap.newKeySet<Socket>()
@@ -62,11 +65,18 @@ class VoteServer(
             require(config.port in 1..65535) { "Votifier port must be between 1 and 65535" }
 
             val keyPair = keyStore.loadOrGenerate()
-            val server = ServerSocket()
+            val address = InetSocketAddress(host, config.port)
+            val retained = takeSocket(address)
+            val server = retained ?: ServerSocket()
             var executor: ThreadPoolExecutor? = null
             try {
-                server.reuseAddress = true
-                server.bind(InetSocketAddress(host, config.port))
+                if (retained == null) {
+                    server.reuseAddress = true
+                    server.bind(address)
+                }
+                // The accept thread must find out that the server stops, also if
+                // the socket stays open.
+                server.soTimeout = ACCEPT_POLL_MILLIS
                 val workerPool = ThreadPoolExecutor(
                     CONNECTION_WORKERS,
                     CONNECTION_WORKERS,
@@ -79,7 +89,7 @@ class VoteServer(
                     ThreadPoolExecutor.AbortPolicy(),
                 )
                 executor = workerPool
-                val thread = Thread({ acceptConnections(server, keyPair) }, "PCBridge-Votifier-Accept").apply {
+                val thread = Thread({ acceptConnections(server, keyPair, workerPool) }, "PCBridge-Votifier-Accept").apply {
                     isDaemon = true
                 }
                 onStart()
@@ -118,7 +128,21 @@ class VoteServer(
         }
     }
 
-    suspend fun stop() {
+    /**
+     * Takes the socket of the previous engine, if it has the same [address].
+     */
+    private fun takeSocket(address: InetSocketAddress): ServerSocket? {
+        val socket = socketHandover?.take(SOCKET_KEY) ?: return null
+        if (!socket.isClosed && socket.localSocketAddress == address) return socket
+        closeQuietly(socket)
+        return null
+    }
+
+    /**
+     * @param keepSocket Gives the open socket to the next engine. Vote sites
+     * usually do not try again, thus they must be able to connect at all times.
+     */
+    suspend fun stop(keepSocket: Boolean = false) {
         val (server, accept, executor) =
             synchronized(lock) {
                 if (serverSocket == null && !handlerStarted) return
@@ -134,17 +158,22 @@ class VoteServer(
         withContext(Dispatchers.IO) {
             var shutdownFailure: Throwable? = null
             try {
-                if (server != null) {
-                    try {
-                        server.close()
-                    } catch (_: IOException) {
-                        // The socket may already be closed by the accept loop.
-                    }
+                val handover = socketHandover.takeIf { keepSocket }
+                if (handover == null) server?.let(::closeQuietly)
+                // The accept thread can still accept a connection, thus the
+                // workers stop after it.
+                accept?.join(SHUTDOWN_TIMEOUT_MILLIS)
+                executor?.shutdown()
+                if (handover != null && executor?.awaitTermination(HANDOVER_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS) == false) {
+                    // No engine is active until this function returns. The next
+                    // engine delivers the votes that are in the outbox.
+                    executor.shutdownNow()
                 }
                 connections.toList().forEach(::closeQuietly)
-                executor?.shutdown()
 
-                accept?.join(SHUTDOWN_TIMEOUT_MILLIS)
+                if (server != null && handover != null) {
+                    if (accept?.isAlive == true) closeQuietly(server) else handover.give(SOCKET_KEY, server)
+                }
                 if (executor != null && !executor.awaitTermination(SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
                     executor.shutdownNow()
                     if (!executor.awaitTermination(SHUTDOWN_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
@@ -174,10 +203,13 @@ class VoteServer(
     private fun acceptConnections(
         server: ServerSocket,
         keyPair: KeyPair,
+        executor: ThreadPoolExecutor,
     ) {
-        while (!server.isClosed) {
+        while (serverSocket === server && !server.isClosed) {
             val client = try {
                 server.accept()
+            } catch (_: SocketTimeoutException) {
+                continue
             } catch (failure: SocketException) {
                 if (server.isClosed) return
                 logger.log(Level.WARNING, "Votifier accept failed", failure)
@@ -200,18 +232,12 @@ class VoteServer(
 
             connections.add(client)
             try {
-                val executor = workers
-                if (executor == null) {
-                    connections.remove(client)
-                    closeQuietly(client)
-                } else {
-                    executor.execute {
-                        try {
-                            handleConnection(client, keyPair)
-                        } finally {
-                            connections.remove(client)
-                            closeQuietly(client)
-                        }
+                executor.execute {
+                    try {
+                        handleConnection(client, keyPair)
+                    } finally {
+                        connections.remove(client)
+                        closeQuietly(client)
                     }
                 }
             } catch (_: RejectedExecutionException) {
@@ -281,7 +307,7 @@ class VoteServer(
         }
     }
 
-    private fun closeQuietly(socket: Socket) {
+    private fun closeQuietly(socket: Closeable) {
         try {
             socket.close()
         } catch (_: IOException) {
@@ -297,6 +323,9 @@ class VoteServer(
         const val CONNECTION_QUEUE_SIZE = 32
         const val CONNECTION_TIMEOUT_MILLIS = 5000
         const val SHUTDOWN_TIMEOUT_MILLIS = 5000L
+        const val HANDOVER_TIMEOUT_MILLIS = 1000L
+        const val ACCEPT_POLL_MILLIS = 50
+        const val SOCKET_KEY = "votes.votifier-socket.v1"
         val V2_SUCCESS_RESPONSE = "{\"status\":\"ok\"}\r\n".toByteArray(StandardCharsets.UTF_8)
         val V2_ERROR_RESPONSE =
             "{\"status\":\"error\",\"cause\":\"InvalidVote\",\"error\":\"Invalid vote\"}\r\n"

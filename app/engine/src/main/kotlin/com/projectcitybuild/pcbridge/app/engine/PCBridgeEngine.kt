@@ -24,6 +24,7 @@ class PCBridgeEngine : EngineEntrypoint {
         return try {
             PreparedPCBridge.create(
                 plugin = host.plugin,
+                serverSocketHandover = RetainedServerSockets(host.retainedResources),
                 openTelemetryProvider = openTelemetryProvider,
             )
         } catch (failure: Throwable) {

@@ -12,6 +12,7 @@ import com.projectcitybuild.pcbridge.app.paperplugin.engine.EngineClassLoader
 import com.projectcitybuild.pcbridge.app.paperplugin.engine.EngineConnectionGuard
 import com.projectcitybuild.pcbridge.app.paperplugin.engine.EngineRuntime
 import com.projectcitybuild.pcbridge.app.paperplugin.engine.JarEngineProvider
+import com.projectcitybuild.pcbridge.app.paperplugin.engine.RetainedResourceStore
 import io.papermc.paper.command.brigadier.Commands
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
 import kotlinx.coroutines.CoroutineName
@@ -42,6 +43,7 @@ class Plugin : SuspendingJavaPlugin() {
                 CoroutineName("pcbridge-loader"),
         )
         val plugin = this
+        val retainedResourceStore = RetainedResourceStore(logger)
         var runtimeReference: EngineRuntime? = null
         val connectionGuard = EngineConnectionGuard(
             isEngineActive = { runtimeReference?.isEngineActive ?: false },
@@ -51,6 +53,7 @@ class Plugin : SuspendingJavaPlugin() {
                 directory = dataFolder.toPath().resolve("engine"),
                 host = object : EngineHost {
                     override val plugin: JavaPlugin = plugin
+                    override val retainedResources = retainedResourceStore
                 },
                 parentClassLoader = javaClass.classLoader,
                 logger = logger,
@@ -60,6 +63,7 @@ class Plugin : SuspendingJavaPlugin() {
                 unavailableMessage = LoaderMessages::engineUnavailable,
             ),
             serverHooks = BukkitEngineServerHooks(this, loaderListeners = setOf(connectionGuard)),
+            retainedResources = retainedResourceStore,
             logger = logger,
         )
         runtimeReference = runtime

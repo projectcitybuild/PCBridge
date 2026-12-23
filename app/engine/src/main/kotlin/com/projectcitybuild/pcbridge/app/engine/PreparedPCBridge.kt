@@ -8,12 +8,14 @@ import com.projectcitybuild.pcbridge.core.observability.tracing.OpenTelemetryPro
 import com.projectcitybuild.pcbridge.core.observability.tracing.TracerFactory
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
+import com.projectcitybuild.pcbridge.runtime.lifecycle.ServerSocketHandover
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.KoinApplication
 import org.koin.core.context.GlobalContext.startKoin
 import org.koin.core.context.GlobalContext.stopKoin
+import org.koin.dsl.module
 
 /**
  * The PCBridge services of one engine, from build to shutdown.
@@ -101,9 +103,12 @@ internal class PreparedPCBridge private constructor(
 
         suspend fun create(
             plugin: JavaPlugin,
+            serverSocketHandover: ServerSocketHandover,
             openTelemetryProvider: OpenTelemetryProvider,
         ): PreparedPCBridge {
-            val container = startKoin { modules(pluginModules(plugin, openTelemetryProvider)) }
+            val container = startKoin {
+                modules(pluginModules(plugin, openTelemetryProvider) + module { single { serverSocketHandover } })
+            }
             return try {
                 val koin = container.koin
 

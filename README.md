@@ -146,6 +146,8 @@ During a hot reload, players stay connected:
   from PCB. After the swap, the new engine gets the remote configuration and the
   data of the online players again. A player who PCB banned in that time is
   kicked.
+- The Votifier port stays open during the swap. A vote that arrives in that time
+  waits until the new engine accepts it.
 - The new engine connects to Discord in the background. Text for Discord is sent
   when the connection is ready.
 - Other data in memory is lost, for example the Discord message that the chat

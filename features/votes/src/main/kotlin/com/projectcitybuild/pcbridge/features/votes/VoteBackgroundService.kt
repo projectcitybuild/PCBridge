@@ -17,5 +17,5 @@ class VoteBackgroundService(
 
     override suspend fun start(reason: StartReason) = voteServer.start()
 
-    override suspend fun stop(reason: ShutdownReason) = voteServer.stop()
+    override suspend fun stop(reason: ShutdownReason) = voteServer.stop(keepSocket = reason == ShutdownReason.ENGINE_SWAP)
 }

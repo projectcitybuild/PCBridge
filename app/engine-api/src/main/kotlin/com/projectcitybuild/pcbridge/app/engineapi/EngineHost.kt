@@ -11,4 +11,6 @@ interface EngineHost {
      * with this plugin. The loader removes them when it unloads the engine.
      */
     val plugin: JavaPlugin
+
+    val retainedResources: RetainedResources
 }

@@ -129,10 +129,12 @@ class EngineRuntimeTest {
         unavailableMessage = { Component.text("unavailable") },
     )
     private val timeSource = TestTimeSource()
+    private val retainedResources = RetainedResourceStore(Logger.getAnonymousLogger())
     private val runtime = EngineRuntime(
         provider = provider,
         mirror = mirror,
         serverHooks = FakeHooks(),
+        retainedResources = retainedResources,
         logger = Logger.getAnonymousLogger().apply { useParentHandlers = false },
         timeSource = timeSource,
     )
@@ -203,6 +205,28 @@ class EngineRuntimeTest {
         events.clear()
         dispatcher.execute("ping", source)
         assertEquals(listOf("v2:ping"), events)
+    }
+
+    /**
+     * A resource that stays open after the swap, for example a port, would
+     * accept clients that no engine answers.
+     */
+    @Test
+    fun `hot reload closes a resource of the old engine only if the new engine does not take it`() = runTest {
+        val closed = mutableListOf<String>()
+        enableWith(
+            FakeEngine(
+                "v1",
+                whileStopping = {
+                    listOf("taken", "unused").forEach { retainedResources.retain(it) { closed.add(it) } }
+                },
+            ),
+        )
+        provider.newest.add { FakeEngine("v2", whileStarting = { retainedResources.take("taken") }) }
+
+        runtime.hotReload()
+
+        assertEquals(listOf("unused"), closed)
     }
 
     @Test

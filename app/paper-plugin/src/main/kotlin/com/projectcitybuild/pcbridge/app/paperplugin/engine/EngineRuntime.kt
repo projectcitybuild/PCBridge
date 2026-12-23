@@ -26,6 +26,7 @@ class EngineRuntime(
     private val provider: EngineProvider,
     private val mirror: CommandMirror,
     private val serverHooks: EngineServerHooks,
+    private val retainedResources: RetainedResourceStore,
     private val logger: Logger,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
@@ -185,6 +186,7 @@ class EngineRuntime(
             unload(engine)?.let(failures::add)
             engine.deleteFiles()
         }
+        retainedResources.closeAll()
 
         val first = failures.firstOrNull() ?: return
         failures.drop(1).forEach(first::addSuppressed)
@@ -206,6 +208,8 @@ class EngineRuntime(
         try {
             return replace(previous, candidate, interruptionStart)
         } finally {
+            // The active engine took the resources that it uses.
+            retainedResources.closeAll()
             // Unload the old engine last. After an engine stops, its cancelled
             // coroutines and its library threads can still load classes.
             previous?.let(::release)
