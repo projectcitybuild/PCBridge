@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.core.observability.tracing
 
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
+import io.opentelemetry.context.internal.shaded.WeakConcurrentMap
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk
 
@@ -31,6 +32,33 @@ class OpenTelemetryProvider : AutoCloseable {
      * Stops the SDK. Call this when the engine that owns this provider unloads.
      */
     override fun close() {
-        otel.openTelemetrySdk.close()
+        try {
+            otel.openTelemetrySdk.close()
+        } finally {
+            stopSentrySpanCleaner()
+        }
+    }
+
+    /**
+     * Stops the thread that removes unused spans from the span storage of Sentry.
+     *
+     * Sentry starts this thread with the SDK, but has no function to stop it. The
+     * thread keeps the engine in memory after a hot reload. Each engine has its
+     * own copy of the storage, thus this does not affect the next engine.
+     */
+    private fun stopSentrySpanCleaner() {
+        try {
+            // This class is not on the compile classpath.
+            val storageClass = Class.forName("io.sentry.opentelemetry.SentryWeakSpanStorage")
+            val storage = storageClass.getMethod("getInstance").invoke(null)
+            val spans = storageClass
+                .getDeclaredField("sentrySpans")
+                .apply { isAccessible = true }
+                .get(storage) as WeakConcurrentMap<*, *>
+            spans.cleanerThread.interrupt()
+        } catch (failure: ReflectiveOperationException) {
+            // A different version of Sentry can have a different field.
+            logSync.warn(failure) { "Could not stop the span cleaner of Sentry. The engine can stay in memory after a hot reload." }
+        }
     }
 }
