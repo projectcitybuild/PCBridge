@@ -50,7 +50,7 @@ class TeleportCommandArgsTest {
                 back = TeleportBackCommand(plugin, server, application),
                 accept = TeleportAcceptCommand(plugin, server, application),
                 deny = TeleportDenyCommand(plugin, server, application),
-                cancel = TeleportCancelCommand(plugin, application),
+                cancel = TeleportCancelCommand(plugin, server, application),
             ).literal(),
         )
         root.addChild(

@@ -26,6 +26,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.util.UUID
 
 class TeleportLegacyCommandsTest {
     private val player = mock<Player>().also {
@@ -73,7 +74,7 @@ class TeleportLegacyCommandsTest {
                 back = TeleportBackCommand(plugin, server, application),
                 accept = TeleportAcceptCommand(plugin, server, application),
                 deny = TeleportDenyCommand(plugin, server, application),
-                cancel = TeleportCancelCommand(plugin, application),
+                cancel = TeleportCancelCommand(plugin, server, application),
             ).literal(),
         )
         commands.forEach { root.addChild(it.literal()) }
@@ -144,6 +145,18 @@ class TeleportLegacyCommandsTest {
         runBlocking {
             verify(application, times(2)).to(operator, player, TeleportFlags())
         }
+    }
+
+    @Test
+    fun `tp cancel ends all requests or only the request to one player`() {
+        val playerId = UUID.randomUUID()
+        whenever(player.uniqueId).thenReturn(playerId)
+
+        executeCommand("tp cancel")
+        executeCommand("tp cancel Notch")
+
+        verify(application).cancel(operator)
+        verify(application).cancel(operator, playerId)
     }
 
     @Test
