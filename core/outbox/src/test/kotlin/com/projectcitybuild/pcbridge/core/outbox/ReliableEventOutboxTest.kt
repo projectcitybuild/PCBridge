@@ -336,7 +336,7 @@ class ReliableEventOutboxTest {
     }
 
     @Test
-    fun `shutdown stops an active delivery and the next instance delivers the event`() = runBlocking {
+    fun `shutdown stops an active delivery and the next instance delivers the event before the lease expires`() = runBlocking {
         val event = event()
         val enteredHandler = CompletableDeferred<Unit>()
         val handlerStopped = AtomicBoolean(false)
@@ -352,8 +352,7 @@ class ReliableEventOutboxTest {
         whileRunning(interrupted) { enteredHandler.await() }
 
         assertTrue(handlerStopped.get())
-        assertEquals(OutboxStatus.IN_FLIGHT, status(event))
-        clock.advance(LEASE.toMillis())
+        clock.advance(2_000)
 
         whileRunning(outbox { OutboxDelivery.Delivered }) { awaitStatus(event, OutboxStatus.DELIVERED) }
     }

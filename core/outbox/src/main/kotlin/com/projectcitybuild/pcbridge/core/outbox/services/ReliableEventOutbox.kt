@@ -11,7 +11,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -20,6 +22,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
 import java.util.UUID
@@ -158,7 +161,12 @@ class ReliableEventOutbox(
         } catch (cancellation: CancellationException) {
             // The handler can cause this exception, for example with its own
             // timeout. Only a cancellation of the outbox must stop the worker.
-            currentCoroutineContext().ensureActive()
+            if (!currentCoroutineContext().isActive) {
+                // After a timeout of an immediate delivery, the API possibly
+                // still works on the event. Then wait for the lease to expire.
+                if (cancellation !is TimeoutCancellationException) releaseInterrupted(event, leaseToken)
+                throw cancellation
+            }
             OutboxDelivery.Retryable(cancellation.message ?: "Event delivery was cancelled")
         } catch (failure: Exception) {
             OutboxDelivery.Retryable(
@@ -185,6 +193,21 @@ class ReliableEventOutbox(
             is OutboxDelivery.Retryable -> {
                 scheduleRetry(event, leaseToken, delivery.error, delivery.retryAfter)
             }
+        }
+    }
+
+    /**
+     * Ends the lease of an event whose delivery was cancelled. Without this, the
+     * next engine cannot deliver the event until the lease expires.
+     */
+    private suspend fun releaseInterrupted(
+        event: OutboxEvent,
+        leaseToken: UUID,
+    ) = withContext(NonCancellable) {
+        try {
+            scheduleRetry(event, leaseToken, "Event delivery was interrupted")
+        } catch (failure: Exception) {
+            logger.log(Level.WARNING, "Could not release outbox event ${event.id}. It waits for its lease to expire.", failure)
         }
     }
 
