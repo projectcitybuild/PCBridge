@@ -26,7 +26,7 @@ class HotReloadActionRegistrationTest {
     @Test
     fun `the modules of the engine bind the join work that needs a session`() {
         assertEquals(
-            setOf("OpElevationResumeAction", "FlaggedConnectionJoinListener"),
+            setOf("OpElevationResumeAction", "FlaggedConnectionJoinListener", "NicknameListener"),
             actionsOf(LateAuthorizationAction::class),
         )
     }

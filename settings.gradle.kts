@@ -54,6 +54,7 @@ include(
     "features:mail",
     "features:maintenance",
     "features:moderate",
+    "features:nickname",
     "features:onboarding",
     "features:outbox",
     "features:pim",

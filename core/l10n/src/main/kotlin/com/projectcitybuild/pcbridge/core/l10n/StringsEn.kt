@@ -13,6 +13,7 @@ class StringsEn {
     val builds = BuildsStrings()
     val homes = HomesStrings()
     val mail = MailStrings()
+    val nickname = NicknameStrings()
     val warps = WarpsStrings()
     val bans = BansStrings()
     val outbox = OutboxStrings()

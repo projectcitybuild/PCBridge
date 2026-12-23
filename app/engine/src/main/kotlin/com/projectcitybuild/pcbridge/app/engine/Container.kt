@@ -40,6 +40,7 @@ import com.projectcitybuild.pcbridge.features.homes.homesModule
 import com.projectcitybuild.pcbridge.features.mail.mailModule
 import com.projectcitybuild.pcbridge.features.maintenance.maintenanceModule
 import com.projectcitybuild.pcbridge.features.moderate.moderateModule
+import com.projectcitybuild.pcbridge.features.nickname.nicknameModule
 import com.projectcitybuild.pcbridge.features.onboarding.onboardingModule
 import com.projectcitybuild.pcbridge.features.outbox.outboxModule
 import com.projectcitybuild.pcbridge.features.pim.pimModule
@@ -202,6 +203,7 @@ private val featureModules =
         mailModule,
         maintenanceModule,
         moderateModule,
+        nicknameModule,
         onboardingModule,
         outboxModule,
         pimModule,

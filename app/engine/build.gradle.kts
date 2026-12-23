@@ -91,6 +91,7 @@ dependencies {
     implementation(project(":features:mail"))
     implementation(project(":features:maintenance"))
     implementation(project(":features:moderate"))
+    implementation(project(":features:nickname"))
     implementation(project(":features:onboarding"))
     implementation(project(":features:outbox"))
     implementation(project(":features:pim"))

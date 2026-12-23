@@ -147,6 +147,24 @@ class SessionHandoverTest {
     }
 
     @Test
+    fun `a nickname survives the handover`() = runTest {
+        val uuid = UUID.randomUUID()
+        val session = validSession.copy(
+            synced = PlayerSyncedState.Valid(player = PlayerProfile(id = 7, nickname = "Builder")),
+        )
+        val oldStore = SessionStore()
+        oldStore.mutate { it.copy(players = mapOf(uuid to session)) }
+        val player = mock<Player>()
+        whenever(player.uniqueId).thenReturn(uuid)
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        val newStore = SessionStore()
+
+        handover(newStore).restoreAndResume(handover(oldStore).export())
+
+        assertEquals(session, newStore.state.players[uuid])
+    }
+
+    @Test
     fun `unavailable synced state survives the handover`() = runTest {
         val uuid = UUID.randomUUID()
         val session = PlayerSession(

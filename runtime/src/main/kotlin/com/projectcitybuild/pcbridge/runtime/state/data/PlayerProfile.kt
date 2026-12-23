@@ -7,12 +7,14 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
  * player did not connect before.
  * @param connectionFlagged True if staff must get an alert when the player
  * connects.
+ * @param nickname The name to show in place of the username, or null.
  */
 data class PlayerProfile(
     val id: Int,
     val lastSeenAt: String? = null,
     val connectionFlagged: Boolean = false,
     val teleportMode: TeleportMode = TeleportMode.REQUEST,
+    val nickname: String? = null,
 )
 
 fun MinecraftPlayer.toDomain() = PlayerProfile(
@@ -20,4 +22,5 @@ fun MinecraftPlayer.toDomain() = PlayerProfile(
     lastSeenAt = lastSeenAt,
     connectionFlagged = connectionFlagged,
     teleportMode = teleportMode.toDomain(),
+    nickname = nickname,
 )

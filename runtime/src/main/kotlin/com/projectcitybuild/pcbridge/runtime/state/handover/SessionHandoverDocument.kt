@@ -91,12 +91,14 @@ internal data class ProfileRecord(
     // Not optional: a missing value must not hide a flagged player.
     val connectionFlagged: Boolean,
     val teleportMode: TeleportMode,
+    val nickname: String? = null,
 ) {
     fun toDomain() = PlayerProfile(
         id = id,
         lastSeenAt = lastSeenAt,
         connectionFlagged = connectionFlagged,
         teleportMode = teleportMode,
+        nickname = nickname,
     )
 
     companion object {
@@ -105,6 +107,7 @@ internal data class ProfileRecord(
             lastSeenAt = profile.lastSeenAt,
             connectionFlagged = profile.connectionFlagged,
             teleportMode = profile.teleportMode,
+            nickname = profile.nickname,
         )
     }
 }
