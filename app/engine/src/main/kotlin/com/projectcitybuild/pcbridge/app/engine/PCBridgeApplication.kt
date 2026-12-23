@@ -5,12 +5,12 @@ import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
+import com.projectcitybuild.pcbridge.features.discordbridge.DiscordBridgeLifecycle
 import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
 import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteServer
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
 import com.projectcitybuild.pcbridge.runtime.connection.OnlinePlayersReporter
-import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeLifecycle
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
@@ -273,7 +273,7 @@ class PCBridgeApplication(
         reason: ShutdownReason,
     ) {
         val actions = try {
-            shutdownActions()
+            shutdownActions().sortedBy { it.priority }
         } catch (failure: Throwable) {
             failures.add(failure)
             return

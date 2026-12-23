@@ -50,6 +50,7 @@ include(
     "features:audit",
     "features:chat-formatting",
     "features:config",
+    "features:discord-bridge",
     "features:gameplay",
     "features:homes",
     "features:mail",

@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.runtime.discord
+package com.projectcitybuild.pcbridge.features.discordbridge
 
 import org.apache.logging.log4j.core.LogEvent
 import org.apache.logging.log4j.core.Logger
@@ -57,7 +57,7 @@ internal class DiscordConsoleAppender(
 
     private fun isBridgeLogger(name: String): Boolean = name.startsWith("net.dv8tion.") ||
         name.startsWith("okhttp3.") ||
-        name.startsWith("com.projectcitybuild.pcbridge.runtime.discord.")
+        name.startsWith("com.projectcitybuild.pcbridge.features.discordbridge.")
 
     private companion object {
         val TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")

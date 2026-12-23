@@ -35,6 +35,8 @@ import com.projectcitybuild.pcbridge.features.builds.buildsModule
 import com.projectcitybuild.pcbridge.features.chatbadge.chatBadgeModule
 import com.projectcitybuild.pcbridge.features.chatformatting.chatFormattingModule
 import com.projectcitybuild.pcbridge.features.config.configModule
+import com.projectcitybuild.pcbridge.features.discordbridge.DiscordBridgeLifecycle
+import com.projectcitybuild.pcbridge.features.discordbridge.discordBridgeModule
 import com.projectcitybuild.pcbridge.features.gameplay.gameplayModule
 import com.projectcitybuild.pcbridge.features.homes.homesModule
 import com.projectcitybuild.pcbridge.features.mail.mailModule
@@ -72,7 +74,6 @@ import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
 import com.projectcitybuild.pcbridge.platform.webserver.data.HttpServerConfig
 import com.projectcitybuild.pcbridge.runtime.cooldowns.Cooldown
-import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeLifecycle
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
@@ -186,6 +187,7 @@ private val featureModules =
         auditModule,
         chatFormattingModule,
         configModule,
+        discordBridgeModule,
         gameplayModule,
         homesModule,
         mailModule,

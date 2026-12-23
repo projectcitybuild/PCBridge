@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.runtime.discord
+package com.projectcitybuild.pcbridge.features.discordbridge
 
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener

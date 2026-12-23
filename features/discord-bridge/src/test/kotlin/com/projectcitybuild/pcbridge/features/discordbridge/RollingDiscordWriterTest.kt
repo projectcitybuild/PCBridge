@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.runtime.discord
+package com.projectcitybuild.pcbridge.features.discordbridge
 
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout

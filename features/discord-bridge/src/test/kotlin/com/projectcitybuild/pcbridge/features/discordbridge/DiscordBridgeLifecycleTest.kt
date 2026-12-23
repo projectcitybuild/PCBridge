@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.runtime.discord
+package com.projectcitybuild.pcbridge.features.discordbridge
 
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig

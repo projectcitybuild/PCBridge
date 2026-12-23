@@ -4,12 +4,12 @@ import com.projectcitybuild.pcbridge.core.discord.DiscordSend
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
+import com.projectcitybuild.pcbridge.features.discordbridge.DiscordBridgeLifecycle
 import com.projectcitybuild.pcbridge.features.stats.domain.StatsCollector
 import com.projectcitybuild.pcbridge.features.votes.domain.services.VoteServer
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
 import com.projectcitybuild.pcbridge.runtime.connection.OnlinePlayersReporter
-import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeLifecycle
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
@@ -205,6 +205,28 @@ class PCBridgeApplicationTest {
 
         assertEquals(failure.message, thrown?.message)
         assertEquals(listOf("other action", "listeners"), shutdownOrder)
+    }
+
+    @Test
+    fun `shutdown actions run in the order of their priority`() = runTest {
+        val order = mutableListOf<String>()
+
+        fun action(
+            name: String,
+            actionPriority: Int,
+        ) = object : ShutdownAction {
+            override val priority = actionPriority
+
+            override suspend fun onShutdown(reason: ShutdownReason) {
+                order += name
+            }
+        }
+        val f = fixtures(shutdownActions = { listOf(action("last", 1_000), ShutdownAction { order += "default" }) })
+        f.application.start()
+
+        f.application.stop()
+
+        assertEquals(listOf("default", "last"), order)
     }
 
     @Test

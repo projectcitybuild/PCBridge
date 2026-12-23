@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.runtime
 
 import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
+import com.projectcitybuild.pcbridge.runtime.chat.ChatForwarder
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.chat.listeners.AsyncChatListener
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionAuthorizer
@@ -12,9 +13,6 @@ import com.projectcitybuild.pcbridge.runtime.connection.listeners.EndConnectionL
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.PlayerStateListener
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.StartConnectionListener
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMiddlewareChain
-import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeLifecycle
-import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeService
-import com.projectcitybuild.pcbridge.runtime.discord.DiscordPlayerEventListener
 import com.projectcitybuild.pcbridge.runtime.exceptions.listeners.CoroutineExceptionListener
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
@@ -50,8 +48,6 @@ val runtimeModule =
         singleOf(::TabRenderer)
         singleOf(::PaperFeatureRegistrar)
         singleOf(::PaperIntegrationRegistrar)
-        singleOf(::DiscordBridgeService)
-        singleOf(::DiscordBridgeLifecycle) bind ShutdownAction::class
 
         factoryOf(::PlayerStateListener)
         singleOf(::ConnectionLifecycleService) bind ShutdownAction::class
@@ -95,8 +91,12 @@ val runtimeModule =
                 minecraftDispatcher = { get<JavaPlugin>().minecraftDispatcher },
             )
         }
-        factoryOf(::AsyncChatListener)
-        factoryOf(::DiscordPlayerEventListener)
+        factory {
+            AsyncChatListener(
+                decorators = get(),
+                forwarders = getAll<ChatForwarder>(),
+            )
+        }
         factoryOf(::ServerListPingListener)
         factoryOf(::TabListeners)
         factoryOf(::MaxPlayerCountPlaceholder)

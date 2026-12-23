@@ -1,8 +1,9 @@
-package com.projectcitybuild.pcbridge.runtime.discord
+package com.projectcitybuild.pcbridge.features.discordbridge
 
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
+import com.projectcitybuild.pcbridge.runtime.chat.ChatForwarder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -23,7 +24,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class DiscordBridgeService(
     private val localConfig: LocalConfig,
-) {
+) : ChatForwarder {
     @Volatile
     private var stopped = false
 
@@ -126,7 +127,7 @@ class DiscordBridgeService(
         chatChannel?.let { sendLifecycleMessage(it, l10n.discord.serverStopped) }
     }
 
-    fun forwardChat(
+    override fun forwardChat(
         displayName: String,
         message: String,
     ) {

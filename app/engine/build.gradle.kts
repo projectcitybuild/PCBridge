@@ -87,6 +87,7 @@ dependencies {
     implementation(project(":features:audit"))
     implementation(project(":features:chat-formatting"))
     implementation(project(":features:config"))
+    implementation(project(":features:discord-bridge"))
     implementation(project(":features:gameplay"))
     implementation(project(":features:homes"))
     implementation(project(":features:mail"))

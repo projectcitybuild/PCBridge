@@ -1,9 +1,9 @@
 package com.projectcitybuild.pcbridge.runtime.chat.listeners
 
+import com.projectcitybuild.pcbridge.runtime.chat.ChatForwarder
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatMessage
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatSender
-import com.projectcitybuild.pcbridge.runtime.discord.DiscordBridgeService
 import io.papermc.paper.chat.ChatRenderer
 import io.papermc.paper.event.player.AsyncChatEvent
 import kotlinx.coroutines.runBlocking
@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class AsyncChatListener(
     private val decorators: ChatDecoratorChain,
-    private val discordBridge: DiscordBridgeService,
+    private val forwarders: List<ChatForwarder>,
 ) : Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onChat(event: AsyncChatEvent) {
@@ -37,7 +37,7 @@ class AsyncChatListener(
                     source,
                     sourceDisplayName,
                     message,
-                    forwardToDiscord = forwarded.compareAndSet(false, true),
+                    forward = forwarded.compareAndSet(false, true),
                 )
             },
         )
@@ -47,7 +47,7 @@ class AsyncChatListener(
         source: Player,
         sourceDisplayName: Component,
         message: Component,
-        forwardToDiscord: Boolean,
+        forward: Boolean,
     ): Component = runBlocking {
         val chatSender = decorators.pipe(
             ChatSender(source, sourceDisplayName),
@@ -55,11 +55,10 @@ class AsyncChatListener(
         val chatMessage = decorators.pipe(
             ChatMessage(source, message),
         )
-        if (forwardToDiscord) {
-            discordBridge.forwardChat(
-                displayName = PlainTextComponentSerializer.plainText().serialize(chatSender.sourceDisplayName),
-                message = PlainTextComponentSerializer.plainText().serialize(chatMessage.message),
-            )
+        if (forward) {
+            val displayName = PlainTextComponentSerializer.plainText().serialize(chatSender.sourceDisplayName)
+            val text = PlainTextComponentSerializer.plainText().serialize(chatMessage.message)
+            forwarders.forEach { it.forwardChat(displayName, text) }
         }
         Component.text().run {
             append(

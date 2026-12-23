@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.runtime.discord
+package com.projectcitybuild.pcbridge.features.discordbridge
 
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
@@ -11,6 +11,10 @@ class DiscordBridgeLifecycle internal constructor(
     private val discordBridge: DiscordBridgeService,
     private val playerEventListener: DiscordPlayerEventListener,
 ) : ShutdownAction {
+    // Run last. The console channel then gets the logs of the other actions, and
+    // a slow connection to Discord does not delay them.
+    override val priority = 1_000
+
     private var listenerRegistered = false
 
     /**
