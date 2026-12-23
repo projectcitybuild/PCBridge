@@ -1,56 +1,175 @@
-name: Create release
+name: Release
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - release
+    inputs:
+      hot_swap:
+        description: Hot-swap the engine after the upload. If off, the next server restart loads it.
+        type: boolean
+        default: true
 
+# Do not cancel a release that runs: it can be in the middle of an upload.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Install Java
         uses: ./.github/actions/setup-java
 
-      - name: Get version from build.gradle.kts
-        id: plugin_version
-        working-directory: app/paper-plugin
+      # YYYY.MM.DD+BUILD.gitsha, for example 2026.01.31+57.1a2b3c4d. The date is in UTC.
+      - name: Make the version
+        id: version
         run: |
-          version="$(./gradlew properties -q | grep "version:" | awk '{print $2}')"
-          echo "plugin_version=$version" >> $GITHUB_OUTPUT
+          version="$(date -u +%Y.%m.%d)+${GITHUB_RUN_NUMBER}.${GITHUB_SHA::8}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version: \`$version\`" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Build with Gradle
-        run: ./gradlew app:paper-plugin:shadowJar app:engine:shadowJar
+      # Build before the tag is made. Thus a build failure does not leave an empty release.
+      - name: Build the JARs
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./gradlew :app:paper-plugin:shadowJar :app:engine:shadowJar "-PreleaseVersion=$VERSION"
 
-      - name: Upload jar files as artifact
-        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08
-        with:
-          path: |
-            app/paper-plugin/build/release/pcbridge*.jar
-            app/engine/build/release/pcbridge-engine*.jar
-          if-no-files-found: warn
-
-      - name: Create git tag
-        id: tag
+      - name: Create the tag and the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          new_tag="v${{ steps.plugin_version.outputs.plugin_version }}"
-          git tag $new_tag
-          git push origin $new_tag
-          echo "tag=$new_tag" >> "$GITHUB_OUTPUT"
+          gh release create "$VERSION" \
+            "app/paper-plugin/build/release/pcbridge-$VERSION.jar" \
+            "app/engine/build/release/pcbridge-engine-$VERSION.jar" \
+            --target "$GITHUB_SHA" \
+            --title "$VERSION" \
+            --generate-notes \
+            --latest
 
-      - name: Create release
-        uses: softprops/action-gh-release@c062e08bd532815e2082a85e87e3ef29c3e6d191
-        with:
-          tag_name: ${{ steps.tag.outputs.tag }}
-          files: |
-            app/paper-plugin/build/release/pcbridge*.jar
-            app/engine/build/release/pcbridge-engine*.jar
-          fail_on_unmatched_files: true
-          generate_release_notes: true
+  # A separate job, so that a failed upload can run again without a new release.
+  deploy:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - name: Download the JARs from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release download "$VERSION" --pattern '*.jar' --dir jars
+
+      - name: Configure SSH
+        env:
+          SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+          SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT || '22' }}
+          SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          PLUGINS_DIR: ${{ secrets.DEPLOY_PLUGINS_DIR }}
+          HOT_SWAP: ${{ inputs.hot_swap }}
+          HOT_SWAP_COMMAND: ${{ secrets.DEPLOY_HOT_SWAP_COMMAND }}
+        run: |
+          required=(SSH_HOST SSH_USER SSH_KEY SSH_KNOWN_HOSTS PLUGINS_DIR)
+          if [ "$HOT_SWAP" = "true" ]; then
+            required+=(HOT_SWAP_COMMAND)
+          fi
+          for name in "${required[@]}"; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret DEPLOY_$name is not set"
+              exit 1
+            fi
+          done
+
+          install -m 700 -d ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key)
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<CONFIG
+          Host deploy
+            HostName $SSH_HOST
+            Port $SSH_PORT
+            User $SSH_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            BatchMode yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 30
+          CONFIG
+
+      # The JARs go to a temporary directory first, and then move into position.
+      # Thus the server cannot read a JAR that is not complete, and the JAR that
+      # a running server has open does not change.
+      - name: Upload the JARs to the server
+        env:
+          PLUGINS_DIR: ${{ secrets.DEPLOY_PLUGINS_DIR }}
+        run: |
+          upload_dir="$PLUGINS_DIR/PCBridge/.upload"
+
+          # shellcheck disable=SC2029 # The values must expand on the runner.
+          ssh deploy "mkdir -p $(printf '%q' "$upload_dir")"
+          scp jars/*.jar "deploy:$upload_dir/"
+          # shellcheck disable=SC2029
+          ssh deploy "bash -s -- $(printf '%q ' "$PLUGINS_DIR" "$upload_dir" "$VERSION")" <<'REMOTE'
+          set -euo pipefail
+          plugins_dir="$1"
+          upload_dir="$2"
+          version="$3"
+          engine_dir="$plugins_dir/PCBridge/engine"
+          loader_jar="pcbridge-$version.jar"
+          engine_jar="pcbridge-engine-$version.jar"
+
+          mkdir -p "$engine_dir"
+          mv -f "$upload_dir/$engine_jar" "$engine_dir/$engine_jar"
+          mv -f "$upload_dir/$loader_jar" "$plugins_dir/$loader_jar"
+          rm -rf "$upload_dir"
+
+          # Paper must not find two loader JARs when it starts.
+          find "$plugins_dir" -maxdepth 1 -type f -name 'pcbridge-*.jar' ! -name "$loader_jar" -print -delete
+          find "$engine_dir" -maxdepth 1 -type f -name 'pcbridge-engine-*.jar' ! -name "$engine_jar" -print -delete
+          REMOTE
+
+      # The reload command does not return a result. Thus this step reads the
+      # server log. The texts must be the same as in EngineRuntime and HotReloadCommand.
+      - name: Hot-swap the engine
+        if: ${{ inputs.hot_swap }}
+        env:
+          PLUGINS_DIR: ${{ secrets.DEPLOY_PLUGINS_DIR }}
+          HOT_SWAP_COMMAND: ${{ secrets.DEPLOY_HOT_SWAP_COMMAND }}
+        run: |
+          # shellcheck disable=SC2029 # The values must expand on the runner.
+          ssh deploy "bash -s -- $(printf '%q ' "$PLUGINS_DIR" "$VERSION" "$HOT_SWAP_COMMAND")" <<'REMOTE'
+          set -euo pipefail
+          log="$1/../logs/latest.log"
+          version="$2"
+          command="$3"
+
+          offset="$(wc -c < "$log")"
+          bash -c "$command" < /dev/null
+
+          for _ in {1..60}; do
+            sleep 2
+            output="$(tail -c "+$((offset + 1))" "$log")"
+            if grep -F "Engine $version (" <<< "$output" | grep -E 'is active[[:space:]]*$'; then
+              exit 0
+            fi
+            if grep -E 'has a different command tree|Could not load the new engine|did not start|Hot reload failed' <<< "$output"; then
+              echo "::error::The server did not swap to the new engine. The JARs are on the server: restart it to load them, or see the server log."
+              exit 1
+            fi
+          done
+
+          echo "::error::The server log did not show the result of the hot swap in 2 minutes. Make sure that the server runs and that DEPLOY_HOT_SWAP_COMMAND is correct."
+          exit 1
+          REMOTE

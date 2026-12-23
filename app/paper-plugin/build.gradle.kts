@@ -88,12 +88,20 @@ tasks {
     build {
         dependsOn(shadowJar)
     }
+    processResources {
+        val pluginVersion = project.version.toString()
+        inputs.property("version", pluginVersion)
+        filesMatching("paper-plugin.yml") {
+            expand("version" to pluginVersion)
+        }
+    }
     shadowJar {
         // Outputs the JAR to a location specified in the .env file if present.
         //
         // Useful for faster testing, since we can output the JAR directly to the "plugins"
         // folder if you wish to manually boot up a server yourself
         archiveBaseName.set("pcbridge")
+        archiveClassifier.set("")
         destinationDirectory.set(
             File(env.fetchOrNull("BUILD_OUTPUT_DIR") ?: "build/release"),
         )

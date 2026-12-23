@@ -40,7 +40,52 @@ or arguments, you must restart the server to load the new engine instead.
 When hot-swapping, run the `/pcbridge hotreload` command from the console 
 or in the game.
 
+### Making a release
+
+Run the **Release** workflow from the Actions tab on GitHub, or with the GitHub CLI:
+
+```
+gh workflow run release.yml                    # Hot swap
+gh workflow run release.yml -f hot_swap=false  # No hot swap
+```
+
+The workflow does these steps:
+
+1. It builds the two JAR files.
+2. It makes a tag and a GitHub release, and attaches the JAR files. The version
+   is `YYYY.MM.DD+BUILD.gitsha`, for example `2026.01.31+57.1a2b3c4d`. The date is
+   in UTC, and `BUILD` is the run number of the workflow.
+3. It uploads the JAR files to the server through SSH, and deletes the
+   `pcbridge-*.jar` files of older versions from the server.
+
+4. If `hot_swap` is on (the default), it runs `/pcbridge hotreload` on the server,
+   and reads `logs/latest.log` to make sure that the new engine is active. If
+   `hot_swap` is off, the server loads the new version at the next restart.
+
+A hot swap replaces only the engine. A new loader JAR always needs a restart. If the
+commands changed, the server refuses the hot swap and the workflow fails: the new
+JAR files are then on the server, and a restart loads them.
+
+If the upload or the hot swap fails, "Re-run failed jobs" does only these steps
+again, with the same release.
+
+The workflow uses these secrets. Set them in the `production` environment of the
+GitHub repository:
+
+| Secret | Value |
+| --- | --- |
+| `DEPLOY_SSH_HOST` | The host name or IP address of the server |
+| `DEPLOY_SSH_PORT` | The SSH port. Optional, the default is 22 |
+| `DEPLOY_SSH_USER` | The SSH user. It must have a shell and write access to the `plugins` folder |
+| `DEPLOY_SSH_KEY` | The private key of the user, without a passphrase |
+| `DEPLOY_SSH_KNOWN_HOSTS` | The host key of the server, from `ssh-keyscan -p <port> <host>`. Make sure that the key is correct |
+| `DEPLOY_PLUGINS_DIR` | The absolute path of the `plugins` folder on the server |
+| `DEPLOY_HOT_SWAP_COMMAND` | The shell command that sends `pcbridge hotreload` to the server console. For example, for a server in tmux: `tmux send-keys -t minecraft 'pcbridge hotreload' Enter`. Necessary only for a hot swap |
+
 ### Deploying a new version
+
+The release workflow copies the JAR files to the server. Do the copy steps below
+only if you do not use the workflow.
 
 There are two ways to deploy a new engine. Use a hot reload when you can.
 

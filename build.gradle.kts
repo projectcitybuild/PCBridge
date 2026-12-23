@@ -2,7 +2,9 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 val sharedGroup = "com.projectcitybuild.pcbridge"
-val sharedVersion = "7.0.0"
+
+// The release workflow sets this property. Other builds use the default value.
+val sharedVersion = providers.gradleProperty("releaseVersion").getOrElse("7.0.0")
 
 group = sharedGroup
 version = sharedVersion
