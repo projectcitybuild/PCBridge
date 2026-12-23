@@ -10,7 +10,7 @@ import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParserError
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanStore200Response
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanEventStatus
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
 import com.projectcitybuild.pcbridge.features.bans.domain.LocalBanStore
@@ -93,48 +93,33 @@ class BanOutboxHandler(
         return try {
             val response = uuidBanHttpService.createEvent(request)
             // Gson does not obey Kotlin null safety: an unknown status becomes null.
-            val responseStatus: PlayerBanStore200Response.Status? = response.status
+            val responseStatus: PlayerBanEventStatus? = response.status
             if (responseStatus == null) {
                 return OutboxDelivery.PermanentFailure("Ban API response has no valid status")
             }
-            val responseVersion = response.stateVersion
             if (eventStateVersion == null) {
-                if (responseStatus == PlayerBanStore200Response.Status.stale) {
+                return OutboxDelivery.PermanentFailure("Ban API response cannot confirm an unversioned event")
+            }
+            if (responseStatus == PlayerBanEventStatus.stale) {
+                if (response.stateVersion <= eventStateVersion) {
                     return OutboxDelivery.PermanentFailure(
-                        "Ban API stale response cannot confirm an unversioned event",
+                        "Ban API stale response did not report a newer state version",
                     )
                 }
-                val hasBanId = response.id?.let { it > 0 } == true
-                if (event.eventType != EVENT_TYPE ||
-                    (!hasBanId && responseStatus != PlayerBanStore200Response.Status.duplicate)
-                ) {
-                    return OutboxDelivery.PermanentFailure("Legacy ban response did not contain a canonical ban ID")
-                }
-            } else {
-                if (responseVersion == null) {
-                    return OutboxDelivery.PermanentFailure("Ban API response did not confirm the requested state version")
-                }
-                if (responseStatus == PlayerBanStore200Response.Status.stale) {
-                    if (responseVersion <= eventStateVersion) {
-                        return OutboxDelivery.PermanentFailure(
-                            "Ban API stale response did not report a newer state version",
-                        )
-                    }
-                    val isBanned = response.isBanned
-                        ?: return OutboxDelivery.PermanentFailure(
-                            "Ban API stale response did not report the current ban state",
-                        )
-                    localBanStore.reconcileStaleState(
-                        eventId = event.id,
-                        stateVersion = eventStateVersion,
-                        isBanned = isBanned,
-                        reconciledAt = clock.instant(),
+                val isBanned = response.isBanned
+                    ?: return OutboxDelivery.PermanentFailure(
+                        "Ban API stale response did not report the current ban state",
                     )
-                    return OutboxDelivery.Delivered
-                }
-                if (responseVersion != eventStateVersion) {
-                    return OutboxDelivery.PermanentFailure("Ban API response did not confirm the requested state version")
-                }
+                localBanStore.reconcileStaleState(
+                    eventId = event.id,
+                    stateVersion = eventStateVersion,
+                    isBanned = isBanned,
+                    reconciledAt = clock.instant(),
+                )
+                return OutboxDelivery.Delivered
+            }
+            if (response.stateVersion != eventStateVersion) {
+                return OutboxDelivery.PermanentFailure("Ban API response did not confirm the requested state version")
             }
             localBanStore.removeAfterRemoteConfirmation(event.id)
             OutboxDelivery.Delivered

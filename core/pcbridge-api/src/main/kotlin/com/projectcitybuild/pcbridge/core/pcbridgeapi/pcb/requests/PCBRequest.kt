@@ -27,10 +27,10 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpIndex200Response
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameIndex200ResponseInner
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpUpdateRequest
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanStore200Response
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanEventResultData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerMailApiData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerOpElevation
@@ -187,7 +187,7 @@ internal interface PCBRequest {
     )
 
     @GET("v3/warps/names")
-    suspend fun getWarpNames(): List<MinecraftWarpNameIndex200ResponseInner>
+    suspend fun getWarpNames(): List<MinecraftWarpNameData>
 
     @GET("v3/builds/names")
     suspend fun getBuildNames(): List<MinecraftBuildNameIndex200ResponseInner>
@@ -313,5 +313,5 @@ internal interface PCBRequest {
     @POST("v3/bans/uuid")
     suspend fun createUuidBan(
         @Body event: PlayerBanStoreRequest,
-    ): PlayerBanStore200Response
+    ): PlayerBanEventResultData
 }

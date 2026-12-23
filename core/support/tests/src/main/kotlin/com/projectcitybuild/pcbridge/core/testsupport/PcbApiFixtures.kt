@@ -104,6 +104,8 @@ fun apiPlayerData(
     account = account,
     player = player,
     elevation = elevation,
+    permissionGroups = emptyList(),
+    permissionNodes = emptyList(),
     social = MinecraftConnectionSocialData(
         blockedUuids = emptyList(),
         incomingFriendRequests = 0,

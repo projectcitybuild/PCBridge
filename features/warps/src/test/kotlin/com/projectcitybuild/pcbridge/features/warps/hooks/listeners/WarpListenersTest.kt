@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.features.warps.hooks.listeners
 
 import com.projectcitybuild.pcbridge.core.l10n.l10n
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameIndex200ResponseInner
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameData
 import com.projectcitybuild.pcbridge.features.warps.domain.data.WarpName
 import com.projectcitybuild.pcbridge.features.warps.domain.repositories.WarpRepository
 import com.projectcitybuild.pcbridge.features.warps.hooks.dialogs.WarpRenameDialog
@@ -137,8 +137,8 @@ class WarpWebhookListenerTest {
     @Test
     fun `replaces cached warp names after a warp sync webhook`() {
         val names = listOf(
-            MinecraftWarpNameIndex200ResponseInner(1, "Market"),
-            MinecraftWarpNameIndex200ResponseInner(2, "Spawn"),
+            MinecraftWarpNameData(1, "Market"),
+            MinecraftWarpNameData(2, "Spawn"),
         )
 
         listener.onWarpsUpdated(WebhookReceivedEvent(WebhookEvent.SyncWarps(names)))

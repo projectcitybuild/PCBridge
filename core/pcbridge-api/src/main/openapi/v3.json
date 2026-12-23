@@ -564,6 +564,18 @@
                                     },
                                     "name": {
                                         "type": "string"
+                                    },
+                                    "description": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    },
+                                    "lore": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -934,213 +946,7 @@
                         "content": {
                             "application\/json": {
                                 "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "id": {
-                                            "type": [
-                                                "integer",
-                                                "null"
-                                            ]
-                                        },
-                                        "config": {
-                                            "type": [
-                                                "object",
-                                                "null"
-                                            ],
-                                            "properties": {
-                                                "localization": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "time_zone": {
-                                                            "type": "string"
-                                                        },
-                                                        "locale": {
-                                                            "type": "string"
-                                                        }
-                                                    }
-                                                },
-                                                "chat": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "badge_icon": {
-                                                            "type": "string"
-                                                        },
-                                                        "staff_channel": {
-                                                            "type": "string"
-                                                        }
-                                                    }
-                                                },
-                                                "warps": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "items_per_page": {
-                                                            "type": "integer"
-                                                        }
-                                                    }
-                                                },
-                                                "integrations": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "dynmap_warp_icon_name": {
-                                                            "type": "string"
-                                                        },
-                                                        "dynmap_spawn_icon_name": {
-                                                            "type": "string"
-                                                        }
-                                                    }
-                                                },
-                                                "announcements": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "interval_in_mins": {
-                                                            "type": "integer"
-                                                        },
-                                                        "messages": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "type": "string"
-                                                            }
-                                                        }
-                                                    }
-                                                },
-                                                "messages": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "join": {
-                                                            "type": "string"
-                                                        },
-                                                        "leave": {
-                                                            "type": "string"
-                                                        },
-                                                        "first_time_join": {
-                                                            "type": "string"
-                                                        },
-                                                        "welcome": {
-                                                            "type": "string"
-                                                        }
-                                                    }
-                                                },
-                                                "motd": {
-                                                    "type": "string"
-                                                },
-                                                "tab": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "header": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "type": "string"
-                                                            }
-                                                        },
-                                                        "footer": {
-                                                            "type": "array",
-                                                            "items": {
-                                                                "type": "string"
-                                                            }
-                                                        },
-                                                        "player": {
-                                                            "type": "string"
-                                                        },
-                                                        "player_column_length": {
-                                                            "type": "integer"
-                                                        }
-                                                    }
-                                                },
-                                                "server_links": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "website": {
-                                                            "type": "string"
-                                                        },
-                                                        "custom": {
-                                                            "type": "object",
-                                                            "additionalProperties": {
-                                                                "type": "string"
-                                                            }
-                                                        }
-                                                    }
-                                                },
-                                                "hub": {
-                                                    "type": [
-                                                        "object",
-                                                        "null"
-                                                    ],
-                                                    "properties": {
-                                                        "world_id": {
-                                                            "type": "string"
-                                                        },
-                                                        "x": {
-                                                            "type": "number"
-                                                        },
-                                                        "y": {
-                                                            "type": "number"
-                                                        },
-                                                        "z": {
-                                                            "type": "number"
-                                                        },
-                                                        "yaw": {
-                                                            "type": "number"
-                                                        },
-                                                        "pitch": {
-                                                            "type": "number"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "world_id",
-                                                        "x",
-                                                        "y",
-                                                        "z",
-                                                        "yaw",
-                                                        "pitch"
-                                                    ]
-                                                },
-                                                "emojis": {
-                                                    "type": "object",
-                                                    "additionalProperties": {
-                                                        "type": "string"
-                                                    }
-                                                },
-                                                "manage_base_url": {
-                                                    "type": "string"
-                                                },
-                                                "stat_collection_interval_seconds": {
-                                                    "type": "integer"
-                                                }
-                                            }
-                                        },
-                                        "version": {
-                                            "type": [
-                                                "integer",
-                                                "null"
-                                            ]
-                                        },
-                                        "created_at": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "updated_at": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "deleted_at": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "id",
-                                        "config",
-                                        "version",
-                                        "created_at",
-                                        "updated_at",
-                                        "deleted_at"
-                                    ]
+                                    "$ref": "#\/components\/schemas\/MinecraftConfigApiData"
                                 }
                             }
                         }
@@ -2700,11 +2506,32 @@
                                         ]
                                     },
                                     "payload": {
-                                        "type": "array",
-                                        "items": {
-                                            "type": "string"
+                                        "type": "object",
+                                        "properties": {
+                                            "attacker_uuid": {
+                                                "type": "string",
+                                                "format": "uuid"
+                                            },
+                                            "victim_uuid": {
+                                                "type": "string",
+                                                "format": "uuid"
+                                            },
+                                            "weapon": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "killed_at": {
+                                                "type": "string",
+                                                "format": "date-time"
+                                            }
                                         },
-                                        "minItems": 1
+                                        "required": [
+                                            "attacker_uuid",
+                                            "victim_uuid",
+                                            "killed_at"
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -3484,11 +3311,43 @@
                                         ]
                                     },
                                     "payload": {
-                                        "type": "array",
-                                        "items": {
-                                            "type": "string"
+                                        "type": "object",
+                                        "properties": {
+                                            "player_uuid": {
+                                                "type": "string",
+                                                "format": "uuid"
+                                            },
+                                            "username": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "service_name": {
+                                                "type": "string"
+                                            },
+                                            "address": {
+                                                "type": "string"
+                                            },
+                                            "timestamp": {
+                                                "type": "integer",
+                                                "format": "int64",
+                                                "minimum": 0,
+                                                "maximum": 253402300799999
+                                            },
+                                            "additional_data": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            }
                                         },
-                                        "minItems": 1
+                                        "required": [
+                                            "player_uuid",
+                                            "service_name",
+                                            "address",
+                                            "timestamp"
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -3680,39 +3539,7 @@
                     "content": {
                         "application\/json": {
                             "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "name": {
-                                        "type": "string"
-                                    },
-                                    "world": {
-                                        "type": "string"
-                                    },
-                                    "x": {
-                                        "type": "number"
-                                    },
-                                    "y": {
-                                        "type": "number"
-                                    },
-                                    "z": {
-                                        "type": "number"
-                                    },
-                                    "pitch": {
-                                        "type": "number"
-                                    },
-                                    "yaw": {
-                                        "type": "number"
-                                    }
-                                },
-                                "required": [
-                                    "name",
-                                    "world",
-                                    "x",
-                                    "y",
-                                    "z",
-                                    "pitch",
-                                    "yaw"
-                                ]
+                                "$ref": "#\/components\/schemas\/MinecraftWarpStoreRequest"
                             }
                         }
                     }
@@ -3813,39 +3640,7 @@
                     "content": {
                         "application\/json": {
                             "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "name": {
-                                        "type": "string"
-                                    },
-                                    "world": {
-                                        "type": "string"
-                                    },
-                                    "x": {
-                                        "type": "number"
-                                    },
-                                    "y": {
-                                        "type": "number"
-                                    },
-                                    "z": {
-                                        "type": "number"
-                                    },
-                                    "pitch": {
-                                        "type": "number"
-                                    },
-                                    "yaw": {
-                                        "type": "number"
-                                    }
-                                },
-                                "required": [
-                                    "name",
-                                    "world",
-                                    "x",
-                                    "y",
-                                    "z",
-                                    "pitch",
-                                    "yaw"
-                                ]
+                                "$ref": "#\/components\/schemas\/MinecraftWarpUpdateRequest"
                             }
                         }
                     }
@@ -3921,19 +3716,7 @@
                                 "schema": {
                                     "type": "array",
                                     "items": {
-                                        "type": "object",
-                                        "properties": {
-                                            "id": {
-                                                "type": "integer"
-                                            },
-                                            "name": {
-                                                "type": "string"
-                                            }
-                                        },
-                                        "required": [
-                                            "id",
-                                            "name"
-                                        ]
+                                        "$ref": "#\/components\/schemas\/MinecraftWarpNameData"
                                     }
                                 }
                             }
@@ -3968,11 +3751,95 @@
                                         ]
                                     },
                                     "payload": {
-                                        "type": "array",
-                                        "items": {
-                                            "type": "string"
+                                        "type": "object",
+                                        "properties": {
+                                            "banned_uuid": {
+                                                "type": "string",
+                                                "format": "uuid"
+                                            },
+                                            "banned_alias": {
+                                                "type": "string"
+                                            },
+                                            "banner_uuid": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "format": "uuid"
+                                            },
+                                            "banner_alias": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "reason": {
+                                                "type": "string",
+                                                "description": "Required for ban.create events."
+                                            },
+                                            "additional_info": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "expires_at": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "format": "date-time"
+                                            },
+                                            "created_at": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "format": "date-time"
+                                            },
+                                            "unbanned_at": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "format": "date-time",
+                                                "description": "Required for ban.unban events."
+                                            },
+                                            "unbanner_uuid": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "format": "uuid"
+                                            },
+                                            "unbanner_alias": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ]
+                                            },
+                                            "unban_type": {
+                                                "anyOf": [
+                                                    {
+                                                        "description": "Only used by ban.create events.",
+                                                        "$ref": "#\/components\/schemas\/UnbanType"
+                                                    },
+                                                    {
+                                                        "type": "null"
+                                                    }
+                                                ]
+                                            },
+                                            "state_version": {
+                                                "type": "integer",
+                                                "format": "int64",
+                                                "description": "Required for ban.unban events.",
+                                                "minimum": 0
+                                            }
                                         },
-                                        "minItems": 1
+                                        "required": [
+                                            "banned_uuid",
+                                            "banned_alias"
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -3986,11 +3853,11 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "",
+                        "description": "The result of a versioned event. A ban.create event without a state_version returns the ban itself.",
                         "content": {
                             "application\/json": {
                                 "schema": {
-                                    "type": "string"
+                                    "$ref": "#\/components\/schemas\/PlayerBanEventResultData"
                                 }
                             }
                         }
@@ -5082,6 +4949,44 @@
                 ],
                 "title": "GameIPBan"
             },
+            "ItemContentAuditMetadata": {
+                "type": "object",
+                "properties": {
+                    "world_uuid": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "x": {
+                        "type": "number"
+                    },
+                    "y": {
+                        "type": "number"
+                    },
+                    "z": {
+                        "type": "number"
+                    },
+                    "page_count": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "author": {
+                        "type": "string"
+                    },
+                    "item_type": {
+                        "type": "string"
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 127
+                    }
+                },
+                "title": "ItemContentAuditMetadata"
+            },
             "MailCategory": {
                 "type": "string",
                 "enum": [
@@ -5177,6 +5082,371 @@
                 ],
                 "title": "MinecraftBuildData"
             },
+            "MinecraftConfigApiData": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "config": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "properties": {
+                            "localization": {
+                                "type": "object",
+                                "properties": {
+                                    "time_zone": {
+                                        "type": "string"
+                                    },
+                                    "locale": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "chat": {
+                                "type": "object",
+                                "properties": {
+                                    "badge_icon": {
+                                        "type": "string"
+                                    },
+                                    "staff_channel": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "warps": {
+                                "type": "object",
+                                "properties": {
+                                    "items_per_page": {
+                                        "type": "integer"
+                                    }
+                                }
+                            },
+                            "integrations": {
+                                "type": "object",
+                                "properties": {
+                                    "dynmap_warp_icon_name": {
+                                        "type": "string"
+                                    },
+                                    "dynmap_spawn_icon_name": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "announcements": {
+                                "type": "object",
+                                "properties": {
+                                    "interval_in_mins": {
+                                        "type": "integer"
+                                    },
+                                    "messages": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            },
+                            "messages": {
+                                "type": "object",
+                                "properties": {
+                                    "join": {
+                                        "type": "string"
+                                    },
+                                    "leave": {
+                                        "type": "string"
+                                    },
+                                    "first_time_join": {
+                                        "type": "string"
+                                    },
+                                    "welcome": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "motd": {
+                                "type": "string"
+                            },
+                            "tab": {
+                                "type": "object",
+                                "properties": {
+                                    "header": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "footer": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "player": {
+                                        "type": "string"
+                                    },
+                                    "player_column_length": {
+                                        "type": "integer"
+                                    }
+                                }
+                            },
+                            "server_links": {
+                                "type": "object",
+                                "properties": {
+                                    "website": {
+                                        "type": "string"
+                                    },
+                                    "custom": {
+                                        "type": "object",
+                                        "additionalProperties": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            },
+                            "hub": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "properties": {
+                                    "world_id": {
+                                        "type": "string"
+                                    },
+                                    "x": {
+                                        "type": "number"
+                                    },
+                                    "y": {
+                                        "type": "number"
+                                    },
+                                    "z": {
+                                        "type": "number"
+                                    },
+                                    "yaw": {
+                                        "type": "number"
+                                    },
+                                    "pitch": {
+                                        "type": "number"
+                                    }
+                                },
+                                "required": [
+                                    "world_id",
+                                    "x",
+                                    "y",
+                                    "z",
+                                    "yaw",
+                                    "pitch"
+                                ]
+                            },
+                            "emojis": {
+                                "type": "object",
+                                "additionalProperties": {
+                                    "type": "string"
+                                }
+                            },
+                            "manage_base_url": {
+                                "type": "string"
+                            },
+                            "stat_collection_interval_seconds": {
+                                "type": "integer"
+                            },
+                            "watchdog": {
+                                "type": "object",
+                                "properties": {
+                                    "item_integrity": {
+                                        "type": "object",
+                                        "properties": {
+                                            "invalid_potion_base_type": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "enabled": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "severity": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "invalid_potion_effect": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "enabled": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "severity": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "invalid_potion_material": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "enabled": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "severity": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "invalid_material": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "enabled": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "severity": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "invalid_durability": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "enabled": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "severity": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "invalid_attribute_modifier": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "enabled": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "severity": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "stack_size_out_of_range": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "enabled": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "severity": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "enchantment_level_out_of_range": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "enabled": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "severity": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "excessive_potion_effect": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "enabled": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "severity": {
+                                                        "type": "string"
+                                                    },
+                                                    "max_amplifier": {
+                                                        "type": "integer"
+                                                    },
+                                                    "max_duration_ticks": {
+                                                        "type": "integer"
+                                                    },
+                                                    "max_custom_effects": {
+                                                        "type": "integer"
+                                                    },
+                                                    "max_total_effects": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "incompatible_potion_effects": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "enabled": {
+                                                        "type": "boolean"
+                                                    },
+                                                    "severity": {
+                                                        "type": "string"
+                                                    },
+                                                    "forbidden_pairs": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "first": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "second": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "version": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "deleted_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "config",
+                    "version",
+                    "created_at",
+                    "updated_at",
+                    "deleted_at"
+                ],
+                "title": "MinecraftConfigApiData"
+            },
             "MinecraftConnectionAuthData": {
                 "type": "object",
                 "properties": {
@@ -5253,6 +5523,44 @@
                 ],
                 "title": "MinecraftConnectionBansData"
             },
+            "MinecraftConnectionPermissionGroupData": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "name",
+                    "expires_at"
+                ],
+                "title": "MinecraftConnectionPermissionGroupData"
+            },
+            "MinecraftConnectionPermissionNodeData": {
+                "type": "object",
+                "properties": {
+                    "node": {
+                        "type": "string"
+                    },
+                    "expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "node",
+                    "expires_at"
+                ],
+                "title": "MinecraftConnectionPermissionNodeData"
+            },
             "MinecraftConnectionPlayerData": {
                 "type": "object",
                 "properties": {
@@ -5266,6 +5574,18 @@
                         "type": "array",
                         "items": {
                             "$ref": "#\/components\/schemas\/MinecraftConnectionBadgeData"
+                        }
+                    },
+                    "permission_groups": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#\/components\/schemas\/MinecraftConnectionPermissionGroupData"
+                        }
+                    },
+                    "permission_nodes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#\/components\/schemas\/MinecraftConnectionPermissionNodeData"
                         }
                     },
                     "account": {
@@ -5298,6 +5618,8 @@
                 "required": [
                     "roles",
                     "badges",
+                    "permission_groups",
+                    "permission_nodes",
                     "account",
                     "player",
                     "elevation",
@@ -5986,6 +6308,94 @@
                 ],
                 "title": "MinecraftWarpData"
             },
+            "MinecraftWarpNameData": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "title": "MinecraftWarpNameData"
+            },
+            "MinecraftWarpStoreRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "world": {
+                        "type": "string"
+                    },
+                    "x": {
+                        "type": "number"
+                    },
+                    "y": {
+                        "type": "number"
+                    },
+                    "z": {
+                        "type": "number"
+                    },
+                    "pitch": {
+                        "type": "number"
+                    },
+                    "yaw": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "name",
+                    "world",
+                    "x",
+                    "y",
+                    "z",
+                    "pitch",
+                    "yaw"
+                ],
+                "title": "MinecraftWarpStoreRequest"
+            },
+            "MinecraftWarpUpdateRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "world": {
+                        "type": "string"
+                    },
+                    "x": {
+                        "type": "number"
+                    },
+                    "y": {
+                        "type": "number"
+                    },
+                    "z": {
+                        "type": "number"
+                    },
+                    "pitch": {
+                        "type": "number"
+                    },
+                    "yaw": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "name",
+                    "world",
+                    "x",
+                    "y",
+                    "z",
+                    "pitch",
+                    "yaw"
+                ],
+                "title": "MinecraftWarpUpdateRequest"
+            },
             "MoveMode": {
                 "type": "string",
                 "enum": [
@@ -5993,6 +6403,38 @@
                     "fly"
                 ],
                 "title": "MoveMode"
+            },
+            "PlayerBanEventResultData": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "$ref": "#\/components\/schemas\/PlayerBanEventStatus"
+                    },
+                    "state_version": {
+                        "type": "integer",
+                        "format": "int64",
+                        "minimum": 0
+                    },
+                    "is_banned": {
+                        "type": "boolean"
+                    },
+                    "ban": {
+                        "$ref": "#\/components\/schemas\/MinecraftPlayerBanData"
+                    }
+                },
+                "required": [
+                    "status",
+                    "state_version"
+                ],
+                "title": "PlayerBanEventResultData"
+            },
+            "PlayerBanEventStatus": {
+                "type": "string",
+                "enum": [
+                    "applied",
+                    "stale"
+                ],
+                "title": "PlayerBanEventStatus"
             },
             "PlayerMailApiData": {
                 "type": "object",
@@ -6104,6 +6546,147 @@
                 ],
                 "title": "PlayerOpElevation"
             },
+            "Role": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "alias": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "is_default": {
+                        "type": "boolean"
+                    },
+                    "is_admin": {
+                        "type": "boolean"
+                    },
+                    "minecraft_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "minecraft_display_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "minecraft_hover_text": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "display_priority": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "role_type": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "additional_homes": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "alias",
+                    "is_default",
+                    "is_admin",
+                    "minecraft_name",
+                    "minecraft_display_name",
+                    "minecraft_hover_text",
+                    "display_priority",
+                    "role_type",
+                    "additional_homes"
+                ],
+                "title": "Role"
+            },
+            "SecurityAlertEvidence": {
+                "type": "object",
+                "properties": {
+                    "findings": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#\/components\/schemas\/SecurityAlertFinding"
+                        }
+                    },
+                    "truncated": {
+                        "type": "boolean"
+                    },
+                    "included_findings": {
+                        "type": "integer"
+                    },
+                    "total_findings": {
+                        "type": "integer"
+                    },
+                    "omitted_findings": {
+                        "type": "integer"
+                    },
+                    "connection_flagged": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "findings"
+                ],
+                "title": "SecurityAlertEvidence"
+            },
+            "SecurityAlertFinding": {
+                "type": "object",
+                "properties": {
+                    "rule_identifier": {
+                        "type": "string"
+                    },
+                    "severity": {
+                        "$ref": "#\/components\/schemas\/SecurityAlertSeverity"
+                    },
+                    "explanation": {
+                        "type": "string"
+                    },
+                    "location": {
+                        "type": "string"
+                    },
+                    "item_fingerprint": {
+                        "type": "string"
+                    },
+                    "item_metadata": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "evidence": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "rule_identifier",
+                    "explanation",
+                    "location",
+                    "item_fingerprint",
+                    "item_metadata",
+                    "evidence"
+                ],
+                "title": "SecurityAlertFinding"
+            },
             "SecurityAlertSeverity": {
                 "type": "string",
                 "enum": [
@@ -6178,17 +6761,13 @@
                         "type": "string"
                     },
                     "text_fields": {
-                        "type": "array",
-                        "items": {
+                        "type": "object",
+                        "additionalProperties": {
                             "type": "string"
                         }
                     },
                     "metadata": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        },
-                        "minItems": 1
+                        "$ref": "#\/components\/schemas\/ItemContentAuditMetadata"
                     }
                 },
                 "required": [
@@ -6218,54 +6797,54 @@
                         "type": "object",
                         "properties": {
                             "increments": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "increments": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {
-                                "player_uuid": {
-                                    "type": "string",
-                                    "format": "uuid"
-                                },
-                                "world_uuid": {
-                                    "type": "string",
-                                    "format": "uuid"
-                                },
-                                "game_mode": {
-                                    "type": "string",
-                                    "enum": [
-                                        "survival",
-                                        "creative",
-                                        "adventure",
-                                        "spectator"
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "player_uuid": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                        },
+                                        "world_uuid": {
+                                            "type": "string",
+                                            "format": "uuid"
+                                        },
+                                        "game_mode": {
+                                            "type": "string",
+                                            "enum": [
+                                                "survival",
+                                                "creative",
+                                                "adventure",
+                                                "spectator"
+                                            ]
+                                        },
+                                        "duration_seconds": {
+                                            "type": "integer",
+                                            "format": "int64",
+                                            "minimum": 1,
+                                            "maximum": 2592000
+                                        }
+                                    },
+                                    "required": [
+                                        "player_uuid",
+                                        "world_uuid",
+                                        "game_mode",
+                                        "duration_seconds"
                                     ]
                                 },
-                                "duration_seconds": {
-                                    "type": "integer",
-                                    "format": "int64",
-                                    "minimum": 1
-                                }
-                            },
-                            "required": [
-                                "player_uuid",
-                                "world_uuid",
-                                "game_mode",
-                                "duration_seconds"
-                            ]
+                                "minItems": 1,
+                                "maxItems": 100
+                            }
                         },
-                        "minItems": 1,
-                        "maxItems": 100
+                        "required": [
+                            "increments"
+                        ]
                     }
                 },
                 "required": [
                     "event_id",
                     "event_type",
-                    "payload",
-                    "increments"
+                    "payload"
                 ],
                 "title": "StoreMinecraftPlayerWorldTimesRequest"
             },
@@ -6286,22 +6865,21 @@
                         "type": "object",
                         "properties": {
                             "players": {
-                                "type": "string"
+                                "type": "object",
+                                "additionalProperties": {
+                                    "$ref": "#\/components\/schemas\/MinecraftPlayerStatsData"
+                                }
                             }
-                        }
-                    },
-                    "players": {
-                        "type": "object",
-                        "additionalProperties": {
-                            "$ref": "#\/components\/schemas\/MinecraftPlayerStatsData"
-                        }
+                        },
+                        "required": [
+                            "players"
+                        ]
                     }
                 },
                 "required": [
                     "event_id",
                     "event_type",
-                    "payload",
-                    "players"
+                    "payload"
                 ],
                 "title": "StoreMinecraftStatsRequest"
             },
@@ -6391,18 +6969,7 @@
                         "maxLength": 191
                     },
                     "evidence": {
-                        "type": "object",
-                        "properties": {
-                            "findings": {
-                                "type": "array",
-                                "items": {
-                                    "type": "string"
-                                }
-                            }
-                        },
-                        "required": [
-                            "findings"
-                        ]
+                        "$ref": "#\/components\/schemas\/SecurityAlertEvidence"
                     },
                     "player": {
                         "type": "object",
@@ -6441,6 +7008,15 @@
                     "auto"
                 ],
                 "title": "TeleportMode"
+            },
+            "UnbanType": {
+                "type": "string",
+                "enum": [
+                    "expired",
+                    "manual",
+                    "appealed"
+                ],
+                "title": "UnbanType"
             },
             "UpdateReviewDiscussionThreadRequest": {
                 "type": "object",

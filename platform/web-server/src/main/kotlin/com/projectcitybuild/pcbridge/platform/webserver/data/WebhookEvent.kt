@@ -5,7 +5,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.GameIPB
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MailCategory
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayer
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBanData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameIndex200ResponseInner
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameData
 import java.util.UUID
 
 sealed class WebhookEvent {
@@ -23,7 +23,7 @@ sealed class WebhookEvent {
     ): WebhookEvent()
 
     data class SyncWarps(
-        val warpNames: List<MinecraftWarpNameIndex200ResponseInner>,
+        val warpNames: List<MinecraftWarpNameData>,
     ): WebhookEvent()
 
     data class SyncRemoteConfig(

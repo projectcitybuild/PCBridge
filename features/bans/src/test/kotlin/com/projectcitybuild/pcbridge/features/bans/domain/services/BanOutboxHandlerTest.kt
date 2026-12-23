@@ -3,7 +3,7 @@ package com.projectcitybuild.pcbridge.features.bans.domain.services
 import com.google.gson.Gson
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanStore200Response
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanEventResultData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
 import com.projectcitybuild.pcbridge.features.bans.domain.LocalBanStore
 import kotlinx.coroutines.test.runTest
@@ -71,14 +71,12 @@ class BanOutboxHandlerTest {
     @Test
     fun `ban and unban are confirmed when the response has the same version`() = runTest {
         listOf("ban.create", "ban.unban").forEach { eventType ->
-            listOf("accepted", "applied", "duplicate").forEach { status ->
-                val event = versionedEvent(version = 2, eventType = eventType)
-                apiReturns("""{"status":"$status","state_version":2}""")
+            val event = versionedEvent(version = 2, eventType = eventType)
+            apiReturns("""{"status":"applied","state_version":2}""")
 
-                assertEquals(OutboxDelivery.Delivered, handler.deliver(event), "$eventType $status")
-            }
+            assertEquals(OutboxDelivery.Delivered, handler.deliver(event), eventType)
         }
-        verify(banStore, times(6)).removeAfterRemoteConfirmation(id)
+        verify(banStore, times(2)).removeAfterRemoteConfirmation(id)
     }
 
     @Test
@@ -97,9 +95,9 @@ class BanOutboxHandlerTest {
         listOf(
             "[]",
             """{"state_version":2}""",
-            """{"status":"accepted"}""",
-            """{"status":"accepted","state_version":1}""",
-            """{"status":"accepted","state_version":2.5}""",
+            """{"status":"applied"}""",
+            """{"status":"applied","state_version":1}""",
+            """{"status":"applied","state_version":2.5}""",
             """{"status":"unknown","state_version":2}""",
             """{"status":"stale"}""",
             """{"status":"stale","state_version":1,"is_banned":false}""",
@@ -162,7 +160,7 @@ class BanOutboxHandlerTest {
     private suspend fun apiReturns(response: String) {
         whenever(api.createEvent(any())).thenAnswer {
             // Retrofit reads the response in the same way, and also throws for an incorrect format.
-            Gson().fromJson(response, PlayerBanStore200Response::class.java)
+            Gson().fromJson(response, PlayerBanEventResultData::class.java)
         }
     }
 

@@ -6,7 +6,7 @@ import com.projectcitybuild.pcbridge.core.outbox.contracts.PersistenceFailure
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxMetrics
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxStatus
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanStore200Response
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.PlayerBanEventResultData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
 import com.projectcitybuild.pcbridge.core.persistence.sqlite.SqlitePersistenceStore
 import com.projectcitybuild.pcbridge.features.bans.domain.data.BanSyncStatus
@@ -592,7 +592,7 @@ class SqliteFeatureStoreTest {
             whenever(api.createEvent(any())).thenReturn(
                 Gson().fromJson(
                     """{"status":"stale","state_version":${storedBan.stateVersion + 1},"is_banned":false}""",
-                    PlayerBanStore200Response::class.java,
+                    PlayerBanEventResultData::class.java,
                 ),
             )
             val handler = BanOutboxHandler(
@@ -643,7 +643,7 @@ class SqliteFeatureStoreTest {
             whenever(api.createEvent(any())).thenReturn(
                 Gson().fromJson(
                     """{"status":"stale","state_version":${newerBan.stateVersion},"is_banned":true}""",
-                    PlayerBanStore200Response::class.java,
+                    PlayerBanEventResultData::class.java,
                 ),
             )
             val handler = BanOutboxHandler(
