@@ -32,6 +32,7 @@ import com.projectcitybuild.pcbridge.runtime.state.store.StoreAutosave
 import com.projectcitybuild.pcbridge.runtime.tablist.PlayerPingUpdater
 import com.projectcitybuild.pcbridge.runtime.tablist.TabPlaceholders
 import com.projectcitybuild.pcbridge.runtime.tablist.TabRenderer
+import com.projectcitybuild.pcbridge.runtime.tablist.TabResumeAction
 import com.projectcitybuild.pcbridge.runtime.tablist.listeners.TabListeners
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.MaxPlayerCountPlaceholder
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.OnlinePlayerCountPlaceholder
@@ -138,6 +139,7 @@ val runtimeModule =
         }
         factoryOf(::ServerListPingListener)
         factoryOf(::TabListeners)
+        factoryOf(::TabResumeAction) bind OnlinePlayerResumeAction::class
         factoryOf(::MaxPlayerCountPlaceholder)
         factoryOf(::OnlinePlayerCountPlaceholder)
         factoryOf(::PlayerAFKPlaceholder)
