@@ -204,6 +204,7 @@ class WorldBorderServiceTest {
             eq(
                 PlayerTeleporter.TeleportOptions(
                     adjustYForSafety = false,
+                    raiseAboveTerrain = true,
                     playSound = false,
                     recordHistory = false,
                 ),
@@ -323,6 +324,9 @@ class WorldBorderServiceTest {
         whenever(secondPlayer.location).thenAnswer { secondLocation.clone() }
 
         val safeYLocationFinder = mock(SafeYLocationFinder::class.java)
+        // The destination is not in terrain
+        whenever(safeYLocationFinder.findYAboveTerrain(any(), any(), any(), any()))
+            .thenAnswer { call -> call.getArgument<Double>(2) }
         val playerTeleporter = PlayerTeleporter(
             safeYLocationFinder,
             mock(TeleportHistoryStorage::class.java),

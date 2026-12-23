@@ -3,6 +3,7 @@ package com.projectcitybuild.pcbridge.runtime.teleportation
 import org.bukkit.Material
 import org.bukkit.World
 import org.bukkit.block.Block
+import kotlin.math.floor
 
 /**
  * Finds a height at which a player can safely land.
@@ -22,6 +23,32 @@ class SafeYLocationFinder {
         z = z,
         classify = ::landingTypeOf,
     )
+
+    /**
+     * Finds the nearest height at or above [y] at which the player is not in a
+     * solid block. Gets [y] if there is no such height.
+     *
+     * This does not search for a floor, thus a player who flies stays in the air.
+     */
+    fun findYAboveTerrain(
+        world: World,
+        x: Int,
+        y: Double,
+        z: Int,
+    ): Double {
+        // Do not move the player through the roof of the nether
+        val ceiling = minOf(world.maxHeight, world.logicalHeight)
+        val feetY = floor(y).toInt()
+        if (feetY !in world.minHeight until ceiling) return y
+
+        fun isClear(blockY: Int) = world.getBlockAt(x, blockY, z).isPassable
+
+        if (isClear(feetY) && isClear(feetY + 1)) return y
+        return (feetY + 1 until ceiling - 1)
+            .firstOrNull { isClear(it) && isClear(it + 1) }
+            ?.toDouble()
+            ?: y
+    }
 
     internal fun findY(
         world: World,

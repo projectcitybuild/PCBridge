@@ -22,6 +22,8 @@ class PlayerTeleporter(
     data class TeleportOptions(
         val preloadDestinationChunk: Boolean = true,
         val adjustYForSafety: Boolean = false,
+        // Moves the destination up if it is in solid blocks
+        val raiseAboveTerrain: Boolean = false,
         val snapToBlockCenter: Boolean = false,
         val playSound: Boolean = true,
         val recordHistory: Boolean = true,
@@ -111,6 +113,14 @@ class PlayerTeleporter(
         var location = destination.clone()
         if (options.adjustYForSafety) {
             location = safeLocation(location)
+        }
+        if (options.raiseAboveTerrain) {
+            location.y = safeYLocationFinder.findYAboveTerrain(
+                world = location.world,
+                x = location.blockX,
+                y = location.y,
+                z = location.blockZ,
+            )
         }
         if (options.snapToBlockCenter) {
             // Do not use toCenterLocation. It also moves the player up by half a

@@ -88,6 +88,30 @@ class SafeYLocationFinderTest {
         assertEquals(41, findY(floors = setOf(40, 127), environment = World.Environment.NETHER, maxHeight = 256, logicalHeight = 128))
     }
 
+    @Test
+    fun `moves a player up out of terrain and keeps a height that is clear`() {
+        assertEquals(2.25, findYAboveTerrain(y = 2.25, solid = emptySet()))
+        assertEquals(6.0, findYAboveTerrain(y = 2.25, solid = setOf(2, 3, 5)), "Block 4 has no space for the head")
+        assertEquals(4.0, findYAboveTerrain(y = 2.25, solid = setOf(3)))
+        assertEquals(2.25, findYAboveTerrain(y = 2.25, solid = (0..15).toSet()), "There is no clear height")
+        assertEquals(200.0, findYAboveTerrain(y = 200.0, solid = setOf(3)))
+    }
+
+    private fun findYAboveTerrain(
+        y: Double,
+        solid: Set<Int>,
+    ): Double {
+        val world = mock<World>()
+        whenever(world.minHeight).thenReturn(0)
+        whenever(world.maxHeight).thenReturn(32)
+        whenever(world.logicalHeight).thenReturn(16)
+        whenever(world.getBlockAt(any(), any(), any())).thenAnswer { invocation ->
+            val isPassable = invocation.getArgument<Int>(1) !in solid
+            mock<Block>().also { whenever(it.isPassable).thenReturn(isPassable) }
+        }
+        return SafeYLocationFinder().findYAboveTerrain(world, 0, y, 0)
+    }
+
     private fun findY(
         floors: Set<Int>,
         hazards: Set<Int> = emptySet(),

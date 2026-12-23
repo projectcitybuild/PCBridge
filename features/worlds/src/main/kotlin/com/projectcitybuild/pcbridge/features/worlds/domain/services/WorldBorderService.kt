@@ -204,6 +204,7 @@ class WorldBorderService(
                     destination = destination,
                     options = PlayerTeleporter.TeleportOptions(
                         adjustYForSafety = false,
+                        raiseAboveTerrain = true,
                         playSound = false,
                         recordHistory = false,
                     ),

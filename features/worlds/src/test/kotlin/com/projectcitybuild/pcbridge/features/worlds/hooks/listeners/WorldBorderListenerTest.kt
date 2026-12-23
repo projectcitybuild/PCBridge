@@ -6,6 +6,7 @@ import com.projectcitybuild.pcbridge.features.worlds.domain.repositories.WorldBo
 import com.projectcitybuild.pcbridge.features.worlds.domain.services.WorldBorderService
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.runtime.teleportation.SafeYLocationFinder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.bukkit.Location
@@ -55,7 +56,10 @@ class WorldBorderListenerTest {
     }
     private val borderRepository = mock(WorldBorderRepository::class.java)
     private val borderService = mock(WorldBorderService::class.java)
-    private val listener = WorldBorderListener(borderRepository, borderService)
+    private val safeYLocationFinder = mock(SafeYLocationFinder::class.java).also {
+        whenever(it.findYAboveTerrain(any(), any(), any(), any())).thenAnswer { call -> call.getArgument<Double>(2) }
+    }
+    private val listener = WorldBorderListener(borderRepository, borderService, safeYLocationFinder)
     private val border = WorldBorder.Circle(
         centerX = 0.0,
         centerZ = 0.0,
@@ -85,6 +89,7 @@ class WorldBorderListenerTest {
                 teleporter,
                 Dispatchers.Unconfined,
             ),
+            safeYLocationFinder,
         )
         val event = mock(PlayerJoinEvent::class.java)
         whenever(event.player).thenReturn(player)
@@ -175,6 +180,25 @@ class WorldBorderListenerTest {
         listener.onPlayerTeleport(event)
         assertEquals(9.7, event.to?.x)
         assertEquals(64.0, event.to?.y)
+    }
+
+    @Test
+    fun `moves a clamped teleport up out of terrain`() {
+        whenever(borderRepository.get(world)).thenReturn(border)
+        whenever(safeYLocationFinder.findYAboveTerrain(any(), any(), any(), any())).thenReturn(90.0)
+        val player = mock(Player::class.java)
+        whenever(player.uniqueId).thenReturn(UUID.randomUUID())
+        val event = PlayerTeleportEvent(
+            player,
+            Location(world, 0.0, 64.0, 0.0),
+            Location(world, 50.0, 64.0, 0.0),
+            PlayerTeleportEvent.TeleportCause.COMMAND,
+        )
+
+        listener.onPlayerTeleport(event)
+
+        assertEquals(90.0, event.to.y)
+        assertTrue(border.geometry.contains(event.to.x, event.to.z))
     }
 
     @Test

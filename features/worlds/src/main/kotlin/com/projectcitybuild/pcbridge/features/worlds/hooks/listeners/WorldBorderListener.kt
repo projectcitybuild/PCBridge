@@ -4,6 +4,7 @@ import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.features.worlds.domain.repositories.WorldBorderRepository
 import com.projectcitybuild.pcbridge.features.worlds.domain.services.WorldBorderGeometry
 import com.projectcitybuild.pcbridge.features.worlds.domain.services.WorldBorderService
+import com.projectcitybuild.pcbridge.runtime.teleportation.SafeYLocationFinder
 import org.bukkit.Location
 import org.bukkit.block.Block
 import org.bukkit.entity.LivingEntity
@@ -42,6 +43,7 @@ import kotlin.time.Duration.Companion.seconds
 class WorldBorderListener(
     private val worldBorderRepository: WorldBorderRepository,
     private val worldBorderService: WorldBorderService,
+    private val safeYLocationFinder: SafeYLocationFinder,
 ) : Listener {
     private data class BorderFeedback(
         val worldId: UUID,
@@ -95,7 +97,7 @@ class WorldBorderListener(
         val geometry = border.geometry
         if (geometry.contains(destination.x, destination.z)) return
 
-        event.respawnLocation = clampedLocation(geometry, destination)
+        event.respawnLocation = clampedLocation(geometry, destination).aboveTerrain()
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -246,7 +248,10 @@ class WorldBorderListener(
 
         if (!geometry.contains(destination.x, destination.z)) {
             sendBorderFeedback(event.player, from)
-            event.to = clampedLocation(geometry, destination)
+            val clamped = clampedLocation(geometry, destination)
+            // A teleport can start far from the border, thus the clamped location
+            // can be in terrain. A player who moves is already at the border.
+            event.to = if (event is PlayerTeleportEvent) clamped.aboveTerrain() else clamped
         }
     }
 
@@ -300,6 +305,10 @@ class WorldBorderListener(
         if (!geometry.containsBlock(event.block) || headOutside || movedBlockOutside) {
             event.isCancelled = true
         }
+    }
+
+    private fun Location.aboveTerrain() = apply {
+        y = safeYLocationFinder.findYAboveTerrain(world, blockX, y, blockZ)
     }
 
     private fun clampedLocation(
