@@ -105,7 +105,9 @@ change the command tree. If the command tree is different, the loader does not
 swap the engine. The old engine continues to run, and the loader shows the
 differences. Use a restart for that engine.
 
-If the new engine does not start, the loader starts the old engine again.
+If the new engine does not start, the loader starts the old engine again. The old
+engine then uses the last known remote configuration, and gets the configuration
+from PCB when it is active.
 This is not possible if the new engine made a database change that the old
 engine cannot use. The release notes must identify such a version. For that
 version, stop the server, make a backup of `plugins/PCBridge/outbox.db` and the

@@ -54,6 +54,7 @@ class Plugin : SuspendingJavaPlugin() {
                 host = object : EngineHost {
                     override val plugin: JavaPlugin = plugin
                     override val retainedResources = retainedResourceStore
+                    override val isRollback = false
                 },
                 parentClassLoader = javaClass.classLoader,
                 logger = logger,

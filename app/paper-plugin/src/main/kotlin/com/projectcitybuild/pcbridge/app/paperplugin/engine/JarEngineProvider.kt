@@ -63,7 +63,13 @@ class JarEngineProvider(
 
     override suspend fun reload(engine: LoadedEngine): LoadedEngine {
         check(engine is JarEngine) { "The engine did not come from this provider" }
-        return load(engine.stagedJar, sourceName = engine.sourceName)
+        return load(
+            source = engine.stagedJar,
+            sourceName = engine.sourceName,
+            host = object : EngineHost by host {
+                override val isRollback = true
+            },
+        )
     }
 
     override fun leakedEngines(): List<String> {
@@ -74,6 +80,7 @@ class JarEngineProvider(
     private suspend fun load(
         source: Path,
         sourceName: String = source.name,
+        host: EngineHost = this.host,
     ): LoadedEngine {
         val stagedJar = withContext(Dispatchers.IO) { stage(source) }
         val classLoader = EngineClassLoader(stagedJar, parentClassLoader)

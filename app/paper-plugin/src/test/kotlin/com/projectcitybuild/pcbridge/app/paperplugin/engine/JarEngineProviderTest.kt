@@ -6,9 +6,11 @@ import com.projectcitybuild.pcbridge.app.engineapi.EngineEntrypoint
 import com.projectcitybuild.pcbridge.app.engineapi.EngineHandover
 import com.projectcitybuild.pcbridge.app.engineapi.EngineHost
 import com.projectcitybuild.pcbridge.app.engineapi.PreparedEngine
+import com.projectcitybuild.pcbridge.app.engineapi.RetainedResources
 import com.projectcitybuild.pcbridge.app.engineapi.StopReason
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import org.bukkit.plugin.java.JavaPlugin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -39,7 +41,13 @@ class JarEngineProviderTest {
     private val provider by lazy {
         JarEngineProvider(
             directory = directory,
-            host = mock<EngineHost>(),
+            // A mock keeps the callers of its functions in memory, thus it would
+            // keep the engine.
+            host = object : EngineHost {
+                override val plugin = mock<JavaPlugin>()
+                override val retainedResources = mock<RetainedResources>()
+                override val isRollback = false
+            },
             parentClassLoader = LoaderWithoutEngines(javaClass.classLoader),
             logger = Logger.getAnonymousLogger().apply { useParentHandlers = false },
             watchCollections = { CollectionWatch { isMemoryCollected } },
@@ -70,6 +78,9 @@ class JarEngineProviderTest {
         val restored = provider.reload(old)
 
         assertTrue("1.0" in restored.label, restored.label)
+        // The engine must know that no engine is active while it prepares.
+        assertEquals(mapOf("isRollback" to "false"), old.prepared.handover().values)
+        assertEquals(mapOf("isRollback" to "true"), restored.prepared.handover().values)
         assertNotSame(old.prepared.javaClass.classLoader, restored.prepared.javaClass.classLoader)
         restored.release()
         old.deleteFiles()
@@ -241,16 +252,18 @@ internal class SharedThreads : AutoCloseable {
 internal class FixtureEntrypoint : EngineEntrypoint {
     override val apiVersion = EngineApi.VERSION
 
-    override suspend fun prepare(host: EngineHost): PreparedEngine = FixtureEngine()
+    override suspend fun prepare(host: EngineHost): PreparedEngine = FixtureEngine(host.isRollback)
 }
 
 internal class IncompatibleFixtureEntrypoint : EngineEntrypoint {
     override val apiVersion = EngineApi.VERSION + 1
 
-    override suspend fun prepare(host: EngineHost): PreparedEngine = FixtureEngine()
+    override suspend fun prepare(host: EngineHost): PreparedEngine = FixtureEngine(host.isRollback)
 }
 
-internal class FixtureEngine : PreparedEngine {
+internal class FixtureEngine(
+    private val isRollback: Boolean,
+) : PreparedEngine {
     override val commands = emptyList<EngineCommand>()
 
     override suspend fun start(handover: EngineHandover?) {
@@ -259,7 +272,7 @@ internal class FixtureEngine : PreparedEngine {
 
     override suspend fun stop(reason: StopReason) = Unit
 
-    override fun handover() = EngineHandover.EMPTY
+    override fun handover() = EngineHandover(mapOf("isRollback" to isRollback.toString()))
 
     override fun discard() = Unit
 }

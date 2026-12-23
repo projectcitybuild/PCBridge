@@ -24,10 +24,13 @@ class RemoteConfig(
 
     /**
      * Loads the first configuration snapshot without broadcasting an update event.
+     *
+     * @param preferSaved Uses the last known configuration if there is one, and
+     * does not wait for PCB. Call [refresh] later.
      */
-    suspend fun initialize(): RemoteConfigVersion {
+    suspend fun initialize(preferSaved: Boolean = false): RemoteConfigVersion {
         cached?.let { return it }
-        val initial = load()
+        val initial = (if (preferSaved) readSaved() else null) ?: load()
         cached = initial
         return initial
     }
@@ -65,6 +68,15 @@ class RemoteConfig(
         if (persist) {
             persistToCache(next)
         }
+    }
+
+    private suspend fun readSaved(): RemoteConfigVersion? = try {
+        fileStorage.read(file)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        log.warn { "Could not read the last known remote config: ${e.message}" }
+        null
     }
 
     private suspend fun load(): RemoteConfigVersion {

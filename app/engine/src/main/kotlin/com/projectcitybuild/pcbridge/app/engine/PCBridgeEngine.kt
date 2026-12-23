@@ -26,6 +26,7 @@ class PCBridgeEngine : EngineEntrypoint {
                 plugin = host.plugin,
                 serverSocketHandover = RetainedServerSockets(host.retainedResources),
                 openTelemetryProvider = openTelemetryProvider,
+                preferSavedConfig = host.isRollback,
             )
         } catch (failure: Throwable) {
             try {

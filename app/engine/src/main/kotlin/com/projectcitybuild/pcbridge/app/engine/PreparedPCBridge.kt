@@ -101,10 +101,15 @@ internal class PreparedPCBridge private constructor(
         private const val SESSIONS_KEY = "pcbridge.sessions"
         private const val STATE_KEY_PREFIX = "pcbridge.state."
 
+        /**
+         * @param preferSavedConfig Uses the last known remote configuration, and
+         * does not wait for PCB.
+         */
         suspend fun create(
             plugin: JavaPlugin,
             serverSocketHandover: ServerSocketHandover,
             openTelemetryProvider: OpenTelemetryProvider,
+            preferSavedConfig: Boolean,
         ): PreparedPCBridge {
             val container = startKoin {
                 modules(pluginModules(plugin, openTelemetryProvider) + module { single { serverSocketHandover } })
@@ -116,7 +121,7 @@ internal class PreparedPCBridge private constructor(
                 // them, and some hooks read the remote configuration. This call
                 // does not broadcast an event, and PCBridgeApplication.start()
                 // uses the same snapshot.
-                koin.get<RemoteConfig>().initialize()
+                koin.get<RemoteConfig>().initialize(preferSaved = preferSavedConfig)
 
                 val commands = koin
                     .get<PaperFeatureRegistrar>()

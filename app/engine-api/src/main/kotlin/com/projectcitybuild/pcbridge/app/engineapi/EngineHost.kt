@@ -13,4 +13,11 @@ interface EngineHost {
     val plugin: JavaPlugin
 
     val retainedResources: RetainedResources
+
+    /**
+     * True if the loader starts an engine again because a newer engine did not
+     * start. No engine is active while [EngineEntrypoint.prepare] runs then,
+     * thus do not wait for the network in that function.
+     */
+    val isRollback: Boolean
 }

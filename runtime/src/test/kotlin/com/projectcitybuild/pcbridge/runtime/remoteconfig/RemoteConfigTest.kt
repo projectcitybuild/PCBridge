@@ -90,6 +90,26 @@ class RemoteConfigTest {
         assertEquals(known, afterRestart.latest)
     }
 
+    /**
+     * No engine is active during a rollback, thus it must not wait for PCB.
+     */
+    @Test
+    fun `initialization can use the last known configuration without a request`() = runTest {
+        val known = RemoteConfigVersion(7, RemoteConfigKeyValues(motd = "last known"))
+        val newer = RemoteConfigVersion(8, RemoteConfigKeyValues(motd = "newer"))
+        whenever(service.get()).thenReturn(known, newer)
+        remoteConfig().initialize()
+
+        val afterRollback = remoteConfig()
+        afterRollback.initialize(preferSaved = true)
+        assertEquals(known, afterRollback.latest)
+
+        directory.resolve("remote_config.json").writeText("{ not json")
+        val withDamagedFile = remoteConfig()
+        withDamagedFile.initialize(preferSaved = true)
+        assertEquals(newer, withDamagedFile.latest)
+    }
+
     @Test
     fun `initialization uses the default configuration when there is no known configuration`() = runTest {
         whenever(service.get()).thenAnswer { throw IOException("offline") }
