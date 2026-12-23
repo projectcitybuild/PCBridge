@@ -1,10 +1,10 @@
 package com.projectcitybuild.pcbridge.features.warps.hooks.listeners
 
 import com.projectcitybuild.pcbridge.core.l10n.l10n
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameData
 import com.projectcitybuild.pcbridge.features.warps.domain.data.WarpName
 import com.projectcitybuild.pcbridge.features.warps.domain.repositories.WarpRepository
 import com.projectcitybuild.pcbridge.features.warps.hooks.dialogs.WarpRenameDialog
+import com.projectcitybuild.pcbridge.features.warps.hooks.webhooks.SyncWarps
 import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
 import io.papermc.paper.connection.PlayerGameConnection
@@ -137,25 +137,20 @@ class WarpWebhookListenerTest {
     @Test
     fun `replaces cached warp names after a warp sync webhook`() {
         val names = listOf(
-            MinecraftWarpNameData(1, "Market"),
-            MinecraftWarpNameData(2, "Spawn"),
+            WarpName(1, "Market"),
+            WarpName(2, "Spawn"),
         )
 
-        listener.onWarpsUpdated(WebhookReceivedEvent(WebhookEvent.SyncWarps(names)))
+        listener.onWarpsUpdated(WebhookReceivedEvent(SyncWarps(names)))
 
-        verify(repository).setNames(listOf(WarpName(1, "Market"), WarpName(2, "Spawn")))
+        verify(repository).setNames(names)
     }
 
     @Test
     fun `ignores webhook events unrelated to warp synchronization`() {
         listener.onWarpsUpdated(
             WebhookReceivedEvent(
-                WebhookEvent.SyncRemoteConfig(
-                    com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion(
-                        1,
-                        com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKeyValues(),
-                    ),
-                ),
+                object : WebhookEvent {},
             ),
         )
 

@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.features.sync.hooks.listener
 
 import com.projectcitybuild.pcbridge.features.sync.domain.actions.SyncPlayer
+import com.projectcitybuild.pcbridge.features.sync.hooks.webhooks.PlayerSyncRequested
 import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
 import kotlinx.coroutines.test.runTest
@@ -20,7 +21,7 @@ class PlayerSyncRequestListenerTest {
         runTest {
             val id = UUID.randomUUID()
 
-            listener.onWebhookReceived(WebhookReceivedEvent(WebhookEvent.PlayerSyncRequested(id)))
+            listener.onWebhookReceived(WebhookReceivedEvent(PlayerSyncRequested(id)))
 
             verify(syncPlayer).execute(playerUUID = id)
         }
@@ -28,7 +29,7 @@ class PlayerSyncRequestListenerTest {
     @Test
     fun `ignores unrelated webhook events`() =
         runTest {
-            listener.onWebhookReceived(WebhookReceivedEvent(WebhookEvent.SyncWarps(emptyList())))
+            listener.onWebhookReceived(WebhookReceivedEvent(object : WebhookEvent {}))
 
             verify(syncPlayer, never()).execute(any())
         }

@@ -3,8 +3,8 @@ package com.projectcitybuild.pcbridge.features.mail.hooks.listeners
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MailCategory
 import com.projectcitybuild.pcbridge.features.mail.MailPermissions
+import com.projectcitybuild.pcbridge.features.mail.hooks.webhooks.PlayerMailReceived
 import com.projectcitybuild.pcbridge.features.mail.mailTracer
-import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
 import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
 import org.bukkit.Server
@@ -21,7 +21,7 @@ class MailReceivedWebhookListener(
     @EventHandler
     fun onMailReceived(event: WebhookReceivedEvent) = event.tracedSync(mailTracer, this::class.java) {
         val webhook = event.webhook
-        if (webhook !is WebhookEvent.PlayerMailReceived) return@tracedSync
+        if (webhook !is PlayerMailReceived) return@tracedSync
 
         val message = when (webhook.category) {
             MailCategory.announcement -> l10n.mail.newAnnouncementReceived

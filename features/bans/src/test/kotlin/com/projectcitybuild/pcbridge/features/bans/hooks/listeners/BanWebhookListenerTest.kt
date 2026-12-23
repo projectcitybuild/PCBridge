@@ -3,7 +3,8 @@ package com.projectcitybuild.pcbridge.features.bans.hooks.listeners
 import com.projectcitybuild.pcbridge.core.testsupport.apiIpBan
 import com.projectcitybuild.pcbridge.core.testsupport.apiPlayer
 import com.projectcitybuild.pcbridge.core.testsupport.apiPlayerBan
-import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
+import com.projectcitybuild.pcbridge.features.bans.hooks.webhooks.IPBanRequested
+import com.projectcitybuild.pcbridge.features.bans.hooks.webhooks.UUIDBanRequested
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
 import net.kyori.adventure.text.Component
 import org.bukkit.Server
@@ -36,7 +37,7 @@ class BanWebhookListenerTest {
 
         listener.onIpBanned(
             WebhookReceivedEvent(
-                WebhookEvent.IPBanRequested(ban),
+                IPBanRequested(ban),
             ),
         )
 
@@ -56,7 +57,7 @@ class BanWebhookListenerTest {
         whenever(server.onlinePlayers).thenReturn(players)
         val ban = apiIpBan(ipAddress = "2001:db8::1", reason = "Abuse")
 
-        listener.onIpBanned(WebhookReceivedEvent(WebhookEvent.IPBanRequested(ban)))
+        listener.onIpBanned(WebhookReceivedEvent(IPBanRequested(ban)))
 
         players.forEach { verify(it).kick(any(), eq(PlayerKickEvent.Cause.IP_BANNED)) }
     }
@@ -75,7 +76,7 @@ class BanWebhookListenerTest {
 
         listener.onUuidBanned(
             WebhookReceivedEvent(
-                WebhookEvent.UUIDBanRequested(ban, bannedPlayer = apiPlayer(uuid = id.toString())),
+                UUIDBanRequested(ban, bannedPlayer = apiPlayer(uuid = id.toString())),
             ),
         )
 

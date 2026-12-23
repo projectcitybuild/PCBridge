@@ -5,9 +5,10 @@ import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.support.java.uuidFromUnsanitizedString
 import com.projectcitybuild.pcbridge.features.bans.bansTracer
 import com.projectcitybuild.pcbridge.features.bans.domain.utilities.toMiniMessage
+import com.projectcitybuild.pcbridge.features.bans.hooks.webhooks.IPBanRequested
+import com.projectcitybuild.pcbridge.features.bans.hooks.webhooks.UUIDBanRequested
 import com.projectcitybuild.pcbridge.platform.paper.extensions.onlinePlayer
 import com.projectcitybuild.pcbridge.platform.paper.utilities.SpigotSanitizer
-import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
 import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
 import org.bukkit.Server
@@ -25,7 +26,7 @@ class BanWebhookListener(
     @EventHandler
     fun onIpBanned(event: WebhookReceivedEvent) = event.tracedSync(bansTracer, this::class.java) {
         val webhook = event.webhook
-        if (webhook !is WebhookEvent.IPBanRequested) return@tracedSync
+        if (webhook !is IPBanRequested) return@tracedSync
 
         val ban = webhook.ban
         val bannedAddress = SpigotSanitizer.ipAddress(ban.ipAddress)
@@ -51,7 +52,7 @@ class BanWebhookListener(
     @EventHandler
     fun onUuidBanned(event: WebhookReceivedEvent) = event.tracedSync(bansTracer, this::class.java) {
         val webhook = event.webhook
-        if (webhook !is WebhookEvent.UUIDBanRequested) return@tracedSync
+        if (webhook !is UUIDBanRequested) return@tracedSync
 
         val ban = webhook.ban
         val bannedPlayer = webhook.bannedPlayer

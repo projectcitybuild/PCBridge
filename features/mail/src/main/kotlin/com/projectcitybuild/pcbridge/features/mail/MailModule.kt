@@ -10,8 +10,12 @@ import com.projectcitybuild.pcbridge.features.mail.hooks.commands.mail.MailSendC
 import com.projectcitybuild.pcbridge.features.mail.hooks.listeners.MailReceivedWebhookListener
 import com.projectcitybuild.pcbridge.features.mail.hooks.listeners.SendMailDialogListener
 import com.projectcitybuild.pcbridge.features.mail.hooks.listeners.UnreadMailJoinListener
+import com.projectcitybuild.pcbridge.features.mail.hooks.webhooks.MailReceivedWebhookRoute
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
+import com.projectcitybuild.pcbridge.platform.webserver.WebhookRoute
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
+import org.koin.core.module.dsl.singleOf
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val mailModule =
@@ -71,4 +75,6 @@ val mailModule =
         factory {
             MailReceivedWebhookListener(server = get())
         }
+
+        singleOf(::MailReceivedWebhookRoute) bind WebhookRoute::class
     }

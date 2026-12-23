@@ -11,8 +11,6 @@ repositories {
 }
 
 dependencies {
-    implementation(project(":core:pcbridge-api"))
-
     implementation("io.ktor:ktor-server-core:3.0.0")
     implementation("io.ktor:ktor-server-netty:3.0.0")
     implementation("io.ktor:ktor-server-call-logging:3.0.0")

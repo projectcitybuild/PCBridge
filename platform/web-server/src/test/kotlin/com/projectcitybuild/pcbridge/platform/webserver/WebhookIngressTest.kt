@@ -1,6 +1,5 @@
 package com.projectcitybuild.pcbridge.platform.webserver
 
-import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -12,7 +11,7 @@ class WebhookIngressTest {
         runTest {
             var handled = 0
             val ingress = WebhookIngress(WebhookDelegate { handled++ })
-            val event = WebhookEvent.PlayerSyncRequested(java.util.UUID.randomUUID())
+            val event = FakeEvent("event")
 
             val beforeReady = runCatching { ingress.handle(event) }.exceptionOrNull()
             assertTrue(beforeReady is IllegalStateException)

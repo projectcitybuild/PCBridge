@@ -19,8 +19,12 @@ class HttpServerTest {
     private val port = ServerSocket(0).use { it.localPort }
     private val received = CopyOnWriteArrayList<WebhookEvent>()
 
-    private fun server(authToken: String) = HttpServer(
+    private fun server(
+        authToken: String,
+        webhookRoutes: List<WebhookRoute> = listOf(FakeRoute("events/test")),
+    ) = HttpServer(
         config = HttpServerConfig(host = "127.0.0.1", port = port, authToken = authToken),
+        webhookRoutes = webhookRoutes,
         webhookDelegate = { received.add(it) },
     )
 
@@ -28,10 +32,10 @@ class HttpServerTest {
         client
             .send(
                 HttpRequest
-                    .newBuilder(URI("http://127.0.0.1:$port/events/player/sync"))
+                    .newBuilder(URI("http://127.0.0.1:$port/events/test"))
                     .header("Authorization", "Bearer secret")
                     .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString("""{"uuid": "069a79f444e94726a5befca90e38aaf5"}"""))
+                    .POST(HttpRequest.BodyPublishers.ofString("""{"name": "event"}"""))
                     .build(),
                 HttpResponse.BodyHandlers.discarding(),
             ).statusCode()
@@ -48,6 +52,15 @@ class HttpServerTest {
                 server.stop()
             }
         }
+    }
+
+    @Test
+    fun `refuses two webhooks with the same path`() {
+        val failure = assertThrows<IllegalArgumentException> {
+            server(authToken = "secret", webhookRoutes = listOf(FakeRoute("events/a"), FakeRoute("events/a")))
+        }
+
+        assertTrue("events/a" in failure.message.orEmpty())
     }
 
     @Test

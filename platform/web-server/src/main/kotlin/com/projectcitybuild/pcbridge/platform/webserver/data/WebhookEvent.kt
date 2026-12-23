@@ -1,41 +1,9 @@
 package com.projectcitybuild.pcbridge.platform.webserver.data
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.GameIPBan
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MailCategory
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayer
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBanData
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameData
-import java.util.UUID
-
-sealed class WebhookEvent {
-    data class PlayerSyncRequested(
-        val playerUUID: UUID,
-    ): WebhookEvent()
-
-    data class UUIDBanRequested(
-        val ban: MinecraftPlayerBanData,
-        val bannedPlayer: MinecraftPlayer?,
-    ): WebhookEvent()
-
-    data class IPBanRequested(
-        val ban: GameIPBan,
-    ): WebhookEvent()
-
-    data class SyncWarps(
-        val warpNames: List<MinecraftWarpNameData>,
-    ): WebhookEvent()
-
-    data class SyncRemoteConfig(
-        val config: RemoteConfigVersion,
-    ): WebhookEvent()
-
-    data class PlayerMailReceived(
-        val playerUUIDs: List<UUID>,
-        val category: MailCategory,
-        val senderName: String,
-    ): WebhookEvent() {
-        // Webhooks are logged. Log the count, not every UUID of a large announcement.
-        override fun toString() = "PlayerMailReceived(players=${playerUUIDs.size}, category=$category, senderName=$senderName)"
-    }
-}
+/**
+ * The content of a webhook. Each feature defines the events of its webhooks.
+ *
+ * The events are logged. If an event contains much data, or data that must not
+ * be in the logs, override [toString].
+ */
+interface WebhookEvent

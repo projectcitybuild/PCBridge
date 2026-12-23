@@ -14,17 +14,13 @@ import org.mockito.kotlin.verify
 class WebhookAuthenticationTest {
     private val webhookDelegate = mock<WebhookDelegate>()
 
-    private val routes = listOf(
-        "events/player/sync",
-        "events/ban/uuid",
-        "events/ban/ip",
-        "events/config",
-        "events/warps/sync",
-        "events/mail/received",
-    )
+    private val routes = listOf("events/first", "events/second")
 
     @Test
-    fun `each route refuses a request without the correct token`() = testEnvironment(webhookDelegate) { env ->
+    fun `each route refuses a request without the correct token`() = testEnvironment(
+        routes.map(::FakeRoute),
+        webhookDelegate,
+    ) { env ->
         routes.forEach { route ->
             val withoutToken = client.post(route)
             val wrongToken = client.post(route) { bearerAuth("wrong") }

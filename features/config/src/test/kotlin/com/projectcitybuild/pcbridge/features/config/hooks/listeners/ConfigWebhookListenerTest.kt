@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.features.config.hooks.listeners
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKeyValues
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
+import com.projectcitybuild.pcbridge.features.config.hooks.webhooks.SyncRemoteConfig
 import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
@@ -20,7 +21,7 @@ class ConfigWebhookListenerTest {
         runTest {
             val config = RemoteConfigVersion(7, RemoteConfigKeyValues(motd = "updated"))
 
-            listener.onConfigUpdated(WebhookReceivedEvent(WebhookEvent.SyncRemoteConfig(config)))
+            listener.onConfigUpdated(WebhookReceivedEvent(SyncRemoteConfig(config)))
 
             verify(remoteConfig).set(config)
         }
@@ -28,7 +29,7 @@ class ConfigWebhookListenerTest {
     @Test
     fun `ignores unrelated webhooks`() =
         runTest {
-            listener.onConfigUpdated(WebhookReceivedEvent(WebhookEvent.SyncWarps(emptyList())))
+            listener.onConfigUpdated(WebhookReceivedEvent(object : WebhookEvent {}))
 
             verify(remoteConfig, never()).set(org.mockito.kotlin.any(), org.mockito.kotlin.any())
         }

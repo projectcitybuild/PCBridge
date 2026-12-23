@@ -12,11 +12,15 @@ import com.projectcitybuild.pcbridge.features.bans.hooks.listeners.BanDialogList
 import com.projectcitybuild.pcbridge.features.bans.hooks.listeners.BanWebhookListener
 import com.projectcitybuild.pcbridge.features.bans.hooks.middleware.BanConnectionMiddleware
 import com.projectcitybuild.pcbridge.features.bans.hooks.middleware.LocalBanPreAuthorizationCheck
+import com.projectcitybuild.pcbridge.features.bans.hooks.webhooks.IpBanWebhookRoute
+import com.projectcitybuild.pcbridge.features.bans.hooks.webhooks.UuidBanWebhookRoute
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
+import com.projectcitybuild.pcbridge.platform.webserver.WebhookRoute
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionPreAuthorizationCheck
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf
+import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
@@ -65,4 +69,7 @@ val bansModule =
                 taskExecutor = get<CommandTaskExecutor>(),
             )
         }
+
+        singleOf(::UuidBanWebhookRoute) bind WebhookRoute::class
+        singleOf(::IpBanWebhookRoute) bind WebhookRoute::class
     }

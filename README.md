@@ -206,6 +206,13 @@ repeating job, implement `BackgroundService` (in `runtime`) and bind it in the
 Koin module of the feature. The engine starts and stops it. Also add it to
 `BackgroundServiceRegistrationTest`, which finds services that are not bound.
 
+#### Webhooks from PCB
+
+If a feature receives a webhook, implement `WebhookRoute` (in
+`platform/web-server`) and bind it in the Koin module of the feature. The web
+server does the authentication. To receive the event, listen to
+`WebhookReceivedEvent`. Also add the path to `WebhookRegistrationTest`.
+
 #### Database changes
 
 The engine opens and migrates `outbox.db` when it starts, after the old engine

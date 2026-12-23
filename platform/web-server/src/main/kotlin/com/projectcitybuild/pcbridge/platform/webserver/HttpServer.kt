@@ -1,13 +1,8 @@
 package com.projectcitybuild.pcbridge.platform.webserver
 
-import com.projectcitybuild.pcbridge.core.http.serialization.gson.LocalDateTimeTypeAdapter
+import com.google.gson.JsonElement
 import com.projectcitybuild.pcbridge.platform.webserver.data.HttpServerConfig
-import com.projectcitybuild.pcbridge.platform.webserver.routes.ipBanRoute
-import com.projectcitybuild.pcbridge.platform.webserver.routes.mailReceivedRoute
-import com.projectcitybuild.pcbridge.platform.webserver.routes.playerSyncRoute
-import com.projectcitybuild.pcbridge.platform.webserver.routes.syncConfigRoute
-import com.projectcitybuild.pcbridge.platform.webserver.routes.syncWarpRoute
-import com.projectcitybuild.pcbridge.platform.webserver.routes.uuidBanRoute
+import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.gson.gson
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
@@ -21,15 +16,25 @@ import io.ktor.server.netty.Netty
 import io.ktor.server.netty.NettyApplicationEngine
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CancellationException
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
-import java.time.LocalDateTime
 
 class HttpServer(
     private val config: HttpServerConfig,
-    private val webhookDelegate: WebhookDelegate,
+    private val webhookRoutes: List<WebhookRoute>,
+    webhookDelegate: WebhookDelegate,
 ) {
+    init {
+        val duplicates = webhookRoutes.groupBy { it.path }.filterValues { it.size > 1 }.keys
+        require(duplicates.isEmpty()) { "More than one webhook uses the same path: $duplicates" }
+    }
+
     @Volatile
     private var server: EmbeddedServer<NettyApplicationEngine, NettyApplicationEngine.Configuration>? = null
     private val ingress = WebhookIngress(webhookDelegate)
@@ -57,7 +62,7 @@ class HttpServer(
             configureLogging()
             configureContentNegotiation()
             configureAuthentication(authToken = config.authToken)
-            configureRouting(ingress)
+            configureRouting(webhookRoutes, ingress)
         }
         try {
             candidate.start(wait = false)
@@ -99,9 +104,7 @@ fun Application.configureLogging() {
 
 fun Application.configureContentNegotiation() {
     install(ContentNegotiation) {
-        gson {
-            registerTypeAdapter(LocalDateTime::class.java, LocalDateTimeTypeAdapter())
-        }
+        gson()
     }
 }
 
@@ -119,15 +122,32 @@ fun Application.configureAuthentication(authToken: String) {
     }
 }
 
-fun Application.configureRouting(webhookDelegate: WebhookDelegate) {
+fun Application.configureRouting(
+    webhookRoutes: List<WebhookRoute>,
+    webhookDelegate: WebhookDelegate,
+) {
     routing {
         authenticate("token") {
-            playerSyncRoute(webhookDelegate)
-            uuidBanRoute(webhookDelegate)
-            ipBanRoute(webhookDelegate)
-            syncConfigRoute(webhookDelegate)
-            syncWarpRoute(webhookDelegate)
-            mailReceivedRoute(webhookDelegate)
+            webhookRoutes.forEach { webhook(it, webhookDelegate) }
         }
+    }
+}
+
+private fun Route.webhook(
+    route: WebhookRoute,
+    delegate: WebhookDelegate,
+) {
+    post(route.path) {
+        val event = try {
+            route.parse(call.receive<JsonElement>())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            call.application.environment.log.info("Bad Request (${route.path}): ${e.message}")
+            call.respond(HttpStatusCode.BadRequest, "Invalid request body")
+            return@post
+        }
+        delegate.handle(event)
+        call.respond(HttpStatusCode.OK)
     }
 }

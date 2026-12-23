@@ -3,7 +3,7 @@ package com.projectcitybuild.pcbridge.features.mail.hooks.listeners
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MailCategory
 import com.projectcitybuild.pcbridge.features.mail.MailPermissions
-import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
+import com.projectcitybuild.pcbridge.features.mail.hooks.webhooks.PlayerMailReceived
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
 import net.kyori.adventure.text.Component
 import org.bukkit.Server
@@ -49,7 +49,7 @@ class MailReceivedWebhookListenerTest {
     fun `ignores recipients that are not online`() {
         listener.onMailReceived(
             WebhookReceivedEvent(
-                WebhookEvent.PlayerMailReceived(listOf(UUID.randomUUID()), MailCategory.direct, "Notch"),
+                PlayerMailReceived(listOf(UUID.randomUUID()), MailCategory.direct, "Notch"),
             ),
         )
 
@@ -60,7 +60,7 @@ class MailReceivedWebhookListenerTest {
         category: MailCategory,
         vararg recipients: Player,
     ) = WebhookReceivedEvent(
-        WebhookEvent.PlayerMailReceived(
+        PlayerMailReceived(
             playerUUIDs = recipients.map { it.uniqueId },
             category = category,
             senderName = "Notch",

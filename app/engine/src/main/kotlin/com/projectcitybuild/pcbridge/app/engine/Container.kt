@@ -73,6 +73,7 @@ import com.projectcitybuild.pcbridge.platform.paper.listeners.SpigotListenerRegi
 import com.projectcitybuild.pcbridge.platform.paper.namespace.SpigotNamespace
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
+import com.projectcitybuild.pcbridge.platform.webserver.WebhookRoute
 import com.projectcitybuild.pcbridge.platform.webserver.data.HttpServerConfig
 import com.projectcitybuild.pcbridge.runtime.cooldowns.Cooldown
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
@@ -373,6 +374,7 @@ private fun Module.webServer() {
                     host = localConfig.webServer.host,
                     port = localConfig.webServer.port,
                 ),
+            webhookRoutes = getAll<WebhookRoute>(),
             webhookDelegate = WebServerDelegate(
                 eventBroadcaster = get(),
             ),
