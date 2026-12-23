@@ -54,6 +54,9 @@ class TeleportServiceTest {
     private val timer = mock<SpigotTimer>()
     private val playerTeleporter = mock<PlayerTeleporter>()
     private val historyStorage = mock<TeleportHistoryStorage>()
+
+    // A location has only a weak reference to its world
+    private val world = mock<World>()
     private val cooldown = mock<Cooldown>()
     private val findRandomLocation = mock<FindRandomLocation>()
     private val validator = TeleportValidator()
@@ -238,7 +241,7 @@ class TeleportServiceTest {
         val target = player("Alex")
         val hereRequester = player("Casey", TeleportationPermissions.OTHERS)
         val hereTarget = player("Devon")
-        val requesterLocation = Location(mock<World>(), 1.0, 64.0, 1.0)
+        val requesterLocation = Location(world, 1.0, 64.0, 1.0)
         whenever(server.getPlayer(requester.uniqueId)).thenReturn(requester)
         whenever(server.getPlayer(hereRequester.uniqueId)).thenReturn(hereRequester)
         whenever(requester.location).thenReturn(requesterLocation)
@@ -600,6 +603,37 @@ class TeleportServiceTest {
 
         verify(requester).sendMessage(l10n.teleportation.teleportRequestCancelled(target.name))
         verify(target).sendMessage(l10n.teleportation.teleportRequestWasCancelled(requester.name))
+    }
+
+    @Test
+    fun `back tells the sender where the player is after the teleport`() = runBlocking {
+        val player = onlinePlayer("Steve", TeleportationPermissions.BACK)
+        whenever(world.name).thenReturn("creative")
+        val saved = Location(world, 500.5, 70.0, -8.5)
+        whenever(historyStorage.retrieve(player.uniqueId)).thenReturn(TeleportHistoryStorage.Lookup.Found(saved))
+        // The world border moved the player
+        whenever(player.location).thenReturn(Location(world, 100.5, 71.0, -8.5))
+
+        application.back(player, player)
+
+        verify(playerTeleporter).move(eq(player), eq(saved), any(), any())
+        verify(player).sendMessage(
+            l10n.teleportation.teleportBackCompleted("Steve", world = "creative", x = 100, y = 71, z = -9),
+        )
+    }
+
+    @Test
+    fun `back uses the permissions of the sender, not of the player who moves`() = runBlocking {
+        val sender = onlinePlayer("Steve", TeleportationPermissions.BACK)
+        val target = onlinePlayer("Alex", TeleportationPermissions.BACK, TeleportationPermissions.BACK_OTHERS)
+        val withoutPermission = onlinePlayer("Casey")
+
+        application.back(sender, target)
+        application.back(withoutPermission, withoutPermission)
+
+        verify(sender).sendMessage(l10n.teleportation.errorTeleportPermission)
+        verify(withoutPermission).sendMessage(l10n.teleportation.errorTeleportPermission)
+        verifyNoInteractions(playerTeleporter)
     }
 
     @Test

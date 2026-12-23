@@ -481,6 +481,15 @@ class ReliableEventOutboxTest {
             it.copy(status = OutboxStatus.DELIVERED, deliveredAt = deliveredAt)
         }
 
+        override suspend fun deleteDelivered(
+            eventId: UUID,
+            leaseToken: UUID,
+        ) = locked {
+            check(records[eventId]?.leaseToken == leaseToken)
+            records.remove(eventId)
+            Unit
+        }
+
         override suspend fun scheduleRetry(
             eventId: UUID,
             leaseToken: UUID,

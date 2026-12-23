@@ -15,7 +15,6 @@ import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import com.projectcitybuild.pcbridge.runtime.tablist.TabRenderer
-import com.projectcitybuild.pcbridge.runtime.teleportation.events.PlayerPreTeleportEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import net.ess3.api.events.AfkStatusChangeEvent
@@ -71,23 +70,6 @@ class EssentialsIntegration(
     override fun disable() {
         HandlerList.unregisterAll(this)
         essentials = null
-    }
-
-    /**
-     * Sets the location before the teleport as the player's last known
-     * location in Essentials
-     */
-    @EventHandler
-    fun onPlayerPreTeleport(event: PlayerPreTeleportEvent) = event.tracedSync(tracer, this::class.java) {
-        if (essentials == null) {
-            logSync.warn { "Essentials integration disabled but it's still listening to events" }
-            return@tracedSync
-        }
-        essentials!!
-            .getUser(event.player)
-            .setLastLocation(event.previousLocation)
-
-        logSync.debug { "Registered last location for ${event.player.name} with Essentials" }
     }
 
     @EventHandler

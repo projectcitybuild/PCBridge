@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.runtime.teleportation
 
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.SafeDestinationNotFoundException
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportDestinationRejectedException
+import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportFailedException
 import com.projectcitybuild.pcbridge.runtime.teleportation.storage.TeleportHistoryStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -155,6 +156,59 @@ class PlayerTeleporterTest {
     }
 
     @Test
+    fun `records where the player was before and is after the teleport`() = runBlocking {
+        val fixture = fixture()
+        var location = Location(fixture.world, 0.0, 64.0, 0.0)
+        val movedDuringChunkLoad = Location(fixture.world, 3.0, 64.0, 0.0)
+        val movedByWorldBorder = Location(fixture.world, 10.0, 70.0, 0.0)
+        whenever(fixture.player.location).thenAnswer { location }
+        whenever(fixture.world.getChunkAtAsyncUrgently(fixture.destination)).thenAnswer {
+            location = movedDuringChunkLoad
+            CompletableFuture.completedFuture(mock<Chunk>())
+        }
+        whenever(fixture.world.isChunkLoaded(1, -1)).thenReturn(true)
+        whenever(fixture.player.teleportAsync(any<Location>(), any<TeleportCause>())).thenAnswer {
+            location = movedByWorldBorder
+            CompletableFuture.completedFuture(true)
+        }
+
+        fixture.teleporter.move(fixture.player, fixture.destination)
+
+        verify(fixture.recorder).record(fixture.player, movedDuringChunkLoad, movedByWorldBorder)
+    }
+
+    @Test
+    fun `does not record a teleport that fails or that must not be in the history`() = runBlocking {
+        val fixture = fixture()
+        val options = PlayerTeleporter.TeleportOptions(preloadDestinationChunk = false)
+        whenever(fixture.player.teleportAsync(any<Location>(), any<TeleportCause>()))
+            .thenReturn(CompletableFuture.completedFuture(false), CompletableFuture.completedFuture(true))
+
+        assertThrows(TeleportFailedException::class.java) {
+            runBlocking { fixture.teleporter.move(fixture.player, fixture.destination, options = options) }
+        }
+        fixture.teleporter.move(fixture.player, fixture.destination, options = options.copy(recordHistory = false))
+
+        verify(fixture.recorder, never()).record(any(), any(), any())
+    }
+
+    @Test
+    fun `a teleport is successful when it cannot be recorded`() = runBlocking {
+        val fixture = fixture()
+        whenever(fixture.player.teleportAsync(any<Location>(), any<TeleportCause>()))
+            .thenReturn(CompletableFuture.completedFuture(true))
+        whenever(fixture.recorder.record(any(), any(), any())).thenThrow(IllegalStateException("database is locked"))
+
+        fixture.teleporter.move(
+            fixture.player,
+            fixture.destination,
+            options = PlayerTeleporter.TeleportOptions(preloadDestinationChunk = false),
+        )
+
+        verify(fixture.recorder).record(any(), any(), any())
+    }
+
+    @Test
     fun `propagates cancellation from the asynchronous teleport operation`() {
         val fixture = fixture()
         whenever(fixture.player.teleportAsync(any<Location>(), any<TeleportCause>()))
@@ -185,13 +239,15 @@ class PlayerTeleporterTest {
         whenever(player.isOnline).thenReturn(true)
         whenever(player.location).thenReturn(Location(world, 0.0, 64.0, 0.0))
         val safeYLocationFinder = mock<SafeYLocationFinder>()
+        val recorder = mock<TeleportRecorder>()
         val teleporter = PlayerTeleporter(
             safeYLocationFinder,
             mock<TeleportHistoryStorage>(),
+            recorder,
             server,
             Dispatchers.Unconfined,
         )
-        return Fixture(world, player, destination, safeYLocationFinder, teleporter)
+        return Fixture(world, player, destination, safeYLocationFinder, recorder, teleporter)
     }
 
     private data class Fixture(
@@ -199,6 +255,7 @@ class PlayerTeleporterTest {
         val player: Player,
         val destination: Location,
         val safeYLocationFinder: SafeYLocationFinder,
+        val recorder: TeleportRecorder,
         val teleporter: PlayerTeleporter,
     )
 }

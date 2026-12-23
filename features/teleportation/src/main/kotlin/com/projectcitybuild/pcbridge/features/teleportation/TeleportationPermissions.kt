@@ -27,6 +27,9 @@ object TeleportationPermissions {
     // Can return another player to their previous location
     val BACK_OTHERS = PermissionNode("pcbridge.teleport.back.others")
 
+    // Can see their teleport history, and go to its locations
+    val HISTORY = PermissionNode("pcbridge.teleport.history")
+
     // Can choose what happens when a player teleports to them
     val MODE = PermissionNode("pcbridge.teleport.mode")
 

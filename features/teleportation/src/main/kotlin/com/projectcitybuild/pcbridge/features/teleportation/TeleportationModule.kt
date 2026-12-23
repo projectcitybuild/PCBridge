@@ -2,9 +2,13 @@ package com.projectcitybuild.pcbridge.features.teleportation
 
 import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
+import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.features.teleportation.domain.repositories.TeleportModeRepository
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.FindRandomLocation
+import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportHistoryOutbox
+import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportHistoryOutboxHandler
+import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportHistoryService
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportRequestHandover
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportRequestService
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportService
@@ -16,6 +20,8 @@ import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.Telep
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportDenyCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportHereCommand
+import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportHistoryCommand
+import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportHistoryGoCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportLegacyCommands
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportModeCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportPosCommand
@@ -26,6 +32,7 @@ import com.projectcitybuild.pcbridge.features.teleportation.hooks.listeners.Deat
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.listeners.TeleportRequestListener
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
+import com.projectcitybuild.pcbridge.runtime.teleportation.TeleportRecorder
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
@@ -43,7 +50,6 @@ val teleportationModule =
                 )
                 listeners(
                     get<TeleportRequestListener>(),
-                    get<DeathLocationListener>(),
                 )
             } else {
                 commands(
@@ -52,6 +58,9 @@ val teleportationModule =
                         .toTypedArray(),
                 )
             }
+            listeners(
+                get<DeathLocationListener>(),
+            )
         }
 
         factoryOf(::TeleportLegacyCommands)
@@ -63,6 +72,35 @@ val teleportationModule =
         factoryOf(::TeleportPosCommand)
         factoryOf(::TeleportRandomCommand)
         factoryOf(::TeleportBackCommand)
+        factory {
+            TeleportHistoryCommand(
+                plugin = get<JavaPlugin>(),
+                history = get(),
+                remoteConfig = get(),
+                go = get(),
+            )
+        }
+        factory {
+            TeleportHistoryGoCommand(
+                plugin = get<JavaPlugin>(),
+                history = get(),
+            )
+        }
+        factory {
+            TeleportHistoryService(
+                server = get(),
+                teleportHttpService = get<PCBHttp>().teleports,
+                playerTeleporter = get(),
+            )
+        }
+        single<TeleportRecorder> {
+            TeleportHistoryOutbox(outbox = get())
+        }
+        single {
+            TeleportHistoryOutboxHandler(
+                send = get<PCBHttp>().teleports::record,
+            )
+        } bind OutboxEventHandler::class
         factoryOf(::TeleportAcceptCommand)
         factoryOf(::TeleportDenyCommand)
         factoryOf(::TeleportCancelCommand)

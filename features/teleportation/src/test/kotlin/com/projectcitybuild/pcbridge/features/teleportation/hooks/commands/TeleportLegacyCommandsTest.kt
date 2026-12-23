@@ -72,6 +72,7 @@ class TeleportLegacyCommandsTest {
                 position = TeleportPosCommand(plugin, application),
                 random = random,
                 back = TeleportBackCommand(plugin, server, application),
+                history = TeleportHistoryCommand(plugin, mock(), mock(), TeleportHistoryGoCommand(plugin, mock())),
                 accept = TeleportAcceptCommand(plugin, server, application),
                 deny = TeleportDenyCommand(plugin, server, application),
                 cancel = TeleportCancelCommand(plugin, server, application),
@@ -87,14 +88,14 @@ class TeleportLegacyCommandsTest {
     }
 
     @Test
-    fun `only rtp remains registered when teleportation commands are disabled`() {
+    fun `only back and rtp remain registered when teleportation commands are disabled`() {
         val registered = TeleportLegacyCommands(
             plugin = plugin,
             server = server,
             teleportService = application,
         ).commands(includeTeleportationCommands = false)
 
-        assertEquals(listOf("rtp"), registered.map { it.literal().name })
+        assertEquals(listOf("back", "return", "rtp"), registered.map { it.literal().name })
     }
 
     @Test
@@ -239,6 +240,8 @@ class TeleportLegacyCommandsTest {
             "tppos 1 64 -2 90 45",
             "back",
             "back Notch",
+            "return",
+            "return Notch",
             "rtp",
         ).forEach { input ->
             val parse = dispatcher.parse(input, source)

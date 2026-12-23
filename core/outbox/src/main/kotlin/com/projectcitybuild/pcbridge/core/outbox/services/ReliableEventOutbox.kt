@@ -175,7 +175,11 @@ class ReliableEventOutbox(
         }
         return when (delivery) {
             OutboxDelivery.Delivered -> {
-                store.markDelivered(eventId, leaseToken, clock.instant())
+                if (handler.deleteAfterDelivery) {
+                    store.deleteDelivered(eventId, leaseToken)
+                } else {
+                    store.markDelivered(eventId, leaseToken, clock.instant())
+                }
                 ImmediateDeliveryResult.DELIVERED
             }
             is OutboxDelivery.PermanentFailure -> {

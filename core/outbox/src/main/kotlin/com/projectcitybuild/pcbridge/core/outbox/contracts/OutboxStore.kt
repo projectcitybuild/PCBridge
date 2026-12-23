@@ -25,6 +25,11 @@ interface OutboxStore {
         deliveredAt: Instant,
     )
 
+    suspend fun deleteDelivered(
+        eventId: UUID,
+        leaseToken: UUID,
+    )
+
     suspend fun scheduleRetry(
         eventId: UUID,
         leaseToken: UUID,

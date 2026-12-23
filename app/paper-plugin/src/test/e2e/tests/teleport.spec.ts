@@ -167,8 +167,10 @@ test('back toggles between the two most recent teleport locations', async ({ pla
 
   runPluginCommand(player, 'tp back');
   await expect(player).toBeNear(100, 80, 100, { tolerance: 2, timeout: 15000 });
-  runPluginCommand(player, 'tp back');
+  runPluginCommand(player, 'back');
   await expect(player).toBeNear(200, 80, 200, { tolerance: 2, timeout: 15000 });
+  runPluginCommand(player, 'back');
+  await expect(player).toBeNear(100, 80, 100, { tolerance: 2, timeout: 15000 });
 });
 
 test('send creates a consent request for one player to teleport to another', async ({ player, createPlayer, server }) => {
@@ -212,3 +214,41 @@ test('all force teleports online players to the selected target', async ({ playe
   await expect(player).toBeNear(100, 80, 100, { tolerance: 2, timeout: 15000 });
   await expect(otherPlayer).toBeNear(100, 80, 100, { tolerance: 2, timeout: 15000 });
 });
+
+test('players can go to both locations of a teleport in their history', async ({ player, createPlayer, server }) => {
+  await expectPluginCommandDenied(player, 'tp history');
+  const uuid = player.bot.player.uuid;
+  await grantPermission(server, uuid, permissionNodes.teleportation.history);
+  await grantPermission(server, uuid, permissionNodes.teleportation.position);
+  await prepareFloor(server, 0, 0);
+  await prepareFloor(server, 100, 100);
+  await player.teleport(0, 80, 0);
+
+  runPluginCommand(player, 'tp pos 100 80 100');
+  await expect(player).toBeNear(100, 80, 100, { tolerance: 2, timeout: 15000 });
+  const id = await newestTeleportId(uuid);
+
+  runPluginCommand(player, 'tp history');
+  await expect(player).toHaveReceivedMessage(/ago: world \(0, 80, 0\) → world \(100, 80, 100\)/);
+
+  runPluginCommand(player, `tp history go ${id} from`);
+  await expect(player).toBeNear(0, 80, 0, { tolerance: 2, timeout: 15000 });
+  runPluginCommand(player, `tp history go ${id} to`);
+  await expect(player).toBeNear(100, 80, 100, { tolerance: 2, timeout: 15000 });
+
+  const other = await createPlayer();
+  await grantPermission(server, other.bot.player.uuid, permissionNodes.teleportation.history);
+  runPluginCommand(other, `tp history go ${id} from`);
+  await expect(other).toHaveReceivedMessage('That teleport is not in your history');
+});
+
+// The outbox sends a teleport to the API a short time after it occurs.
+async function newestTeleportId(uuid: string): Promise<string> {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const response = await fetch(`http://127.0.0.1:18080/v3/players/${uuid}/teleports`);
+    const { data } = (await response.json()) as { data: { id: string }[] };
+    if (data.length > 0) return data[0].id;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error('The plugin did not send the teleport to the API');
+}

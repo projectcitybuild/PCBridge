@@ -330,6 +330,7 @@ class WorldBorderServiceTest {
         val playerTeleporter = PlayerTeleporter(
             safeYLocationFinder,
             mock(TeleportHistoryStorage::class.java),
+            { _, _, _ -> },
             server,
             Dispatchers.Unconfined,
         )
@@ -384,6 +385,7 @@ class WorldBorderServiceTest {
         val playerTeleporter = PlayerTeleporter(
             mock(SafeYLocationFinder::class.java),
             mock(TeleportHistoryStorage::class.java),
+            { _, _, _ -> },
             server,
             Dispatchers.Unconfined,
         )

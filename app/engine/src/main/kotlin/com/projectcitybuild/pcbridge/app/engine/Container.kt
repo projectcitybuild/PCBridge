@@ -363,6 +363,7 @@ private fun Module.core(openTelemetryProvider: OpenTelemetryProvider) {
         PlayerTeleporter(
             safeYLocationFinder = get(),
             teleportHistoryStorage = get(),
+            teleportRecorder = get(),
             server = get(),
             minecraftDispatcher = get<JavaPlugin>().minecraftDispatcher,
         )

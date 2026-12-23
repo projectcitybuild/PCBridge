@@ -15,6 +15,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.PlayerHttpSer
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.RegisterHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ServerAlertHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.StatsHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.TeleportHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.VoteHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.WarpHttpService
@@ -81,6 +82,9 @@ class PCBHttp(
 
     val alerts
         get() = ServerAlertHttpService(client)
+
+    val teleports
+        get() = TeleportHttpService(client, responseParser)
 
     val votes
         get() = VoteHttpService(client, responseParser)

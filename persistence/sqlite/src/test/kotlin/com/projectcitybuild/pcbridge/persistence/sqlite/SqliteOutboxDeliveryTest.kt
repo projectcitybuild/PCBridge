@@ -99,13 +99,34 @@ class SqliteOutboxDeliveryTest {
         assertEquals(events.map { it.id }.sorted(), delivered.sorted())
     }
 
+    @Test
+    fun `an event that must not stay is deleted after its delivery, but not after a failure`() = runBlocking {
+        val delivered = event()
+        val rejected = event()
+
+        session(
+            at = start,
+            deleteAfterDelivery = true,
+            deliver = {
+                if (it.id == rejected.id) OutboxDelivery.PermanentFailure("rejected") else OutboxDelivery.Delivered
+            },
+        ) { outbox ->
+            outbox.enqueue(delivered)
+            outbox.enqueue(rejected)
+            while (outbox.findById(delivered.id) != null) delay(1.milliseconds)
+            outbox.awaitStatus(rejected, OutboxStatus.FAILED)
+        }
+    }
+
     private suspend fun session(
         at: Instant,
+        deleteAfterDelivery: Boolean = false,
         deliver: suspend (OutboxEvent) -> OutboxDelivery,
         block: suspend (ReliableEventOutbox) -> Unit,
     ) {
         val handler = object : OutboxEventHandler {
             override val eventType = EVENT_TYPE
+            override val deleteAfterDelivery = deleteAfterDelivery
 
             override suspend fun deliver(event: OutboxEvent) = deliver(event)
         }

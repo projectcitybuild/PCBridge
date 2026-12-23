@@ -6,6 +6,8 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConfigApiData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftHomeData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerHomeIndex200Response
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerTeleportData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerTeleportIndex200Response
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpIndex200Response
 import kotlinx.serialization.json.Json
@@ -36,6 +38,14 @@ fun MinecraftBuildIndex200Response.toPaginatedList() = PaginatedList<MinecraftBu
 )
 
 fun MinecraftPlayerHomeIndex200Response.toPaginatedList() = PaginatedList<MinecraftHomeData>(
+    data = data,
+    currentPage = currentPage,
+    perPage = perPage,
+    to = to,
+    total = total,
+)
+
+fun MinecraftPlayerTeleportIndex200Response.toPaginatedList() = PaginatedList<MinecraftPlayerTeleportData>(
     data = data,
     currentPage = currentPage,
     perPage = perPage,

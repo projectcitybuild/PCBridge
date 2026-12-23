@@ -5,6 +5,7 @@ import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.SafeDestin
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportDestinationRejectedException
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportFailedException
 import com.projectcitybuild.pcbridge.runtime.teleportation.storage.TeleportHistoryStorage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext
 import org.bukkit.Location
@@ -16,6 +17,7 @@ import kotlin.coroutines.CoroutineContext
 class PlayerTeleporter(
     private val safeYLocationFinder: SafeYLocationFinder,
     private val teleportHistoryStorage: TeleportHistoryStorage,
+    private val teleportRecorder: TeleportRecorder,
     private val server: Server,
     private val minecraftDispatcher: CoroutineContext,
 ) {
@@ -43,11 +45,10 @@ class PlayerTeleporter(
         options: TeleportOptions = TeleportOptions(),
         validateDestination: (Location) -> Boolean,
     ) = teleportationTracer.trace("PlayerTeleporter.move") {
-        val currentLocation = withContext(minecraftDispatcher) {
+        withContext(minecraftDispatcher) {
             if (!player.isOnline) {
                 throw TeleportFailedException("Cannot teleport an offline player")
             }
-            player.location.clone()
         }
 
         if (options.preloadDestinationChunk) {
@@ -75,8 +76,9 @@ class PlayerTeleporter(
                 }
             }
         }
-        val teleportFuture = withContext(minecraftDispatcher) {
-            player.teleportAsync(teleportLocation, cause)
+        val (previousLocation, teleportFuture) = withContext(minecraftDispatcher) {
+            // The player can move while the chunk loads, thus get the location now
+            player.location.clone() to player.teleportAsync(teleportLocation, cause)
         }
         val success = teleportFuture.await()
         if (!success) {
@@ -84,11 +86,12 @@ class PlayerTeleporter(
             throw TeleportFailedException("Failed to teleport to $destination")
         }
 
-        withContext(minecraftDispatcher) {
+        val finalLocation = withContext(minecraftDispatcher) {
+            // A world border can change the destination
+            val finalLocation = player.location.clone()
             if (options.playSound) {
                 val volume = 1F
                 val pitch = 1F
-                val finalLocation = player.location
                 finalLocation.world.playSound(
                     finalLocation,
                     "minecraft:entity.player.teleport",
@@ -98,11 +101,33 @@ class PlayerTeleporter(
             }
 
             if (options.recordHistory) {
-                teleportHistoryStorage.put(
-                    prev = currentLocation,
+                teleportHistoryStorage.record(
+                    prev = previousLocation,
                     player = player,
                 )
             }
+            finalLocation
+        }
+        if (options.recordHistory) {
+            recordTeleport(player, from = previousLocation, to = finalLocation)
+        }
+    }
+
+    /**
+     * The player is already at the destination, thus a failure here must not
+     * fail the teleport.
+     */
+    private suspend fun recordTeleport(
+        player: Player,
+        from: Location,
+        to: Location,
+    ) {
+        try {
+            teleportRecorder.record(player, from, to)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (failure: Exception) {
+            log.error(failure) { "Could not record a teleport of ${player.uniqueId}" }
         }
     }
 

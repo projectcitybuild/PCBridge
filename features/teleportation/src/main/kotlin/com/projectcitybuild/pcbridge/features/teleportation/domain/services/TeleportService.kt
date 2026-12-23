@@ -509,7 +509,17 @@ class TeleportService(
                     failureRecipients = listOf(target, operator),
                 )
                 if (moved) {
-                    operator.sendMessage(l10n.teleportation.teleportBackCompleted(target.name))
+                    // A world border can change the destination
+                    val location = target.location
+                    operator.sendMessage(
+                        l10n.teleportation.teleportBackCompleted(
+                            name = target.name,
+                            world = location.world.name,
+                            x = location.blockX,
+                            y = location.blockY,
+                            z = location.blockZ,
+                        ),
+                    )
                 }
             }
         }

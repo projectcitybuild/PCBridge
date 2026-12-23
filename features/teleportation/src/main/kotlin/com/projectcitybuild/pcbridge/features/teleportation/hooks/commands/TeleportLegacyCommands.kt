@@ -37,8 +37,8 @@ class TeleportLegacyCommands(
             add(TpoHereCommand(plugin, server, teleportService))
             add(TpAllCommand(plugin, server, teleportService))
             add(TpPosCommand(plugin, teleportService))
-            add(BackCommand(plugin, server, teleportService))
         }
+        add(BackCommand(plugin, server, teleportService))
         add(RtpCommand(plugin, teleportService))
     }
 }

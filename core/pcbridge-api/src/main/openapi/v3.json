@@ -2976,6 +2976,334 @@
                 }
             }
         },
+        "\/v3\/players\/{minecraftUUID}\/teleports": {
+            "get": {
+                "operationId": "minecraftPlayerTeleport.index",
+                "tags": [
+                    "MinecraftPlayerTeleport"
+                ],
+                "parameters": [
+                    {
+                        "name": "minecraftUUID",
+                        "in": "path",
+                        "required": true,
+                        "description": "The minecraft u u i d ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "current_page": {
+                                            "type": "integer"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#\/components\/schemas\/MinecraftPlayerTeleportData"
+                                            }
+                                        },
+                                        "first_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "from": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ]
+                                        },
+                                        "last_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "last_page": {
+                                            "type": "integer"
+                                        },
+                                        "links": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "url": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "label": {
+                                                        "type": "string"
+                                                    },
+                                                    "active": {
+                                                        "type": "boolean"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "url",
+                                                    "label",
+                                                    "active"
+                                                ]
+                                            }
+                                        },
+                                        "next_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "path": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "per_page": {
+                                            "type": "integer"
+                                        },
+                                        "prev_page_url": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "to": {
+                                            "type": [
+                                                "integer",
+                                                "null"
+                                            ]
+                                        },
+                                        "total": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "required": [
+                                        "current_page",
+                                        "data",
+                                        "first_page_url",
+                                        "from",
+                                        "last_page_url",
+                                        "last_page",
+                                        "links",
+                                        "next_page_url",
+                                        "path",
+                                        "per_page",
+                                        "prev_page_url",
+                                        "to",
+                                        "total"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                    }
+                }
+            }
+        },
+        "\/v3\/players\/{minecraftUUID}\/teleports\/{teleportId}": {
+            "get": {
+                "operationId": "minecraftPlayerTeleport.show",
+                "tags": [
+                    "MinecraftPlayerTeleport"
+                ],
+                "parameters": [
+                    {
+                        "name": "minecraftUUID",
+                        "in": "path",
+                        "required": true,
+                        "description": "The minecraft u u i d ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "teleportId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`MinecraftPlayerTeleportData`",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "$ref": "#\/components\/schemas\/MinecraftPlayerTeleportData"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                    }
+                }
+            }
+        },
+        "\/v3\/server\/teleports": {
+            "post": {
+                "operationId": "minecraftPlayerTeleportIngest.store",
+                "tags": [
+                    "MinecraftPlayerTeleportIngest"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application\/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "teleports": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {
+                                                    "type": "string",
+                                                    "format": "uuid"
+                                                },
+                                                "player_uuid": {
+                                                    "type": "string"
+                                                },
+                                                "from": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "world_uuid": {
+                                                            "type": "string",
+                                                            "format": "uuid"
+                                                        },
+                                                        "world_name": {
+                                                            "type": "string",
+                                                            "maxLength": 191
+                                                        },
+                                                        "x": {
+                                                            "type": "number"
+                                                        },
+                                                        "y": {
+                                                            "type": "number"
+                                                        },
+                                                        "z": {
+                                                            "type": "number"
+                                                        },
+                                                        "pitch": {
+                                                            "type": "number"
+                                                        },
+                                                        "yaw": {
+                                                            "type": "number"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "world_uuid",
+                                                        "world_name",
+                                                        "x",
+                                                        "y",
+                                                        "z",
+                                                        "pitch",
+                                                        "yaw"
+                                                    ]
+                                                },
+                                                "to": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "world_uuid": {
+                                                            "type": "string",
+                                                            "format": "uuid"
+                                                        },
+                                                        "world_name": {
+                                                            "type": "string",
+                                                            "maxLength": 191
+                                                        },
+                                                        "x": {
+                                                            "type": "number"
+                                                        },
+                                                        "y": {
+                                                            "type": "number"
+                                                        },
+                                                        "z": {
+                                                            "type": "number"
+                                                        },
+                                                        "pitch": {
+                                                            "type": "number"
+                                                        },
+                                                        "yaw": {
+                                                            "type": "number"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "world_uuid",
+                                                        "world_name",
+                                                        "x",
+                                                        "y",
+                                                        "z",
+                                                        "pitch",
+                                                        "yaw"
+                                                    ]
+                                                },
+                                                "teleported_at": {
+                                                    "type": "string",
+                                                    "format": "date-time"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "player_uuid",
+                                                "from",
+                                                "to",
+                                                "teleported_at"
+                                            ]
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 100
+                                    }
+                                },
+                                "required": [
+                                    "teleports"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/ValidationException"
+                    }
+                }
+            }
+        },
         "\/v3\/server\/stats\/world-times": {
             "post": {
                 "operationId": "minecraftPlayerWorldTime.store",
@@ -6253,6 +6581,67 @@
                     }
                 },
                 "title": "MinecraftPlayerStatsData"
+            },
+            "MinecraftPlayerTeleportData": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "from": {
+                        "$ref": "#\/components\/schemas\/MinecraftTeleportLocationData"
+                    },
+                    "to": {
+                        "$ref": "#\/components\/schemas\/MinecraftTeleportLocationData"
+                    },
+                    "teleported_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "from",
+                    "to",
+                    "teleported_at"
+                ],
+                "title": "MinecraftPlayerTeleportData"
+            },
+            "MinecraftTeleportLocationData": {
+                "type": "object",
+                "properties": {
+                    "world_uuid": {
+                        "type": "string"
+                    },
+                    "world_name": {
+                        "type": "string"
+                    },
+                    "x": {
+                        "type": "number"
+                    },
+                    "y": {
+                        "type": "number"
+                    },
+                    "z": {
+                        "type": "number"
+                    },
+                    "pitch": {
+                        "type": "number"
+                    },
+                    "yaw": {
+                        "type": "number"
+                    }
+                },
+                "required": [
+                    "world_uuid",
+                    "world_name",
+                    "x",
+                    "y",
+                    "z",
+                    "pitch",
+                    "yaw"
+                ],
+                "title": "MinecraftTeleportLocationData"
             },
             "MinecraftWarpData": {
                 "type": "object",

@@ -11,6 +11,16 @@ interface OutboxEventHandler {
     val eventTypes: Set<String>
         get() = setOf(eventType)
 
+    /**
+     * Deletes each event after its delivery. Use this for events that are
+     * frequent or that contain data which must not stay on the server.
+     *
+     * The outbox does not know the ID of a deleted event, thus it cannot
+     * ignore the same event if something adds it again.
+     */
+    val deleteAfterDelivery: Boolean
+        get() = false
+
     suspend fun deliver(event: OutboxEvent): OutboxDelivery
 
     suspend fun onPermanentFailure(

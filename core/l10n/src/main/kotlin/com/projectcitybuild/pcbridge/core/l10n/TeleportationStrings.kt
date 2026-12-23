@@ -192,9 +192,75 @@ class TeleportationStrings internal constructor() {
         Placeholder.unparsed("name", name),
     )
 
-    fun teleportBackCompleted(name: String) = mm(
-        "<${Hex.SUCCESS}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> returned to their previous location</${Hex.SUCCESS}>",
+    fun teleportBackCompleted(
+        name: String,
+        world: String,
+        x: Int,
+        y: Int,
+        z: Int,
+    ) = mm(
+        "<${Hex.SUCCESS}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> returned to their previous location in " +
+            "<${Hex.DYNAMIC}><world></${Hex.DYNAMIC}> (<${Hex.DYNAMIC}><x></${Hex.DYNAMIC}>, " +
+            "<${Hex.DYNAMIC}><y></${Hex.DYNAMIC}>, <${Hex.DYNAMIC}><z></${Hex.DYNAMIC}>)</${Hex.SUCCESS}>",
         Placeholder.unparsed("name", name),
+        Placeholder.unparsed("world", world),
+        Placeholder.unparsed("x", x.toString()),
+        Placeholder.unparsed("y", y.toString()),
+        Placeholder.unparsed("z", z.toString()),
+    )
+
+    val teleportHistoryTitle = "Teleport history"
+
+    val teleportHistoryEmpty = mm("<${Hex.SECONDARY}>You have no recent teleports</${Hex.SECONDARY}>")
+
+    val teleportHistoryLocationHover = Component.text("Click to teleport here")
+
+    val errorTeleportHistoryEntryMissing = mm("<${Hex.ERROR}>That teleport is not in your history</${Hex.ERROR}>")
+
+    fun errorTeleportHistoryEntryWorldUnavailable(world: String) = mm(
+        "<${Hex.ERROR}>The world <${Hex.DYNAMIC}><world></${Hex.DYNAMIC}> is unavailable</${Hex.ERROR}>",
+        Placeholder.unparsed("world", world),
+    )
+
+    fun teleportHistoryItem(
+        age: String,
+        from: Component,
+        to: Component,
+    ) = mm(
+        "<${Hex.SECONDARY}><${Hex.DYNAMIC}><age></${Hex.DYNAMIC}> ago: <from> → <to></${Hex.SECONDARY}>",
+        Placeholder.unparsed("age", age),
+        Placeholder.component("from", from),
+        Placeholder.component("to", to),
+    )
+
+    fun teleportHistoryLocation(
+        world: String,
+        x: Int,
+        y: Int,
+        z: Int,
+    ) = mm(
+        "<${Hex.SECONDARY}>" +
+            "<${Hex.DYNAMIC}><world></${Hex.DYNAMIC}> (<${Hex.DYNAMIC}><x></${Hex.DYNAMIC}>, " +
+            "<${Hex.DYNAMIC}><y></${Hex.DYNAMIC}>, <${Hex.DYNAMIC}><z></${Hex.DYNAMIC}>)</${Hex.SECONDARY}>",
+        Placeholder.unparsed("world", world),
+        Placeholder.unparsed("x", x.toString()),
+        Placeholder.unparsed("y", y.toString()),
+        Placeholder.unparsed("z", z.toString()),
+    )
+
+    fun teleportedToLocation(
+        world: String,
+        x: Int,
+        y: Int,
+        z: Int,
+    ) = mm(
+        "<${Hex.SECONDARY}><i>⚡ Teleported to " +
+            "<${Hex.DYNAMIC}><world></${Hex.DYNAMIC}> (<${Hex.DYNAMIC}><x></${Hex.DYNAMIC}>, " +
+            "<${Hex.DYNAMIC}><y></${Hex.DYNAMIC}>, <${Hex.DYNAMIC}><z></${Hex.DYNAMIC}>)</i></${Hex.SECONDARY}>",
+        Placeholder.unparsed("world", world),
+        Placeholder.unparsed("x", x.toString()),
+        Placeholder.unparsed("y", y.toString()),
+        Placeholder.unparsed("z", z.toString()),
     )
 
     fun teleportBulkSummary(

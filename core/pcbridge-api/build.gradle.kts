@@ -22,9 +22,9 @@ val pcbApiOpenApiUrl = pcbApiBaseUrl.map { "$it/docs/api.json" }
 val openApiSpec = layout.projectDirectory.file("src/main/openapi/v3.json")
 val openApiCorrections = layout.projectDirectory.file("src/main/openapi/corrections.json")
 val correctedOpenApiSpec = layout.buildDirectory.file("openapi/v3.json")
-val generatedOpenApiModels = layout.buildDirectory.dir("generated/openapi/src/main/kotlin")
+val generatedOpenApiSources = layout.buildDirectory.dir("generated/openapi/src/main/kotlin")
 val openApiSourceSet = sourceSets.create("openApi") {
-    kotlin.srcDir(generatedOpenApiModels)
+    kotlin.srcDir(generatedOpenApiSources)
 }
 
 configurations["openApiImplementation"].extendsFrom(configurations["implementation"])
@@ -102,6 +102,7 @@ val correctPcbOpenApi = tasks.register("correctPcbOpenApi") {
 
 openApiGenerate {
     generatorName.set("kotlin")
+    library.set("jvm-retrofit2")
     inputSpec.set(correctedOpenApiSpec.get().asFile.path)
     outputDir.set(layout.buildDirectory.dir("generated/openapi").get().asFile.path)
     // Without this, models that the specification no longer has stay in the build.
@@ -110,18 +111,27 @@ openApiGenerate {
     // endpoint in the specification can change the name of an existing model.
     inlineSchemaOptions.set(mapOf("SKIP_SCHEMA_REUSE" to "true"))
     typeMappings.set(mapOf("decimal" to "kotlin.Double", "number" to "kotlin.Double"))
+    packageName.set("com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.openapi")
+    apiPackage.set("com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.openapi")
     modelPackage.set("com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi")
     configOptions.set(
         mapOf(
             "serializationLibrary" to "gson",
             "dateLibrary" to "string",
+            "useCoroutines" to "true",
+            // Retrofit throws an exception for an error response only if the return type is the body
+            "useResponseAsReturnType" to "false",
         ),
     )
     globalProperties.set(
         mapOf(
             "models" to "",
-            "apis" to "false",
-            "supportingFiles" to "false",
+            // The tags of the endpoints to generate. PCBRequest has all other endpoints.
+            "apis" to "MinecraftPlayerTeleport,MinecraftPlayerTeleportIngest",
+            "apiDocs" to "false",
+            "apiTests" to "false",
+            // Each generated API imports this file
+            "supportingFiles" to "CollectionFormats.kt",
             "modelDocs" to "false",
             "modelTests" to "false",
         ),

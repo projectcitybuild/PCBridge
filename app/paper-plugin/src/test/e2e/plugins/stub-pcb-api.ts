@@ -40,6 +40,11 @@ const responses: Record<string, unknown> = {
 // same when the player connects again.
 const teleportModes = new Map<string, string>();
 
+type Teleport = { id: string; player_uuid: string; teleported_at: string };
+
+// The newest teleport is first.
+const teleports: Teleport[] = [];
+
 // The API sends more fields, but the plugin does not read them.
 function authorize(uuid: string) {
   return {
@@ -68,6 +73,17 @@ function responseTo(route: string, requestBody: string): unknown {
   if (updatedPlayer) {
     teleportModes.set(updatedPlayer, JSON.parse(requestBody).teleport_mode);
     return {};
+  }
+  if (route === 'POST /v3/server/teleports') {
+    teleports.unshift(...JSON.parse(requestBody).teleports);
+    return {};
+  }
+  const history = route.match(/^GET \/v3\/players\/([^/]+)\/teleports(?:\/([^/]+))?$/);
+  if (history) {
+    const [, player, id] = history;
+    const data = teleports.filter(teleport => teleport.player_uuid === player);
+    if (id) return data.find(teleport => teleport.id === id);
+    return { data, links: [], current_page: 1, last_page: 1, per_page: 25, to: data.length, total: data.length };
   }
   return responses[route];
 }

@@ -72,6 +72,7 @@ export const permissionNodes = {
     back: 'pcbridge.teleport.back',
     backOthers: 'pcbridge.teleport.back.others',
     force: 'pcbridge.teleport.force',
+    history: 'pcbridge.teleport.history',
     mode: 'pcbridge.teleport.mode',
     others: 'pcbridge.teleport.others',
     position: 'pcbridge.teleport.position',

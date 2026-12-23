@@ -48,6 +48,7 @@ class TeleportCommandArgsTest {
                 position = TeleportPosCommand(plugin, application),
                 random = random,
                 back = TeleportBackCommand(plugin, server, application),
+                history = TeleportHistoryCommand(plugin, mock(), mock(), TeleportHistoryGoCommand(plugin, mock())),
                 accept = TeleportAcceptCommand(plugin, server, application),
                 deny = TeleportDenyCommand(plugin, server, application),
                 cancel = TeleportCancelCommand(plugin, server, application),

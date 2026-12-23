@@ -112,6 +112,19 @@ class SqliteOutboxStore(
         }
     }
 
+    override suspend fun deleteDelivered(
+        eventId: UUID,
+        leaseToken: UUID,
+    ) = withDatabase {
+        updateClaimed(
+            "DELETE FROM outbox_events WHERE id = ? AND status = ? AND lease_token = ?",
+        ) { statement ->
+            statement.setString(1, eventId.toString())
+            statement.setString(2, OutboxStatus.IN_FLIGHT.name)
+            statement.setString(3, leaseToken.toString())
+        }
+    }
+
     override suspend fun scheduleRetry(
         eventId: UUID,
         leaseToken: UUID,
