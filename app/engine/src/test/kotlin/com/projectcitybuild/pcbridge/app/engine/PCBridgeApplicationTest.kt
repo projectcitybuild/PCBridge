@@ -103,6 +103,23 @@ class PCBridgeApplicationTest {
     }
 
     @Test
+    fun `database opens before the outbox starts and closes when startup fails`() = runTest {
+        val events = mutableListOf<String>()
+        val f = fixtures(
+            openPersistenceStore = { events += "open database" },
+            closePersistenceStore = { events += "close database" },
+        )
+        whenever(f.reliableEventOutbox.start()).doSuspendableAnswer { events += "start outbox" }
+        doThrow(IllegalStateException("HTTP bind failed")).whenever(f.httpServer).start()
+        assertEquals(emptyList<String>(), events)
+
+        runCatching { f.application.start() }
+
+        assertEquals(ApplicationState.FAILED, f.application.state)
+        assertEquals(listOf("open database", "start outbox", "close database"), events)
+    }
+
+    @Test
     fun `a second stop does not repeat the cleanup`() = runTest {
         var databaseCloses = 0
         val f = fixtures(closePersistenceStore = { databaseCloses++ })
@@ -462,6 +479,7 @@ class PCBridgeApplicationTest {
         integrations: () -> List<PaperIntegration> = { emptyList() },
         shutdownActions: (() -> List<ShutdownAction>)? = null,
         stateHandovers: () -> List<EngineStateHandover> = { emptyList() },
+        openPersistenceStore: suspend () -> Unit = {},
         closePersistenceStore: () -> Unit = {},
     ): Fixtures {
         val errorTracker = mock<ErrorTracker>()
@@ -494,6 +512,7 @@ class PCBridgeApplicationTest {
             statsCollector = statsCollector,
             onlinePlayersReporter = onlinePlayersReporter,
             reliableEventOutbox = reliableEventOutbox,
+            openPersistenceStore = openPersistenceStore,
             closePersistenceStore = closePersistenceStore,
             discordSend = discordSend,
             httpServer = httpServer,

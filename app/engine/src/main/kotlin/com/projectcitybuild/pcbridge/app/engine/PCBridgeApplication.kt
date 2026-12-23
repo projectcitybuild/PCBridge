@@ -66,6 +66,7 @@ class PCBridgeApplication(
     private val statsCollector: StatsCollector,
     private val onlinePlayersReporter: OnlinePlayersReporter,
     private val reliableEventOutbox: ReliableEventOutbox,
+    private val openPersistenceStore: suspend () -> Unit,
     private val closePersistenceStore: () -> Unit,
     private val discordSend: DiscordSend,
     private val httpServer: HttpServer,
@@ -146,6 +147,9 @@ class PCBridgeApplication(
         remoteConfig.initialize()
         store.hydrate()
         storeHydrated = true
+        // The previous engine uses the database until it stops, thus do not
+        // open the database when Koin makes the services.
+        openPersistenceStore()
         reliableEventOutbox.start()
 
         // Restore the state before the listeners become active, thus the

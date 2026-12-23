@@ -133,6 +133,7 @@ private class ApplicationCompositionRoot(
         statsCollector = get(),
         onlinePlayersReporter = get(),
         reliableEventOutbox = get(),
+        openPersistenceStore = { get<SqliteOutboxStore>().open() },
         closePersistenceStore = { get<SqlitePersistenceStore>().close() },
         discordSend = get(),
         httpServer = get(),

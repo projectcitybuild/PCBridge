@@ -10,21 +10,47 @@ import java.nio.file.Path
 import java.sql.Connection
 import java.sql.DriverManager
 
+/**
+ * A connection to a SQLite database.
+ *
+ * The constructor does not touch the file system. Call [open] before you use
+ * the database.
+ */
 class SqlitePersistenceStore(
-    databasePath: Path,
+    private val databasePath: Path,
 ) : Closeable {
     private val lock = Mutex()
-    val connection: Connection
 
-    init {
+    @Volatile
+    private var openedConnection: Connection? = null
+
+    val connection: Connection
+        get() = checkNotNull(openedConnection) { "The database is not open" }
+
+    /**
+     * Opens the database, and creates the file if it does not exist.
+     */
+    suspend fun open() = withConnection {
+        check(openedConnection == null) { "The database was already opened" }
+
         Files.createDirectories(databasePath.toAbsolutePath().parent)
-        connection = DriverManager.getConnection("jdbc:sqlite:${databasePath.toAbsolutePath()}")
-        connection.createStatement().use { statement ->
-            statement.execute("PRAGMA journal_mode = WAL")
-            statement.execute("PRAGMA synchronous = FULL")
-            statement.execute("PRAGMA foreign_keys = ON")
-            statement.execute("PRAGMA busy_timeout = 5000")
+        val candidate = DriverManager.getConnection("jdbc:sqlite:${databasePath.toAbsolutePath()}")
+        try {
+            candidate.createStatement().use { statement ->
+                statement.execute("PRAGMA journal_mode = WAL")
+                statement.execute("PRAGMA synchronous = FULL")
+                statement.execute("PRAGMA foreign_keys = ON")
+                statement.execute("PRAGMA busy_timeout = 5000")
+            }
+        } catch (failure: Throwable) {
+            try {
+                candidate.close()
+            } catch (closeFailure: Throwable) {
+                failure.addSuppressed(closeFailure)
+            }
+            throw failure
         }
+        openedConnection = candidate
     }
 
     /**
@@ -54,7 +80,10 @@ class SqlitePersistenceStore(
         }
     }
 
+    /**
+     * Closes the database. Does nothing if the database was not opened.
+     */
     override fun close() {
-        connection.close()
+        openedConnection?.close()
     }
 }

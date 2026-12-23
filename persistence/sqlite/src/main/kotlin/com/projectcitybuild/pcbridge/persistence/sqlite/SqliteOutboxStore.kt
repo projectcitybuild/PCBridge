@@ -24,10 +24,18 @@ class SqliteOutboxStore(
     private val database: SqlitePersistenceStore,
 ) : OutboxStore,
     LocalBanStore {
-    private val connection: Connection = database.connection
+    private val connection: Connection
+        get() = database.connection
 
-    init {
-        migrate()
+    /**
+     * Opens the database and migrates its schema. Call this one time, before
+     * you use other functions.
+     *
+     * Do not call this while a different engine uses the database.
+     */
+    suspend fun open() {
+        database.open()
+        withDatabase { migrate() }
     }
 
     override suspend fun enqueue(event: OutboxEvent) = withDatabase {
@@ -720,18 +728,31 @@ class SqliteOutboxStore(
             statement.execute(
                 """
                 CREATE TABLE IF NOT EXISTS schema_version (
-                    version INTEGER NOT NULL
+                    version INTEGER NOT NULL,
+                    min_compatible_version INTEGER
                 )
                 """.trimIndent(),
             )
-        }
-        val version = connection.createStatement().use { statement ->
-            statement.executeQuery("SELECT version FROM schema_version LIMIT 1").use { result ->
-                if (result.next()) result.getInt(1) else 0
+            if (!hasColumn("schema_version", "min_compatible_version")) {
+                statement.execute("ALTER TABLE schema_version ADD COLUMN min_compatible_version INTEGER")
             }
         }
-        check(version <= SCHEMA_VERSION) { "Database schema version $version is newer than supported" }
-        if (version == SCHEMA_VERSION) return
+        val (version, minCompatibleVersion) = connection.createStatement().use { statement ->
+            statement.executeQuery("SELECT version, min_compatible_version FROM schema_version LIMIT 1").use { result ->
+                if (result.next()) {
+                    val version = result.getInt("version")
+                    version to (result.getNullableLong("min_compatible_version")?.toInt() ?: version)
+                } else {
+                    0 to 0
+                }
+            }
+        }
+        // A newer engine can migrate the database and then fail to start. The
+        // loader then starts this engine again with the newer schema.
+        check(version <= SCHEMA_VERSION || minCompatibleVersion <= SCHEMA_VERSION) {
+            "Database schema version $version is newer than supported"
+        }
+        if (version >= SCHEMA_VERSION) return
 
         database.transaction {
             connection.createStatement().use { statement ->
@@ -812,13 +833,28 @@ class SqliteOutboxStore(
                 statement.execute("CREATE INDEX IF NOT EXISTS idx_local_bans_sync ON local_bans(sync_status)")
                 statement.execute("CREATE INDEX IF NOT EXISTS idx_local_bans_ip ON local_bans(ip_address)")
                 statement.execute("DELETE FROM schema_version")
-                statement.execute("INSERT INTO schema_version(version) VALUES ($SCHEMA_VERSION)")
+                statement.execute(
+                    """
+                    INSERT INTO schema_version(version, min_compatible_version)
+                    VALUES ($SCHEMA_VERSION, $MIN_COMPATIBLE_SCHEMA_VERSION)
+                    """.trimIndent(),
+                )
             }
         }
     }
 
     private companion object {
         const val SCHEMA_VERSION = 4
+
+        /**
+         * The oldest schema version whose engines can use this schema.
+         *
+         * Do not change this value for a change that older engines can ignore,
+         * for example a new column that permits null. Set it to
+         * [SCHEMA_VERSION] for other changes. A hot reload cannot go back to an
+         * older engine after such a change.
+         */
+        const val MIN_COMPATIBLE_SCHEMA_VERSION = 4
         const val MAX_ERROR_LENGTH = 2_000
         const val BAN_EVENT_TYPE = "ban.create"
         const val BAN_UNBAN_EVENT_TYPE = "ban.unban"

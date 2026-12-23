@@ -61,6 +61,10 @@ swap the engine. The old engine continues to run, and the loader shows the
 differences. Use a restart for that engine.
 
 If the new engine does not start, the loader starts the old engine again.
+This is not possible if the new engine made a database change that the old
+engine cannot use. The release notes must identify such a version. For that
+version, stop the server, make a backup of `plugins/PCBridge/outbox.db` and the
+`outbox.db-wal` file if it exists, and then start the server with the new engine.
 
 During a hot reload, players stay connected:
 
@@ -188,6 +192,18 @@ keeps state in memory that players can see, keep it through a hot reload:
 
 You do not have to hand over caches that the feature can load again from the
 API or from a file.
+
+#### Database changes
+
+The engine opens and migrates `outbox.db` when it starts, after the old engine
+stops. Do not open the database in a constructor or in a Koin definition: the
+loader makes the services of a new engine while the old engine runs.
+
+When you change the schema, increment `SCHEMA_VERSION` in `SqliteOutboxStore`.
+If older engines cannot use the new schema, also set
+`MIN_COMPATIBLE_SCHEMA_VERSION` to the new version. Older engines then refuse
+the database, and a hot reload cannot go back to them. Engines that do not have
+`MIN_COMPATIBLE_SCHEMA_VERSION` refuse all newer schemas.
 
 ### Generate API models
 

@@ -30,7 +30,9 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.net.InetAddress
+import java.nio.file.Files
 import java.nio.file.Path
+import java.sql.Statement
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -47,14 +49,14 @@ class SqliteFeatureStoreTest {
         val event = event(now)
 
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             store.enqueue(event)
             assertNotNull(store.claim(event.id, now, now.plusSeconds(5)))
             assertNull(store.claim(event.id, now.plusSeconds(4), now.plusSeconds(9)))
         }
 
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val recoveredAt = now.plusSeconds(6)
             assertNotNull(store.findById(event.id))
             store.recoverExpiredLeases(recoveredAt)
@@ -141,7 +143,7 @@ class SqliteFeatureStoreTest {
         )
 
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             store.enqueue(first)
             store.enqueue(latest)
 
@@ -176,7 +178,7 @@ class SqliteFeatureStoreTest {
         )
 
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             store.enqueue(first)
             val lease = store.claim(first.id, now.plusSeconds(30), now.plusSeconds(60))!!
             store.enqueue(second)
@@ -198,7 +200,7 @@ class SqliteFeatureStoreTest {
         val failed = event(now)
 
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             store.enqueue(pending)
             store.enqueue(delivered)
             store.enqueue(failed)
@@ -230,6 +232,7 @@ class SqliteFeatureStoreTest {
         val bannedPlayerUuid = UUID.randomUUID()
 
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            database.open()
             database.connection.createStatement().use { statement ->
                 statement.execute("CREATE TABLE schema_version (version INTEGER NOT NULL)")
                 statement.execute("INSERT INTO schema_version(version) VALUES (1)")
@@ -295,7 +298,7 @@ class SqliteFeatureStoreTest {
         }
 
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val migrated = store.findById(event.id)!!
 
             assertEquals(OutboxStatus.PENDING, migrated.status)
@@ -306,9 +309,53 @@ class SqliteFeatureStoreTest {
     }
 
     @Test
+    fun `construction does not create the database`() {
+        val path = tempDir.resolve("pcbridge.db")
+
+        SqlitePersistenceStore(path).use { database -> SqliteOutboxStore(database) }
+
+        assertFalse(Files.exists(path))
+    }
+
+    @Test
+    fun `newer schema that is compatible stays usable and keeps its version`() = runTest {
+        val event = event(START)
+        withStore { store -> store.enqueue(event) }
+        setSchemaVersion(version = 1_000, minCompatibleVersion = 4)
+
+        withStore { store -> assertNotNull(store.findById(event.id)) }
+
+        assertEquals(1_000, schemaVersion())
+    }
+
+    @Test
+    fun `newer schema that is not compatible is rejected`() = runTest {
+        withStore { }
+
+        listOf(1_000, null).forEach { minCompatibleVersion ->
+            setSchemaVersion(version = 1_000, minCompatibleVersion = minCompatibleVersion)
+
+            val failure = runCatching { withStore { } }.exceptionOrNull()
+
+            assertTrue(failure is IllegalStateException, "$failure")
+        }
+    }
+
+    @Test
+    fun `schema without a compatibility version opens`() = runTest {
+        val event = event(START)
+        withStore { store -> store.enqueue(event) }
+        withDatabase { statement ->
+            statement.execute("ALTER TABLE schema_version DROP COLUMN min_compatible_version")
+        }
+
+        withStore { store -> assertNotNull(store.findById(event.id)) }
+    }
+
+    @Test
     fun `failed outbox event remains inspectable and can be replayed`() = runTest {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val now = Instant.parse("2026-01-01T00:00:00Z")
             val event = event(now)
             store.enqueue(event)
@@ -328,7 +375,7 @@ class SqliteFeatureStoreTest {
     @Test
     fun `failed outbox events can be listed and deleted only while failed`() = runTest {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val now = Instant.parse("2026-01-01T00:00:00Z")
             val failed = event(now)
             val pending = event(now.plusSeconds(1))
@@ -351,7 +398,7 @@ class SqliteFeatureStoreTest {
     @Test
     fun `concurrent claims grant exactly one delivery lease`() = runTest {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val now = Instant.parse("2026-01-01T00:00:00Z")
             val event = event(now)
             store.enqueue(event)
@@ -372,7 +419,7 @@ class SqliteFeatureStoreTest {
     @Test
     fun `stale lease token cannot transition a reclaimed event`() = runTest {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val now = Instant.parse("2026-01-01T00:00:00Z")
             val event = event(now)
             store.enqueue(event)
@@ -410,7 +457,7 @@ class SqliteFeatureStoreTest {
     @Test
     fun `retry delay prevents a duplicate claim until the retry is due`() = runTest {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val now = Instant.parse("2026-01-01T00:00:00Z")
             val event = event(now)
             store.enqueue(event)
@@ -431,7 +478,7 @@ class SqliteFeatureStoreTest {
     @Test
     fun `local ban and its create event are committed in one transaction`() = runTest {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val now = Instant.parse("2026-01-01T00:00:00Z")
             val ban = LocalBan(
                 eventId = UUID.randomUUID(),
@@ -455,7 +502,7 @@ class SqliteFeatureStoreTest {
     @Test
     fun `outbox insert failure rolls back the local ban write`() = runTest {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val now = Instant.parse("2026-01-01T00:00:00Z")
             val ban = LocalBan(
                 eventId = UUID.randomUUID(),
@@ -494,7 +541,7 @@ class SqliteFeatureStoreTest {
         val unbanEventId = UUID.randomUUID()
 
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val storedBan = store.createBanAndOutboxEvent(ban) { banEvent(it) }
             assertEquals(clientVersion(now), storedBan.stateVersion)
 
@@ -511,7 +558,7 @@ class SqliteFeatureStoreTest {
         }
 
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             assertNull(store.findActiveByUuid(ban.playerUuid, now.plusSeconds(2)))
             assertEquals(OutboxStatus.PENDING, store.findById(ban.eventId)?.status)
             assertEquals(OutboxStatus.PENDING, store.findById(unbanEventId)?.status)
@@ -529,7 +576,7 @@ class SqliteFeatureStoreTest {
         val reconciliationTime = now.plusSeconds(10)
 
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val ban = LocalBan(
                 eventId = UUID.randomUUID(),
                 playerUuid = UUID.randomUUID(),
@@ -566,7 +613,7 @@ class SqliteFeatureStoreTest {
         val now = Instant.parse("2026-01-01T00:00:00Z")
 
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val originalBan = LocalBan(
                 eventId = UUID.randomUUID(),
                 playerUuid = UUID.randomUUID(),
@@ -677,7 +724,7 @@ class SqliteFeatureStoreTest {
     @Test
     fun `outbox insert failure rolls back the local unban`() = runTest {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val ban = ban(createdAt = START)
             store.createBanAndOutboxEvent(ban) { banEvent(it) }
             database.rejectOutboxEvents("ban.unban")
@@ -736,7 +783,7 @@ class SqliteFeatureStoreTest {
     @Test
     fun `expired local ban is not active`() = runTest {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            val store = SqliteOutboxStore(database)
+            val store = SqliteOutboxStore(database).apply { open() }
             val now = Instant.parse("2026-01-01T00:00:00Z")
             val event = event(now)
             val ban = LocalBan(
@@ -759,7 +806,27 @@ class SqliteFeatureStoreTest {
 
     private suspend fun withStore(block: suspend (SqliteOutboxStore) -> Unit) {
         SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
-            block(SqliteOutboxStore(database))
+            block(SqliteOutboxStore(database).apply { open() })
+        }
+    }
+
+    private suspend fun <T> withDatabase(block: (Statement) -> T): T =
+        SqlitePersistenceStore(tempDir.resolve("pcbridge.db")).use { database ->
+            database.open()
+            database.connection.createStatement().use(block)
+        }
+
+    private suspend fun setSchemaVersion(
+        version: Int,
+        minCompatibleVersion: Int?,
+    ) = withDatabase { statement ->
+        statement.execute("UPDATE schema_version SET version = $version, min_compatible_version = $minCompatibleVersion")
+    }
+
+    private suspend fun schemaVersion(): Int = withDatabase { statement ->
+        statement.executeQuery("SELECT version FROM schema_version").use { result ->
+            result.next()
+            result.getInt(1)
         }
     }
 
