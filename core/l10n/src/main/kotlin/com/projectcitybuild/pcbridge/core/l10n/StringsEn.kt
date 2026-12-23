@@ -35,4 +35,5 @@ class StringsEn {
     val tablist = TablistStrings()
     val maintenance = MaintenanceStrings()
     val worlds = WorldsStrings()
+    val whois = WhoisStrings()
 }
