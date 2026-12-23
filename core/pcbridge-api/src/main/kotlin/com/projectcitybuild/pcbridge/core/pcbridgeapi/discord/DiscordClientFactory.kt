@@ -18,6 +18,9 @@ internal class DiscordClientFactory(
     private val logger: StructuredLoggingInterceptor?,
     private val openTelemetry: OpenTelemetry,
     private val baseUrl: String = "https://discord.com/api/",
+    // The client that this factory makes shares the threads and connections of
+    // this client.
+    private val baseClient: OkHttpClient = OkHttpClient(),
 ) {
     fun build(): Retrofit = Retrofit.Builder()
         .baseUrl(baseUrl)
@@ -32,7 +35,7 @@ internal class DiscordClientFactory(
         .newCallFactory(makeClient())
 
     private fun makeClient(): OkHttpClient {
-        return OkHttpClient().newBuilder().run {
+        return baseClient.newBuilder().run {
             if (logger != null) {
                 addInterceptor(logger)
             }

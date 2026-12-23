@@ -14,6 +14,9 @@ internal class PlayerDbClientFactory(
     private val logger: StructuredLoggingInterceptor?,
     private val openTelemetry: OpenTelemetry,
     private val userAgent: String,
+    // The client that this factory makes shares the threads and connections of
+    // this client.
+    private val baseClient: OkHttpClient = OkHttpClient(),
 ) {
     private val gson = GsonBuilder().create()
 
@@ -29,7 +32,7 @@ internal class PlayerDbClientFactory(
         .newCallFactory(makeClient())
 
     private fun makeClient(): OkHttpClient {
-        val clientFactory = OkHttpClient()
+        val clientFactory = baseClient
             .newBuilder()
             .connectTimeout(3, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)

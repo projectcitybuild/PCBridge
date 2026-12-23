@@ -99,6 +99,7 @@ import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import java.io.File
 import java.time.Clock
 import java.time.ZoneId
@@ -382,6 +383,10 @@ private fun Module.webServer() {
     }
 }
 
+/**
+ * The container closes the clients, because the engine can also use them before
+ * it starts, to read the configuration.
+ */
 private fun Module.http() {
     single {
         val localConfig = get<LocalConfig>().get()
@@ -392,7 +397,7 @@ private fun Module.http() {
             logger = if (localConfig.api.logLevel.enabled) get() else null,
             openTelemetry = get<OpenTelemetryProvider>().sdk,
         )
-    }
+    } onClose { it?.close() }
 
     single {
         val localConfig = get<LocalConfig>().get()
@@ -401,7 +406,7 @@ private fun Module.http() {
             logger = if (localConfig.api.logLevel.enabled) get() else null,
             openTelemetry = get<OpenTelemetryProvider>().sdk,
         )
-    }
+    } onClose { it?.close() }
 
     single {
         val localConfig = get<LocalConfig>().get()
@@ -416,7 +421,7 @@ private fun Module.http() {
                     ""
                 },
         )
-    }
+    } onClose { it?.close() }
 
     factory {
         val localConfig = get<LocalConfig>()

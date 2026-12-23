@@ -14,6 +14,9 @@ internal class PCBClientFactory(
     private val baseUrl: String,
     private val logger: StructuredLoggingInterceptor?,
     private val openTelemetry: OpenTelemetry,
+    // The client that this factory makes shares the threads and connections of
+    // this client.
+    private val baseClient: OkHttpClient = OkHttpClient(),
 ) {
     // The generated models set the name of each field, and dates are strings.
     private val gson = GsonBuilder()
@@ -34,7 +37,7 @@ internal class PCBClientFactory(
         .newCallFactory(makeAuthenticatedClient())
 
     private fun makeAuthenticatedClient(): OkHttpClient {
-        val clientFactory = OkHttpClient()
+        val clientFactory = baseClient
             .newBuilder()
             .connectTimeout(3, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)

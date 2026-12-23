@@ -18,20 +18,25 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.StatsHttpServ
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.VoteHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.WarpHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.releaseResources
 import io.opentelemetry.api.OpenTelemetry
+import okhttp3.OkHttpClient
 
 class PCBHttp(
     private val authToken: String,
     private val baseURL: String,
     private val logger: StructuredLoggingInterceptor?,
     private val openTelemetry: OpenTelemetry,
-) {
+) : AutoCloseable {
+    private val baseClient = OkHttpClient()
+
     private val client by lazy {
         PCBClientFactory(
             authToken = authToken,
             baseUrl = baseURL,
             logger = logger,
             openTelemetry = openTelemetry,
+            baseClient = baseClient,
         ).build()
     }
 
@@ -85,4 +90,9 @@ class PCBHttp(
 
     val uuidBans
         get() = UuidBanHttpService(client, responseParser)
+
+    /**
+     * Releases the threads and connections. Call this when the engine stops.
+     */
+    override fun close() = baseClient.releaseResources()
 }
