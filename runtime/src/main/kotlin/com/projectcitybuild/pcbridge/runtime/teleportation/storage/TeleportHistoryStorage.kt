@@ -34,7 +34,17 @@ class TeleportHistoryStorage(
         eventBroadcaster.broadcast(
             PlayerPreTeleportEvent(player, prev.clone()),
         )
+        record(prev, player)
+    }
 
+    /**
+     * Saves [prev] without an event, for a change of location that is not a
+     * teleport of this plugin.
+     */
+    suspend fun record(
+        prev: Location,
+        player: Player,
+    ) {
         val world = prev.world
         if (world == null) {
             log.warn { "Could not save teleport history for ${player.uniqueId}: previous world is unavailable" }

@@ -19,6 +19,7 @@ import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.Telep
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportRandomCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportSendCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportToCommand
+import com.projectcitybuild.pcbridge.features.teleportation.hooks.listeners.DeathLocationListener
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.listeners.TeleportRequestListener
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
@@ -37,7 +38,10 @@ val teleportationModule =
                     get<TeleportCommand>(),
                     *get<TeleportLegacyCommands>().commands().toTypedArray(),
                 )
-                listeners(get<TeleportRequestListener>())
+                listeners(
+                    get<TeleportRequestListener>(),
+                    get<DeathLocationListener>(),
+                )
             } else {
                 commands(
                     *get<TeleportLegacyCommands>()
@@ -71,5 +75,6 @@ val teleportationModule =
         } bind EngineStateHandover::class
         factoryOf(::TeleportValidator)
         factoryOf(::TeleportRequestListener)
+        factoryOf(::DeathLocationListener)
         factory { FindRandomLocation(constraintProvider = get()) }
     }
