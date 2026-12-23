@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.mock
+import java.lang.ref.Reference
 import java.lang.ref.WeakReference
 import java.nio.file.Files
 import java.nio.file.Path
@@ -107,7 +108,22 @@ class JarEngineProviderTest {
             val classLoader = startAndReleaseEngine(threads)
 
             assertTrue(classLoader.isClearedByGarbageCollector())
+            assertEquals(emptyList<String>(), provider.unloadedEnginesInMemory())
         }
+    }
+
+    @Test
+    fun `an unloaded engine that something still uses is in memory`() = runTest {
+        writeJar("engine.jar", version = "1.0")
+        val engine = provider.loadNewest()
+        assertEquals(emptyList<String>(), provider.unloadedEnginesInMemory())
+
+        engine.release()
+        System.gc()
+
+        val inMemory = provider.unloadedEnginesInMemory()
+        assertTrue("1.0" in inMemory.single(), "$inMemory")
+        Reference.reachabilityFence(engine)
     }
 
     // The coroutine ends before the test continues. Thus the stack has no

@@ -18,4 +18,10 @@ interface EngineProvider {
      * Loads and prepares the JAR of [engine] again, in a new class loader.
      */
     suspend fun reload(engine: LoadedEngine): LoadedEngine
+
+    /**
+     * Gets the labels of the engines that are unloaded, but that are still in
+     * memory. An engine can stay in this list until the next garbage collection.
+     */
+    fun unloadedEnginesInMemory(): List<String>
 }

@@ -109,6 +109,7 @@ class EngineRuntime(
         try {
             val expected = checkNotNull(baseline) { "The engine runtime is not enabled" }
 
+            val enginesInMemory = countEnginesInMemory()
             val candidate = try {
                 provider.loadNewest()
             } catch (failure: Throwable) {
@@ -135,10 +136,28 @@ class EngineRuntime(
             }
 
             // Do not stop part of the way through the swap.
-            return withContext(NonCancellable) { swap(candidate) }
+            val result = withContext(NonCancellable) { swap(candidate) }
+            return if (result is HotReloadResult.Swapped) result.copy(enginesInMemory = enginesInMemory) else result
         } finally {
             mutex.unlock()
         }
+    }
+
+    /**
+     * Counts the engines of earlier hot reloads that are still in memory. Call
+     * this before a swap: the engine that the swap replaces is always in memory
+     * for some time.
+     */
+    private fun countEnginesInMemory(): Int {
+        val labels = provider.unloadedEnginesInMemory()
+        if (labels.isNotEmpty()) {
+            logger.warning(
+                "${labels.size} old engine(s) are still in memory: ${labels.joinToString()}. " +
+                    "The next garbage collection can remove them. If this number increases with each hot reload, " +
+                    "there is a memory leak: restart the server when possible.",
+            )
+        }
+        return labels.size
     }
 
     /**

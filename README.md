@@ -123,8 +123,8 @@ During a hot reload, players stay connected:
   connects. A player who is not allowed to connect is kicked.
 - A player who leaves during the swap has their session ended by the new
   engine.
-- While no engine runs, the loader refuses new connections. The player can
-  connect again after the swap.
+- While no engine runs, the loader refuses new connections and commands. The
+  player can try again after the swap.
 - The old engine gives this data in memory to the new engine:
   - Teleport requests. They expire at the same time as before.
   - Command cooldowns, with the time that remains.
@@ -135,6 +135,11 @@ During a hot reload, players stay connected:
   time in each world.
 - Other data in memory is lost, for example the Discord message that the chat
   relay edits.
+
+The old engine stays in memory until the next garbage collection. The result of a
+hot reload shows the number of earlier engines that are still in memory. If this
+number increases with each hot reload, there is a memory leak: restart the server
+when possible.
 
 **Restart.** Use this way when the commands changed, or when the loader JAR
 changed.

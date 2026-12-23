@@ -55,6 +55,9 @@ class HotReloadCommand(
                 result.stopFailure?.let {
                     sender.sendMessage(LoaderMessages.hotReloadOldEngineStopFailed(it.reason()))
                 }
+                if (result.enginesInMemory > 0) {
+                    sender.sendMessage(LoaderMessages.hotReloadEnginesInMemory(result.enginesInMemory))
+                }
             }
             is HotReloadResult.CommandsChanged -> {
                 plugin.logger.warning(

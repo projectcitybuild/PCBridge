@@ -6,11 +6,13 @@ import com.projectcitybuild.pcbridge.app.engineapi.EngineHost
 import com.projectcitybuild.pcbridge.app.engineapi.PreparedEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.lang.ref.WeakReference
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.ServiceLoader
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.jar.JarFile
 import java.util.logging.Logger
 import kotlin.io.path.deleteIfExists
@@ -38,6 +40,7 @@ class JarEngineProvider(
     private val logger: Logger,
 ) : EngineProvider {
     private val stagingDirectory: Path = directory.resolve(".staged")
+    private val unloadedEngines = CopyOnWriteArrayList<UnloadedEngine>()
 
     override fun cleanUp() {
         if (!Files.isDirectory(stagingDirectory)) return
@@ -59,6 +62,11 @@ class JarEngineProvider(
     override suspend fun reload(engine: LoadedEngine): LoadedEngine {
         check(engine is JarEngine) { "The engine did not come from this provider" }
         return load(engine.stagedJar, sourceName = engine.sourceName)
+    }
+
+    override fun unloadedEnginesInMemory(): List<String> {
+        unloadedEngines.removeIf { it.classLoader.refersTo(null) }
+        return unloadedEngines.map { it.label }
     }
 
     private suspend fun load(
@@ -83,6 +91,7 @@ class JarEngineProvider(
                 sourceName = sourceName,
                 stagedJar = stagedJar,
                 classLoader = classLoader,
+                onUnload = unloadedEngines::add,
             )
         } catch (failure: Throwable) {
             try {
@@ -140,14 +149,23 @@ class JarEngineProvider(
             ?: "unknown version"
     }
 
+    private class UnloadedEngine(
+        val label: String,
+        val classLoader: WeakReference<ClassLoader>,
+    )
+
     private class JarEngine(
         override val prepared: PreparedEngine,
         override val label: String,
         val sourceName: String,
         val stagedJar: Path,
         private val classLoader: EngineClassLoader,
+        private val onUnload: (UnloadedEngine) -> Unit,
     ) : LoadedEngine {
-        override fun closeClassLoader() = classLoader.close()
+        override fun closeClassLoader() {
+            onUnload(UnloadedEngine(label, WeakReference(classLoader)))
+            classLoader.close()
+        }
 
         override fun deleteFiles() {
             stagedJar.deleteIfExists()

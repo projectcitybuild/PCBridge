@@ -43,6 +43,12 @@ internal object LoaderMessages {
         Placeholder.unparsed("reason", reason),
     )
 
+    fun hotReloadEnginesInMemory(count: Int): Component = miniMessage.deserialize(
+        "<#FFD166>Old engines still in memory: <#64D8FF><count></#64D8FF>. " +
+            "If this number increases with each hot reload, restart the server when possible.",
+        Placeholder.unparsed("count", count.toString()),
+    )
+
     fun hotReloadCommandsChanged(
         label: String,
         diff: CommandFingerprintDiff,
