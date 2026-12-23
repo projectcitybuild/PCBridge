@@ -7,6 +7,7 @@ import com.projectcitybuild.pcbridge.app.engineapi.EngineHandover
 import com.projectcitybuild.pcbridge.app.engineapi.EngineHost
 import com.projectcitybuild.pcbridge.app.engineapi.PreparedEngine
 import com.projectcitybuild.pcbridge.app.engineapi.StopReason
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotSame
@@ -15,9 +16,11 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import org.mockito.kotlin.mock
+import java.lang.ref.WeakReference
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.FileTime
+import java.util.concurrent.CountDownLatch
 import java.util.jar.Attributes
 import java.util.jar.JarEntry
 import java.util.jar.JarOutputStream
@@ -93,6 +96,41 @@ class JarEngineProviderTest {
         assertThrows<EngineNotFoundException> { provider.loadNewest() }
     }
 
+    /**
+     * The thread pools of the server and of the coroutines continue to run after
+     * a hot reload. Engine code can cause them to make a thread.
+     */
+    @Test
+    fun `a shared thread that engine code started does not keep the engine in memory`() {
+        writeJar("engine.jar")
+        SharedThreads().use { threads ->
+            val classLoader = startAndReleaseEngine(threads)
+
+            assertTrue(classLoader.isClearedByGarbageCollector())
+        }
+    }
+
+    // The coroutine ends before the test continues. Thus the stack has no
+    // reference to the engine.
+    private fun startAndReleaseEngine(threads: SharedThreads): WeakReference<ClassLoader> = runBlocking {
+        val engine = provider.loadNewest()
+        SharedThreads.current = threads
+        engine.prepared.start(handover = null)
+        assertTrue(threads.isStarted)
+        val classLoader = WeakReference(engine.prepared.javaClass.classLoader)
+        engine.release()
+        classLoader
+    }
+
+    private fun WeakReference<*>.isClearedByGarbageCollector(): Boolean {
+        repeat(50) {
+            System.gc()
+            if (refersTo(null)) return true
+            Thread.sleep(20)
+        }
+        return false
+    }
+
     private fun LoadedEngine.release() {
         closeClassLoader()
         deleteFiles()
@@ -152,6 +190,34 @@ class JarEngineProviderTest {
     }
 }
 
+/**
+ * Acts as a thread pool that the engines share. The engine class loader does not
+ * load this class.
+ */
+internal class SharedThreads : AutoCloseable {
+    private val stop = CountDownLatch(1)
+    private var thread: Thread? = null
+
+    val isStarted: Boolean
+        get() = thread?.isAlive == true
+
+    fun startThread() {
+        thread = Thread { stop.await() }.apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    override fun close() {
+        stop.countDown()
+        current = null
+    }
+
+    companion object {
+        var current: SharedThreads? = null
+    }
+}
+
 internal class FixtureEntrypoint : EngineEntrypoint {
     override val apiVersion = EngineApi.VERSION
 
@@ -167,7 +233,9 @@ internal class IncompatibleFixtureEntrypoint : EngineEntrypoint {
 internal class FixtureEngine : PreparedEngine {
     override val commands = emptyList<EngineCommand>()
 
-    override suspend fun start(handover: EngineHandover?) = Unit
+    override suspend fun start(handover: EngineHandover?) {
+        SharedThreads.current?.startThread()
+    }
 
     override suspend fun stop(reason: StopReason) = Unit
 
