@@ -74,8 +74,8 @@ class EssentialsIntegration(
     }
 
     /**
-     * Sets the player's current position as their last known location
-     * in Essentials
+     * Sets the location before the teleport as the player's last known
+     * location in Essentials
      */
     @EventHandler
     fun onPlayerPreTeleport(event: PlayerPreTeleportEvent) = event.tracedSync(tracer, this::class.java) {
@@ -85,7 +85,7 @@ class EssentialsIntegration(
         }
         essentials!!
             .getUser(event.player)
-            .setLastLocation()
+            .setLastLocation(event.previousLocation)
 
         logSync.debug { "Registered last location for ${event.player.name} with Essentials" }
     }

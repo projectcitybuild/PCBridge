@@ -32,7 +32,7 @@ class TeleportHistoryStorage(
         player: Player,
     ) {
         eventBroadcaster.broadcast(
-            PlayerPreTeleportEvent(player),
+            PlayerPreTeleportEvent(player, prev.clone()),
         )
 
         val world = prev.world

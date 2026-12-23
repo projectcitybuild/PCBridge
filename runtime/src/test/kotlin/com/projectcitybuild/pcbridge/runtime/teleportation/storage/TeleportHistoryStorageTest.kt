@@ -122,7 +122,11 @@ class TeleportHistoryStorageTest {
         assertEquals(destination, secondBackLocation)
         val events = argumentCaptor<Event>()
         verify(pluginManager, times(2)).callEvent(events.capture())
-        events.allValues.forEach { assertInstanceOf(PlayerPreTeleportEvent::class.java, it) }
+        assertEquals(
+            listOf(Location(world, 1.0, 65.0, 1.0), destination),
+            events.allValues.map { (it as PlayerPreTeleportEvent).previousLocation },
+            "The event must not have the location after the teleport",
+        )
     }
 
     @Test
