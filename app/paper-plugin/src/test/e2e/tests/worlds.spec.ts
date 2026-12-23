@@ -213,7 +213,8 @@ test('non-player teleports and random teleport destinations respect the custom b
 
   try {
     await server.execute('minecraft:kill @e[tag=pcbridge_e2e_border]');
-    await server.execute('minecraft:summon minecraft:cow 0 80 0 {Tags:["pcbridge_e2e_border"]}');
+    // The border does not change the teleport of a living entity, such as a cow.
+    await server.execute('minecraft:summon minecraft:item_display 0 80 0 {Tags:["pcbridge_e2e_border"]}');
     await server.execute('minecraft:tp @e[tag=pcbridge_e2e_border,limit=1] 20 80 0');
     expect(
         await server.execute('minecraft:data get entity @e[tag=pcbridge_e2e_border,limit=1] Pos')
