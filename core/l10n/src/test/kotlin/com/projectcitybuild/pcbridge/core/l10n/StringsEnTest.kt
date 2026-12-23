@@ -104,8 +104,8 @@ class StringsEnTest {
     fun `interactive messages run the advertised command`() {
         assertEquals(listOf("/build Sky Castle"), commands(strings.builds.buildCreatedAnnouncement("Notch", "Sky Castle")))
         assertEquals(listOf("/build Sky Castle"), commands(strings.builds.buildVoteAnnouncement("Notch", "Sky Castle")))
-        assertEquals(listOf("/tp accept", "/tp deny"), commands(strings.teleportation.teleportRequestReceived("Notch")))
-        assertEquals(listOf("/tp accept", "/tp deny"), commands(strings.teleportation.teleportHereRequestReceived("Notch")))
+        assertEquals(listOf("/tp accept Notch", "/tp deny Notch"), commands(strings.teleportation.teleportRequestReceived("Notch")))
+        assertEquals(listOf("/tp accept Notch", "/tp deny Notch"), commands(strings.teleportation.teleportHereRequestReceived("Notch")))
         assertEquals(listOf("/mail list"), commands(strings.mail.newMailReceived("Notch")))
         assertEquals(listOf("/mail list"), commands(strings.mail.newAnnouncementReceived))
         assertEquals(listOf("/mail list"), commands(strings.mail.newSystemMailReceived))

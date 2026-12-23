@@ -1,5 +1,9 @@
 package com.projectcitybuild.pcbridge.core.l10n
 
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.event.ClickEvent
+import net.kyori.adventure.text.event.HoverEvent
+import net.kyori.adventure.text.format.TextDecoration
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import kotlin.time.Duration
 
@@ -33,22 +37,33 @@ class TeleportationStrings internal constructor() {
     val searchingForSafeLocation = mm("<${Hex.SECONDARY}><i>Searching for a safe location...</i></${Hex.SECONDARY}>")
 
     fun teleportRequestReceived(name: String) = mm(
-        "<${Hex.WARNING}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> wants to teleport to you. Use " +
-            "<click:run_command:'/tp accept'><hover:show_text:'Click to accept'>" +
-            "<${Hex.LINK}><underlined>/tp accept</underlined></${Hex.LINK}></hover></click> or " +
-            "<click:run_command:'/tp deny'><hover:show_text:'Click to deny'>" +
-            "<${Hex.LINK}><underlined>/tp deny</underlined></${Hex.LINK}></hover></click>.</${Hex.WARNING}>",
+        "<${Hex.WARNING}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> wants to teleport to you. " +
+            "Use <accept> or <deny>.</${Hex.WARNING}>",
         Placeholder.unparsed("name", name),
+        Placeholder.component("accept", commandButton("/tp accept", name, hover = "Click to accept")),
+        Placeholder.component("deny", commandButton("/tp deny", name, hover = "Click to deny")),
     )
 
     fun teleportHereRequestReceived(name: String) = mm(
-        "<${Hex.WARNING}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> wants you to teleport to them. Use " +
-            "<click:run_command:'/tp accept'><hover:show_text:'Click to accept'>" +
-            "<${Hex.LINK}><underlined>/tp accept</underlined></${Hex.LINK}></hover></click> or " +
-            "<click:run_command:'/tp deny'><hover:show_text:'Click to deny'>" +
-            "<${Hex.LINK}><underlined>/tp deny</underlined></${Hex.LINK}></hover></click>.</${Hex.WARNING}>",
+        "<${Hex.WARNING}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> wants you to teleport to them. " +
+            "Use <accept> or <deny>.</${Hex.WARNING}>",
         Placeholder.unparsed("name", name),
+        Placeholder.component("accept", commandButton("/tp accept", name, hover = "Click to accept")),
+        Placeholder.component("deny", commandButton("/tp deny", name, hover = "Click to deny")),
     )
+
+    /**
+     * The command includes the player name, because a command without a name
+     * does not work when there is more than one request.
+     */
+    private fun commandButton(
+        command: String,
+        name: String,
+        hover: String,
+    ) = Component
+        .text(command, linkColor, TextDecoration.UNDERLINED)
+        .clickEvent(ClickEvent.runCommand("$command $name"))
+        .hoverEvent(HoverEvent.showText(Component.text(hover)))
 
     fun teleportRequestAccepted(name: String) = mm(
         "<${Hex.SUCCESS}>Teleport request from <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> accepted</${Hex.SUCCESS}>",
