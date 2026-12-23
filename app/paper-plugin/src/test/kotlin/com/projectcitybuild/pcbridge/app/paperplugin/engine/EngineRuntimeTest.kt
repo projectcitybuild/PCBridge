@@ -179,11 +179,11 @@ class EngineRuntimeTest {
         assertEquals(
             listOf(
                 "v1:stop(swap)",
-                "v1:closeClassLoader",
                 "hooks:reset",
                 "v2:start(from-v1)",
-                "v1:deleteFiles",
                 "hooks:refresh",
+                "v1:closeClassLoader",
+                "v1:deleteFiles",
             ),
             events,
         )
@@ -255,17 +255,17 @@ class EngineRuntimeTest {
         assertEquals(
             listOf(
                 "v1:stop(swap)",
-                "v1:closeClassLoader",
                 "hooks:reset",
                 "v2:start(from-v1)",
                 "v2:stop(swap)",
-                "v2:closeClassLoader",
-                "v2:deleteFiles",
                 "hooks:reset",
                 "reload:v1",
                 "v1-restored:start(from-v1)",
-                "v1:deleteFiles",
                 "hooks:refresh",
+                "v2:closeClassLoader",
+                "v2:deleteFiles",
+                "v1:closeClassLoader",
+                "v1:deleteFiles",
             ),
             events,
         )
@@ -286,6 +286,11 @@ class EngineRuntimeTest {
 
         assertEquals(HotReloadResult.NoEngineActive(failure), result)
         assertEquals(1, failure.suppressed.size)
+        // No engine uses these files, thus unload all three engines.
+        listOf("v1", "v2", "v1-restored").forEach { label ->
+            assertEquals(1, events.count { it == "$label:closeClassLoader" }, label)
+            assertEquals(1, events.count { it == "$label:deleteFiles" }, label)
+        }
         assertFalse(mirror.isBound)
 
         events.clear()

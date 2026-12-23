@@ -185,19 +185,29 @@ class EngineRuntime(
 
         mirror.unbind()
         active = null
+        try {
+            return replace(previous, candidate)
+        } finally {
+            // Unload the old engine last. After an engine stops, its cancelled
+            // coroutines and its library threads can still load classes.
+            previous?.let(::release)
+        }
+    }
+
+    private suspend fun replace(
+        previous: LoadedEngine?,
+        candidate: LoadedEngine,
+    ): HotReloadResult {
         var stopFailure: Throwable? = null
         val handover = if (previous == null) {
             orphanedHandover ?: EngineHandover.EMPTY
         } else {
             stopFailure = stop(previous, StopReason.SWAP)
-            val handover = collectHandover(previous)
-            unload(previous)?.let { stopFailure?.addSuppressed(it) ?: run { stopFailure = it } }
-            handover
+            collectHandover(previous)
         }
         orphanedHandover = null
         if (disabled) {
             discard(candidate, failure = null)
-            previous?.deleteFiles()
             return HotReloadResult.NoEngineActive(pluginDisabled())
         }
         serverHooks.reset()
@@ -205,31 +215,31 @@ class EngineRuntime(
         val startFailure = start(candidate, handover)
         if (disabled) {
             abandon(candidate)
-            previous?.deleteFiles()
             return HotReloadResult.NoEngineActive(pluginDisabled())
         }
         if (startFailure == null) {
             active = candidate
-            previous?.deleteFiles()
             serverHooks.refreshCommands()
             logger.info("Engine ${candidate.label} is active")
             return HotReloadResult.Swapped(candidate.label, stopFailure)
         }
 
         logger.log(Level.SEVERE, "Engine ${candidate.label} did not start", startFailure)
-        // The players stay connected, thus the failed engine must not end
-        // their sessions.
-        stop(candidate, StopReason.SWAP)?.let(startFailure::addSuppressed)
-        unload(candidate)?.let(startFailure::addSuppressed)
-        candidate.deleteFiles()
-        serverHooks.reset()
+        try {
+            // The players stay connected, thus the failed engine must not end
+            // their sessions.
+            stop(candidate, StopReason.SWAP)?.let(startFailure::addSuppressed)
+            serverHooks.reset()
 
-        if (previous == null) {
-            orphanedHandover = handover
-            serverHooks.refreshCommands()
-            return HotReloadResult.NoEngineActive(startFailure)
+            if (previous == null) {
+                orphanedHandover = handover
+                serverHooks.refreshCommands()
+                return HotReloadResult.NoEngineActive(startFailure)
+            }
+            return rollBack(previous, handover, startFailure)
+        } finally {
+            release(candidate)
         }
-        return rollBack(previous, handover, startFailure)
     }
 
     private suspend fun rollBack(
@@ -250,9 +260,8 @@ class EngineRuntime(
             }
             if (failure != null) {
                 stop(restored, StopReason.SWAP)?.let(failure::addSuppressed)
-                unload(restored)?.let(failure::addSuppressed)
-                restored.deleteFiles()
                 serverHooks.reset()
+                release(restored)
                 throw failure
             }
             active = restored
@@ -264,7 +273,6 @@ class EngineRuntime(
             logger.log(Level.SEVERE, "Engine ${previous.label} did not start again. No engine is active.", rollbackFailure)
             return HotReloadResult.NoEngineActive(startFailure)
         } finally {
-            previous.deleteFiles()
             if (!disabled) serverHooks.refreshCommands()
         }
     }
@@ -354,6 +362,18 @@ class EngineRuntime(
         null
     } catch (failure: Throwable) {
         failure
+    }
+
+    /**
+     * Unloads a stopped engine in a hot reload, and deletes its files.
+     */
+    private fun release(engine: LoadedEngine) {
+        try {
+            engine.closeClassLoader()
+            engine.deleteFiles()
+        } catch (failure: Throwable) {
+            logger.log(Level.WARNING, "Could not unload engine ${engine.label}", failure)
+        }
     }
 
     private fun discard(
