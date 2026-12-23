@@ -24,6 +24,7 @@ import com.projectcitybuild.pcbridge.runtime.permissions.Permissions
 import com.projectcitybuild.pcbridge.runtime.serverlist.decorators.ServerListingDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.serverlist.listeners.ServerListPingListener
 import com.projectcitybuild.pcbridge.runtime.state.handover.SessionHandover
+import com.projectcitybuild.pcbridge.runtime.state.store.StoreAutosave
 import com.projectcitybuild.pcbridge.runtime.tablist.TabPlaceholders
 import com.projectcitybuild.pcbridge.runtime.tablist.TabRenderer
 import com.projectcitybuild.pcbridge.runtime.tablist.listeners.TabListeners
@@ -51,6 +52,7 @@ val runtimeModule =
         singleOf(::PaperIntegrationRegistrar)
 
         factoryOf(::PlayerStateListener)
+        singleOf(::StoreAutosave) bind BackgroundService::class
         singleOf(::ConnectionLifecycleService) bind ShutdownAction::class
         factoryOf(::CoroutineExceptionListener)
         factory {

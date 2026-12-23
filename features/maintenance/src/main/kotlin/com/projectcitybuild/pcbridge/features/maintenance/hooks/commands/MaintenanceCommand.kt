@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.features.maintenance.hooks.commands
 
 import com.projectcitybuild.pcbridge.core.l10n.l10n
+import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.features.maintenance.MaintenancePermissions
 import com.projectcitybuild.pcbridge.features.maintenance.domain.data.MaintenanceState
 import com.projectcitybuild.pcbridge.features.maintenance.domain.data.MaintenanceToggledEvent
@@ -25,6 +26,7 @@ class MaintenanceCommand(
     private val server: Server,
     private val store: Store,
     private val eventBroadcaster: SpigotEventBroadcaster,
+    private val errorTracker: ErrorTracker,
     private val taskExecutor: CommandTaskExecutor = PluginCommandTaskExecutor(plugin),
 ) : BrigadierCommand {
     override val builder = command("maintenance") {
@@ -50,10 +52,16 @@ class MaintenanceCommand(
         store.mutate(maintenanceStateKey) {
             MaintenanceState(enabled = desiredState)
         }
+        // Save immediately. If not, a crash can open the server to all players.
+        val saved = errorTracker.catching { store.persist() }
+
         eventBroadcaster.broadcast(
             MaintenanceToggledEvent(enabled = desiredState),
         )
         server.broadcast(l10n.maintenance.maintenanceModeChanged(desiredState))
+        if (saved.isFailure) {
+            sender.sendMessage(l10n.maintenance.maintenanceNotSaved)
+        }
     }
 
     private suspend fun status(context: PaperCommandContext) = context.runCommandTracedSafely(maintenanceTracer) {

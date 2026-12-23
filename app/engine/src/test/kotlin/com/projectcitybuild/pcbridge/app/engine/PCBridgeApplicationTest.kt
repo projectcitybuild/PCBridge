@@ -163,6 +163,21 @@ class PCBridgeApplicationTest {
     }
 
     @Test
+    fun `the store closes after the last save, also when the save fails`() = runTest {
+        val f = fixtures()
+        whenever(f.store.persist()).doSuspendableAnswer { throw IllegalStateException("disk is full") }
+        f.application.start()
+
+        assertNotNull(runCatching { f.application.stop() }.exceptionOrNull())
+
+        // The timer runs the autosave.
+        val order = inOrder(f.timer, f.store)
+        order.verify(f.timer).shutdownAndJoin()
+        order.verify(f.store).persist()
+        order.verify(f.store).close()
+    }
+
+    @Test
     fun `cancellation of the caller does not interrupt the shutdown`() = runTest {
         val outboxStopping = CompletableDeferred<Unit>()
         val outboxStopped = CompletableDeferred<Unit>()

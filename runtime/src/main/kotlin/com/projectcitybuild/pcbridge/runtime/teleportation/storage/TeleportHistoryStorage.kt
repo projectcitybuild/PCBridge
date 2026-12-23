@@ -11,8 +11,8 @@ import org.bukkit.entity.Player
 import java.util.UUID
 
 /**
- * Stores the latest previous location in [Store], which is persisted during normal shutdown.
- * A crash before persistence can lose recent history changes.
+ * Stores the latest previous location in [Store], which saves changes at an interval.
+ * A crash can lose the history changes of the last interval.
  */
 class TeleportHistoryStorage(
     private val store: Store,

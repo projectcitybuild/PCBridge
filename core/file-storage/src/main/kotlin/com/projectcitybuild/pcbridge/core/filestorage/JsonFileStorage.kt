@@ -7,10 +7,12 @@ import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.channels.FileChannel
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 
 class JsonFileStorage<T>(
     private val typeToken: TypeToken<T>,
@@ -59,6 +61,8 @@ class JsonFileStorage<T>(
         val temporary = Files.createTempFile(parent.toPath(), "${file.name}.", ".tmp")
         try {
             Files.writeString(temporary, gson.toJson(data, typeToken.type), UTF_8)
+            // Without this, a power failure after the move can leave an empty file.
+            FileChannel.open(temporary, StandardOpenOption.WRITE).use { it.force(true) }
             try {
                 Files.move(
                     temporary,

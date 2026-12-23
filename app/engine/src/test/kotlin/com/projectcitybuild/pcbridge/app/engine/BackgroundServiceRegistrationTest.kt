@@ -28,6 +28,7 @@ class BackgroundServiceRegistrationTest {
                 "DiscordBridgeLifecycle",
                 "OnlinePlayersReporter",
                 "StatsBackgroundService",
+                "StoreAutosave",
                 "VoteBackgroundService",
             ),
             services,

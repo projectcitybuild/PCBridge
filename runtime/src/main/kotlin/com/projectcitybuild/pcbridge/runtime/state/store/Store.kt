@@ -20,6 +20,10 @@ import java.io.File
  * Internally, every feature's state is kept in its own slot, keyed by name, so
  * a feature can neither see nor accidentally clobber another feature's state,
  * and new features can start persisting state without any changes to [Store].
+ *
+ * [mutate] changes the state in memory only. [StoreAutosave] saves the changes
+ * at an interval, thus a crash can lose the changes of the last interval. If a
+ * change must not be lost, call [persist] after [mutate].
  */
 class Store(
     private val file: File,
@@ -32,6 +36,10 @@ class Store(
     @Volatile
     private var slots: Map<String, JsonElement> = emptyMap()
     private var hydrated = false
+    private var closed = false
+
+    /** The slots that the file contains. Each mutation makes a new map. */
+    private var savedSlots: Map<String, JsonElement> = slots
 
     /**
      * Restores the state from storage
@@ -42,6 +50,7 @@ class Store(
         mutex.withLock {
             val deserialized = fileStorage.read(file)
             slots = deserialized ?: emptyMap()
+            savedSlots = slots
             hydrated = true
             if (deserialized == null) {
                 log.info { "No persisted data found" }
@@ -55,10 +64,34 @@ class Store(
     suspend fun persist() = tracer.trace("persist") {
         logSync.info { "Persisting Store state to storage" }
 
+        mutex.withLock { save() }
+    }
+
+    /**
+     * Saves the state to storage if it changed after the last save
+     */
+    suspend fun persistIfChanged() {
         mutex.withLock {
-            check(hydrated) { "Cannot persist Store before successful hydration" }
-            fileStorage.write(file, slots)
+            if (slots !== savedSlots) save()
         }
+    }
+
+    /**
+     * Prevents all subsequent saves. In a hot reload, the next engine uses the
+     * same file, thus this engine must not write to it again.
+     */
+    suspend fun close() {
+        // The lock waits for a save that is in progress.
+        mutex.withLock { closed = true }
+    }
+
+    private suspend fun save() {
+        check(hydrated) { "Cannot persist Store before successful hydration" }
+        check(!closed) { "Cannot persist Store after it is closed" }
+
+        val current = slots
+        fileStorage.write(file, current)
+        savedSlots = current
     }
 
     /**

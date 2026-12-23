@@ -337,6 +337,7 @@ class PCBridgeApplication(
             store.persist()
             storeHydrated = false
         }
+        attemptCleanupStep(failures) { store.close() }
     }
 
     private fun reportCleanupFailures(failures: List<Throwable>) {

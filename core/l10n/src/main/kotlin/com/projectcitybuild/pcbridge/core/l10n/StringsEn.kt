@@ -1384,6 +1384,11 @@ class StringsEn {
 
         val maintenanceReminder = mm("<italic><${Hex.WARNING}>[Reminder] Maintenance mode is currently ON</${Hex.WARNING}></italic>")
 
+        val maintenanceNotSaved = mm(
+            "<${Hex.WARNING}>Maintenance mode changed, but it could not be saved. " +
+                "If the server crashes, the change can be lost.</${Hex.WARNING}>",
+        )
+
         fun maintenanceAlreadyInState(enabled: Boolean) = mm(
             "<${Hex.ERROR}>Maintenance mode is already <${Hex.DYNAMIC}><state></${Hex.DYNAMIC}></${Hex.ERROR}>",
             Placeholder.unparsed("state", enabled.onOff()),
