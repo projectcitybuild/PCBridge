@@ -95,7 +95,7 @@ class TeleportLegacyCommandsTest {
             teleportService = application,
         ).commands(includeTeleportationCommands = false)
 
-        assertEquals(listOf("back", "return", "rtp"), registered.map { it.literal().name })
+        assertEquals(listOf("back", "rtp"), registered.map { it.literal().name })
     }
 
     @Test
@@ -240,8 +240,6 @@ class TeleportLegacyCommandsTest {
             "tppos 1 64 -2 90 45",
             "back",
             "back Notch",
-            "return",
-            "return Notch",
             "rtp",
         ).forEach { input ->
             val parse = dispatcher.parse(input, source)
