@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.features.discordbridge
 
 import net.dv8tion.jda.api.entities.Message
+import net.dv8tion.jda.api.entities.MessageEmbed
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel
 import net.dv8tion.jda.api.exceptions.ErrorResponseException
 import net.dv8tion.jda.api.requests.ErrorResponse
@@ -30,6 +31,13 @@ internal class FakeDiscordChannel {
     val channel = mock<TextChannel>().also {
         whenever(it.sendMessage(any<CharSequence>())).thenAnswer { invocation ->
             val text = invocation.getArgument<CharSequence>(0).toString()
+            mock<MessageCreateAction>().completesWith {
+                messages.add(text)
+                message(index = messages.lastIndex)
+            }
+        }
+        whenever(it.sendMessageEmbeds(any<Collection<MessageEmbed>>())).thenAnswer { invocation ->
+            val text = invocation.getArgument<Collection<MessageEmbed>>(0).joinToString("\n") { embed -> "${embed.description}" }
             mock<MessageCreateAction>().completesWith {
                 messages.add(text)
                 message(index = messages.lastIndex)

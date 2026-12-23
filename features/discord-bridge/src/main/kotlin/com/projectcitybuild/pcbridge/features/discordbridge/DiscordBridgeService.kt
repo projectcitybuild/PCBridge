@@ -48,6 +48,7 @@ class DiscordBridgeService(
     private var chatWriter: RollingDiscordWriter? = null
     private var jda: JDA? = null
     private var chatChannel: TextChannel? = null
+    private var areWritersStarted = false
     private var consoleWriter: RollingDiscordWriter? = null
     private var consoleAppender: DiscordConsoleAppender? = null
     private var serverStarted = false
@@ -55,9 +56,10 @@ class DiscordBridgeService(
     /**
      * Starts to collect the text for Discord.
      *
+     * @param previous What the previous engine did not send.
      * @return false if the server has no Discord bot. Do not call [connect] then.
      */
-    fun start(): Boolean {
+    internal fun start(previous: UnsentDiscordText? = null): Boolean {
         val config = localConfig.get().discord
         logSync.info {
             "Starting native Discord bridge " +
@@ -69,7 +71,7 @@ class DiscordBridgeService(
             return false
         }
         if (config.channels.chat.isNotBlank()) {
-            chatWriter = RollingDiscordWriter(CHAT_FLUSH_INTERVAL_MILLIS)
+            chatWriter = RollingDiscordWriter(CHAT_FLUSH_INTERVAL_MILLIS).also { previous?.chat?.forEach(it::append) }
         }
         if (config.channels.console.isNotBlank()) {
             val writer = RollingDiscordWriter(
@@ -77,6 +79,7 @@ class DiscordBridgeService(
                 codeBlocks = true,
             )
             consoleWriter = writer
+            previous?.console?.forEach(writer::append)
             attachConsoleAppender(writer, config.console.levels)
         }
         return true
@@ -107,6 +110,7 @@ class DiscordBridgeService(
             onConnected()
 
             startupStage = "starting Discord forwarding"
+            areWritersStarted = true
             startChat(chatChannel)
             startConsole(consoleChannel)
         } catch (failure: TimeoutCancellationException) {
@@ -219,6 +223,30 @@ class DiscordBridgeService(
                 .setAuthor(username.take(MAX_AUTHOR_LENGTH), null, avatar)
                 .build()
         chatWriter?.append(embed)
+    }
+
+    /**
+     * Stops the collection of text before the connection is ready. Call
+     * [shutdown] after this.
+     *
+     * @param isStartAnnounced Tells if an earlier engine announced the start.
+     * @return the text that is not sent, or null if the writers send it, or if
+     * the forwarding is disabled.
+     */
+    internal fun takeUnsent(isStartAnnounced: Boolean): UnsentDiscordText? {
+        if (stopped || areWritersStarted) return null
+        val chat = chatWriter
+        val console = consoleWriter
+        chatWriter = null
+        consoleWriter = null
+        consoleAppender?.detachFromRootLogger()
+        consoleAppender = null
+        if (chat == null && console == null) return null
+        return UnsentDiscordText(
+            isStartAnnounced = isStartAnnounced || serverStarted,
+            chat = chat?.takeUnsent().orEmpty(),
+            console = console?.takeUnsent().orEmpty(),
+        )
     }
 
     suspend fun shutdown() {

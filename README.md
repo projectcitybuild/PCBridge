@@ -153,7 +153,8 @@ During a hot reload, players stay connected:
 - The Votifier port stays open during the swap. A vote that arrives in that time
   waits until the new engine accepts it.
 - The new engine connects to Discord in the background. Text for Discord is sent
-  when the connection is ready.
+  when the connection is ready. If a hot reload stops an engine before that, the
+  next engine sends the text.
 - Other data in memory is lost, for example the Discord message that the chat
   relay edits.
 

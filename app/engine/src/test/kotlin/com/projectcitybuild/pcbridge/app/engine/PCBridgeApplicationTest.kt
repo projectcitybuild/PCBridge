@@ -464,15 +464,20 @@ class PCBridgeApplicationTest {
         val action = ShutdownAction { events.add("shutdown") }
         val f = fixtures(
             shutdownActions = { listOf(action) },
-            stateHandovers = { listOf(FakeStateHandover("feature.v1", events)) },
+            stateHandovers = {
+                listOf(
+                    FakeStateHandover("unsent.v1", events, exportsAfterShutdown = true),
+                    FakeStateHandover("feature.v1", events),
+                )
+            },
             awaitWorkInProgress = { events.add("work") },
         )
         f.application.start()
 
         f.application.stop(ShutdownReason.ENGINE_SWAP)
 
-        assertEquals(listOf("work", "export", "shutdown"), events)
-        assertEquals(mapOf("feature.v1" to "exported"), f.application.handover(received = null).states)
+        assertEquals(listOf("work", "export:feature.v1", "shutdown", "export:unsent.v1"), events)
+        assertEquals(mapOf("feature.v1" to "exported", "unsent.v1" to "exported"), f.application.handover(received = null).states)
     }
 
     @Test
@@ -549,9 +554,10 @@ class PCBridgeApplicationTest {
     private class FakeStateHandover(
         override val handoverKey: String,
         private val events: MutableList<String>,
+        override val exportsAfterShutdown: Boolean = false,
     ) : EngineStateHandover {
         override fun exportState(): String {
-            events.add("export")
+            events.add("export:$handoverKey")
             return "exported"
         }
 

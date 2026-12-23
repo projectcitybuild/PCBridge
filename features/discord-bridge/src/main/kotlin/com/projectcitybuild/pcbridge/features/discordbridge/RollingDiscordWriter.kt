@@ -32,7 +32,7 @@ internal class RollingDiscordWriter(
     private val refreshRateMillis: Long,
     private val codeBlocks: Boolean = false,
 ) {
-    private sealed interface Entry {
+    sealed interface Entry {
         data class Text(
             val value: String,
         ) : Entry
@@ -99,6 +99,8 @@ internal class RollingDiscordWriter(
             }
         }
     }
+
+    fun append(entry: Entry) = enqueue(entry)
 
     fun append(text: String) = enqueue(Entry.Text(text))
 
@@ -249,6 +251,16 @@ internal class RollingDiscordWriter(
         val activeWorker = worker ?: return
         activeWorker.join()
         worker = null
+    }
+
+    /**
+     * Stops a writer that did not start, and gets its entries.
+     */
+    fun takeUnsent(): List<Entry> {
+        check(worker == null) { "The writer sends its entries" }
+        acceptingEntries = false
+        queue.close()
+        return generateSequence { queue.tryReceive().getOrNull() }.toList()
     }
 
     fun stopImmediately() {

@@ -6,7 +6,8 @@ package com.projectcitybuild.pcbridge.runtime.lifecycle
  * Bind implementations to this interface. In a hot reload:
  *
  * 1. The old engine calls [exportState] when it starts to stop, before its
- *    shutdown actions run.
+ *    shutdown actions run. If [exportsAfterShutdown] is true, the old engine
+ *    calls it after all services stopped.
  * 2. The new engine calls [restoreState] after the configuration and the
  *    store are ready, before its listeners become active.
  *
@@ -21,6 +22,13 @@ interface EngineStateHandover {
      * the old state, and the feature starts empty.
      */
     val handoverKey: String
+
+    /**
+     * True if the state is complete only when the services of the engine
+     * stopped. For example, text that a service did not send.
+     */
+    val exportsAfterShutdown: Boolean
+        get() = false
 
     /**
      * @return the state as text, or null if there is no state to give.

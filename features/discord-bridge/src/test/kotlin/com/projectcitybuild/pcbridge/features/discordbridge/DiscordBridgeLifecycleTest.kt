@@ -8,23 +8,30 @@ import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import com.projectcitybuild.pcbridge.runtime.lifecycle.StartReason
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import net.dv8tion.jda.api.JDA
+import net.dv8tion.jda.api.Permission
 import net.dv8tion.jda.api.entities.Guild
 import net.dv8tion.jda.api.entities.SelfMember
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.reset
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Duration
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 class DiscordBridgeLifecycleTest {
@@ -57,9 +64,14 @@ class DiscordBridgeLifecycleTest {
         connectionDispatcher = connectionDispatcher,
     )
 
-    private suspend fun DiscordBridgeLifecycle.startWithFakeDiscord(reason: StartReason = StartReason.SERVER_START) {
+    private suspend fun DiscordBridgeLifecycle.startWithFakeDiscord(
+        reason: StartReason = StartReason.SERVER_START,
+        acceptsEmbeds: Boolean = false,
+    ) {
         val guild = mock<Guild>()
-        whenever(guild.selfMember).thenReturn(mock<SelfMember>())
+        val member = mock<SelfMember>()
+        whenever(member.hasPermission(discord.channel, Permission.MESSAGE_EMBED_LINKS)).thenReturn(acceptsEmbeds)
+        whenever(guild.selfMember).thenReturn(member)
         whenever(discord.channel.guild).thenReturn(guild)
         whenever(discord.channel.canTalk()).thenReturn(true)
         whenever(jda.getTextChannelById("1")).thenReturn(discord.channel)
@@ -164,6 +176,66 @@ class DiscordBridgeLifecycleTest {
 
         verify(jda).shutdown()
         assertTrue(discord.messages.isEmpty())
+    }
+
+    /**
+     * A connection takes some seconds, thus the next hot reload can stop the
+     * engine before that.
+     */
+    @Test
+    fun `text that an engine did not send goes to the next engine`() = runBlocking {
+        val waiting = lifecycle(service, connectionDispatcher = Dispatchers.IO)
+        blockConnection()
+        waiting.startWithFakeDiscord(StartReason.SERVER_START)
+        service.forwardChat(displayName = "Player", message = "hello")
+        service.forwardJoin(username = "Steve", uuid = UUID.randomUUID())
+
+        // The second engine is not connected in time either.
+        waiting.stop(ShutdownReason.ENGINE_SWAP)
+        val secondService = service()
+        val second = lifecycle(secondService, connectionDispatcher = Dispatchers.IO)
+        second.restoreState(checkNotNull(waiting.exportState()))
+        second.startWithFakeDiscord(StartReason.ENGINE_SWAP)
+        secondService.forwardChat(displayName = "Player", message = "later")
+        second.stop(ShutdownReason.ENGINE_SWAP)
+
+        reset(jda)
+        val last = lifecycle(service())
+        last.restoreState(checkNotNull(second.exportState()))
+        last.startWithFakeDiscord(StartReason.ENGINE_SWAP, acceptsEmbeds = true)
+        last.stop(ShutdownReason.ENGINE_SWAP)
+
+        assertNull(last.exportState())
+        // No engine announced the server start before.
+        assertEquals(l10n.discord.serverStarted, discord.messages.first())
+        val text = discord.messages.joinToString("\n")
+        assertTrue(Regex("hello.*Steve.*later", RegexOption.DOT_MATCHES_ALL).containsMatchIn(text), text)
+    }
+
+    @Test
+    fun `a server stop just after an engine swap is announced`() = runBlocking {
+        val connecting = CountDownLatch(1)
+        val discordReady = CountDownLatch(1)
+        whenever(jda.awaitReady()).thenAnswer {
+            connecting.countDown()
+            discordReady.await()
+            jda
+        }
+        val lifecycle = lifecycle(service, connectionDispatcher = Dispatchers.IO)
+        lifecycle.startWithFakeDiscord(StartReason.ENGINE_SWAP)
+        connecting.await()
+
+        val stop = launch(Dispatchers.Default) { lifecycle.stop(ShutdownReason.SERVER_STOP) }
+        delay(100.milliseconds)
+        discordReady.countDown()
+        withTimeout(5.seconds) { stop.join() }
+
+        assertEquals(listOf(l10n.discord.serverStopped), discord.messages)
+    }
+
+    private fun blockConnection() {
+        whenever(jda.awaitReady()).thenAnswer { CountDownLatch(1).await() }
+        whenever(jda.awaitShutdown(any<Duration>())).thenReturn(true)
     }
 
     @Test

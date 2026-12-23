@@ -220,11 +220,13 @@ class PCBridgeApplication(
             awaitWorkInProgress(workInProgressTimeout)
             // Export before the shutdown, because the shutdown cancels the work
             // that holds some of the state.
-            exportedStates = exportStates()
+            exportedStates = exportStates(afterShutdown = false)
         }
         state = ApplicationState.STOPPING
         try {
-            throwCleanupFailures(cleanUp(reason))
+            val failures = cleanUp(reason)
+            exportedStates = exportedStates?.plus(exportStates(afterShutdown = true))
+            throwCleanupFailures(failures)
         } finally {
             state = ApplicationState.STOPPED
         }
@@ -260,8 +262,8 @@ class PCBridgeApplication(
         }
     }
 
-    private fun exportStates(): Map<String, String> = buildMap {
-        resolvedStateHandovers.forEach { handover ->
+    private fun exportStates(afterShutdown: Boolean): Map<String, String> = buildMap {
+        resolvedStateHandovers.filter { it.exportsAfterShutdown == afterShutdown }.forEach { handover ->
             try {
                 handover.exportState()?.let { put(handover.handoverKey, it) }
             } catch (failure: Exception) {
