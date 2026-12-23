@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.core.utils
+package com.projectcitybuild.pcbridge.runtime.scheduling
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation

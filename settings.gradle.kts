@@ -2,11 +2,9 @@ rootProject.name = "pcbridge"
 
 include(
     "core:observability",
-    "core:http",
     "core:utils",
     "core:file-storage",
     "core:local-config",
-    "core:discord",
     "core:date-time",
     "core:pagination",
     "core:support:component",

@@ -3,7 +3,6 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":core:http"))
     implementation(project(":features:sync"))
     implementation(project(":platform:paper"))
     implementation(project(":runtime"))

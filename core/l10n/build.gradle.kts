@@ -7,7 +7,6 @@ repositories {
 }
 
 dependencies {
-    implementation(project(":core:pcbridge-api"))
     testImplementation("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.2.0")
 }
 

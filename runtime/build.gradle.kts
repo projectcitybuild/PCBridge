@@ -7,7 +7,6 @@ repositories {
 }
 
 dependencies {
-    implementation(project(":core:http"))
     implementation(project(":core:local-config"))
     api(project(":core:pcbridge-api"))
     implementation(project(":core:observability"))

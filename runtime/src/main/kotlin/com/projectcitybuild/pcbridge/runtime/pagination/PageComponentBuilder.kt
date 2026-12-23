@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.core.pagination
+package com.projectcitybuild.pcbridge.runtime.pagination
 
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList

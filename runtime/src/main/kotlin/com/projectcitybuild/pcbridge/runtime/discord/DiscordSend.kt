@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.core.discord
+package com.projectcitybuild.pcbridge.runtime.discord
 
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
@@ -6,7 +6,7 @@ import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.discord.models.DiscordEmbed
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.discord.services.DiscordHttpService
-import com.projectcitybuild.pcbridge.core.utils.PeriodicRunner
+import com.projectcitybuild.pcbridge.runtime.scheduling.PeriodicRunner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex

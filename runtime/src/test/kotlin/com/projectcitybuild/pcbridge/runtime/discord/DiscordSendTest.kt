@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.core.discord
+package com.projectcitybuild.pcbridge.runtime.discord
 
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
 import com.projectcitybuild.pcbridge.core.localconfig.LocalConfigBacking
@@ -7,7 +7,7 @@ import com.projectcitybuild.pcbridge.core.localconfig.default
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.discord.models.DiscordEmbed
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.discord.services.DiscordHttpService
-import com.projectcitybuild.pcbridge.core.utils.PeriodicRunner
+import com.projectcitybuild.pcbridge.runtime.scheduling.PeriodicRunner
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking

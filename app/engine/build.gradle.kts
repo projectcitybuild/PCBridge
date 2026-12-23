@@ -45,7 +45,6 @@ dependencies {
     compileOnly(project(":app:engine-api"))
     testImplementation(project(":app:engine-api"))
 
-    implementation(project(":core:http"))
     implementation(project(":core:pcbridge-api"))
     implementation(project(":platform:web-server"))
 
@@ -54,7 +53,6 @@ dependencies {
     implementation(project(":core:utils"))
     implementation(project(":core:file-storage"))
     implementation(project(":core:local-config"))
-    implementation(project(":core:discord"))
     implementation(project(":core:date-time"))
     implementation(project(":core:pagination"))
     implementation(project(":core:support:component"))

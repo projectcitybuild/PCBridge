@@ -3,7 +3,6 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":core:pagination"))
     implementation(project(":core:permissions"))
     implementation(project(":core:utils"))
     implementation(project(":platform:paper"))

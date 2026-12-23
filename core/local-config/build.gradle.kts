@@ -7,5 +7,5 @@ repositories {
 }
 
 dependencies {
-    implementation(project(":core:file-storage"))
+    testImplementation(project(":core:file-storage"))
 }
