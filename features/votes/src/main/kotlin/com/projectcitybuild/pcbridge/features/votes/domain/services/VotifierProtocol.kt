@@ -87,7 +87,7 @@ internal object VotifierProtocol {
             .decode(ByteBuffer.wrap(plaintext))
             .toString()
 
-        require('\u0000' !in message) { "Malformed Votifier v1 payload" }
+        require('\u0000' !in message) { "Malformed Votifier v1 payload (${describeLayout(message)})" }
 
         val lines = message.split('\n').map { it.removeSuffix("\r") }.toMutableList()
         if (lines.lastOrNull().isNullOrEmpty()) lines.removeAt(lines.lastIndex)
@@ -100,6 +100,14 @@ internal object VotifierProtocol {
             address = lines[3],
             timestamp = lines[4],
         )
+    }
+
+    // Temporary diagnostics. The result must not contain text from the vote,
+    // because the text identifies the voter.
+    private fun describeLayout(message: String): String {
+        fun positions(char: Char) = message.indices.filter { message[it] == char }
+
+        return "length=${message.length}, NUL at ${positions('\u0000')}, newline at ${positions('\n')}"
     }
 
     fun parseV2(
