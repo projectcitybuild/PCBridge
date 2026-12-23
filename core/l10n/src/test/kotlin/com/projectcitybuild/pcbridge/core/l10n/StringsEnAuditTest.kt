@@ -143,6 +143,13 @@ private data class TemplateAnalysis(
     val unresolvedExpressions: List<String> = emptyList(),
 )
 
+/** Reads each Kotlin file in the directory of the messages. */
+private fun messageSources(directory: File): List<File> {
+    val sources = directory.listFiles { file -> file.extension == "kt" }.orEmpty().sortedBy { it.name }
+    check(sources.any { it.name == "StringsEn.kt" }) { "Could not find the localized messages in $directory" }
+    return sources
+}
+
 private class StringsEnAuditor(
     private val psiFactory: KtPsiFactory,
 ) {
@@ -839,15 +846,13 @@ private class StringsEnAuditor(
 class StringsEnAuditTest {
     @Test
     fun `StringsEn has no definite localization violations`() {
-        val source = File(System.getProperty("stringsEnSource")).readText()
-        val report = auditor.audit(source)
+        val violations = messageSources(File(System.getProperty("stringsEnSources"))).flatMap { source ->
+            val report = auditor.audit(source.readText())
+            report.reviewWarnings.forEach { println(it.format(source.name)) }
+            report.violations.map { it.format(source.name) }
+        }
 
-        report.violations.forEach { println(it.format("StringsEn.kt")) }
-        report.reviewWarnings.forEach { println(it.format("StringsEn.kt")) }
-        assertTrue(
-            report.violations.isEmpty(),
-            report.violations.joinToString(separator = "\n") { it.format("StringsEn.kt") },
-        )
+        assertTrue(violations.isEmpty(), violations.joinToString(separator = "\n"))
     }
 
     @Test
@@ -1255,9 +1260,9 @@ class StringsEnAuditTest {
 object StringsEnAuditCli {
     @JvmStatic
     fun main(args: Array<String>) {
-        require(args.size == 2) { "Expected source and report file arguments." }
+        require(args.size == 2) { "Expected source directory and report file arguments." }
 
-        val sourceFile = File(args[0])
+        val sources = messageSources(File(args[0]))
         val reportFile = File(args[1])
         val disposable = Disposer.newDisposable()
         try {
@@ -1266,22 +1271,27 @@ object StringsEnAuditCli {
                 CompilerConfiguration(),
                 EnvironmentConfigFiles.JVM_CONFIG_FILES,
             )
-            val report = StringsEnAuditor(KtPsiFactory(environment.project)).audit(sourceFile.readText())
-            val diagnostics = report.violations + report.reviewWarnings
-            val rendered = diagnostics.joinToString(separator = "\n") { it.format(sourceFile.name) }
+            val auditor = StringsEnAuditor(KtPsiFactory(environment.project))
+            val reports = sources.associate { it.name to auditor.audit(it.readText()) }
+            val violationCount = reports.values.sumOf { it.violations.size }
+            val warningCount = reports.values.sumOf { it.reviewWarnings.size }
+            val summary = "Audit summary: $violationCount violation(s), $warningCount review warning(s)."
+            val diagnostics = reports.flatMap { (name, report) ->
+                (report.violations + report.reviewWarnings).map { it.format(name) }
+            }
 
             reportFile.parentFile?.mkdirs()
             reportFile.writeText(
                 buildString {
-                    if (rendered.isNotEmpty()) appendLine(rendered)
-                    appendLine("Audit summary: ${report.violations.size} violation(s), ${report.reviewWarnings.size} review warning(s).")
+                    diagnostics.forEach(::appendLine)
+                    appendLine(summary)
                 },
             )
-            diagnostics.forEach { println(it.format(sourceFile.name)) }
-            println("Audit summary: ${report.violations.size} violation(s), ${report.reviewWarnings.size} review warning(s).")
+            diagnostics.forEach(::println)
+            println(summary)
 
-            check(report.violations.isEmpty()) {
-                "Localization audit found ${report.violations.size} definite violation(s). See ${reportFile.path}."
+            check(violationCount == 0) {
+                "Localization audit found $violationCount definite violation(s). See ${reportFile.path}."
             }
         } finally {
             Disposer.dispose(disposable)

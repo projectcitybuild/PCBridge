@@ -10,12 +10,12 @@ dependencies {
     testImplementation(libs.kotlin.compiler.embeddable)
 }
 
-val stringsEnSource = layout.projectDirectory
-    .file("src/main/kotlin/com/projectcitybuild/pcbridge/core/l10n/StringsEn.kt")
+val stringsEnSources = layout.projectDirectory
+    .dir("src/main/kotlin/com/projectcitybuild/pcbridge/core/l10n")
     .asFile
 
 tasks.named<Test>("test") {
-    systemProperty("stringsEnSource", stringsEnSource.absolutePath)
+    systemProperty("stringsEnSources", stringsEnSources.absolutePath)
 }
 
 val testSourceSet = sourceSets.named("test")
@@ -27,7 +27,7 @@ tasks.register<JavaExec>("auditL10n") {
     dependsOn(tasks.named("testClasses"))
     classpath = testSourceSet.get().runtimeClasspath
     mainClass.set("com.projectcitybuild.pcbridge.core.l10n.StringsEnAuditCli")
-    args(stringsEnSource.absolutePath, auditReport.get().asFile.absolutePath)
-    inputs.file(stringsEnSource)
+    args(stringsEnSources.absolutePath, auditReport.get().asFile.absolutePath)
+    inputs.dir(stringsEnSources)
     outputs.file(auditReport)
 }

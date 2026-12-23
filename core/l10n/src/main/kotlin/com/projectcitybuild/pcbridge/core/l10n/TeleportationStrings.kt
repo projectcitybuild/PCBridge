@@ -1,0 +1,175 @@
+package com.projectcitybuild.pcbridge.core.l10n
+
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
+import kotlin.time.Duration
+
+class TeleportationStrings internal constructor() {
+    val errorCouldNotFindSafeLocation = mm("<${Hex.ERROR}>Failed to find a safe location</${Hex.ERROR}>")
+
+    val errorTeleportPermission = mm("<${Hex.ERROR}>You do not have permission to use this teleport option</${Hex.ERROR}>")
+
+    val errorTeleportSelf = mm("<${Hex.ERROR}>You cannot teleport to yourself</${Hex.ERROR}>")
+
+    val errorTeleportRequestPending = mm("<${Hex.ERROR}>You already have an outgoing teleport request</${Hex.ERROR}>")
+
+    val errorTeleportRequestMissing = mm("<${Hex.ERROR}>No matching teleport request was found</${Hex.ERROR}>")
+
+    val errorTeleportRequestAmbiguous = mm("<${Hex.ERROR}>You have multiple incoming requests; specify a player</${Hex.ERROR}>")
+
+    val errorTeleportRequestExpired = mm("<${Hex.ERROR}>That teleport request has expired</${Hex.ERROR}>")
+
+    val errorTeleportHistoryMissing = mm("<${Hex.ERROR}>No previous location is available</${Hex.ERROR}>")
+
+    val errorTeleportHistoryWorldUnavailable = mm("<${Hex.ERROR}>The world for your previous location is unavailable</${Hex.ERROR}>")
+
+    val errorTeleportFailed = mm("<${Hex.ERROR}>The teleport failed</${Hex.ERROR}>")
+
+    val errorTeleportTargetOffline = mm("<${Hex.ERROR}>That player is no longer online</${Hex.ERROR}>")
+
+    val errorTeleportCoordinatesInvalid = mm("<${Hex.ERROR}>Coordinates must be finite numbers</${Hex.ERROR}>")
+
+    val errorTeleportExplicitTargetRequired = mm("<${Hex.ERROR}>Specify an online destination player</${Hex.ERROR}>")
+
+    val searchingForSafeLocation = mm("<${Hex.SECONDARY}><i>Searching for a safe location...</i></${Hex.SECONDARY}>")
+
+    fun teleportRequestReceived(name: String) = mm(
+        "<${Hex.WARNING}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> wants to teleport to you. Use " +
+            "<click:run_command:'/tp accept'><hover:show_text:'Click to accept'>" +
+            "<${Hex.LINK}><underlined>/tp accept</underlined></${Hex.LINK}></hover></click> or " +
+            "<click:run_command:'/tp deny'><hover:show_text:'Click to deny'>" +
+            "<${Hex.LINK}><underlined>/tp deny</underlined></${Hex.LINK}></hover></click>.</${Hex.WARNING}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportHereRequestReceived(name: String) = mm(
+        "<${Hex.WARNING}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> wants you to teleport to them. Use " +
+            "<click:run_command:'/tp accept'><hover:show_text:'Click to accept'>" +
+            "<${Hex.LINK}><underlined>/tp accept</underlined></${Hex.LINK}></hover></click> or " +
+            "<click:run_command:'/tp deny'><hover:show_text:'Click to deny'>" +
+            "<${Hex.LINK}><underlined>/tp deny</underlined></${Hex.LINK}></hover></click>.</${Hex.WARNING}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportRequestAccepted(name: String) = mm(
+        "<${Hex.SUCCESS}>Teleport request from <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> accepted</${Hex.SUCCESS}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportRequestDenied(name: String) = mm(
+        "<${Hex.ERROR}>Teleport request from <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> denied</${Hex.ERROR}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportRequestWasDenied(name: String) = mm(
+        "<${Hex.ERROR}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> denied your teleport request</${Hex.ERROR}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportRequestCancelled(name: String) = mm(
+        "<${Hex.WARNING}>Teleport request to <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> cancelled</${Hex.WARNING}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportRequestWasCancelled(name: String) = mm(
+        "<${Hex.WARNING}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> cancelled their teleport request</${Hex.WARNING}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportRequestExpired(name: String) = mm(
+        "<${Hex.WARNING}>Teleport request from <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> expired</${Hex.WARNING}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportRequestSentExpired(name: String) = mm(
+        "<${Hex.WARNING}>Your teleport request to <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> expired</${Hex.WARNING}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportRequestDisconnected(name: String) = mm(
+        "<${Hex.WARNING}>Teleport request involving <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> was " +
+            "removed because a player disconnected</${Hex.WARNING}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportRequestCreated(
+        name: String,
+        ttl: Duration,
+    ) = mm(
+        "<${Hex.SUCCESS}>Teleport request to <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> created " +
+            "(expires in <${Hex.DYNAMIC}><seconds></${Hex.DYNAMIC}> seconds)</${Hex.SUCCESS}>",
+        Placeholder.unparsed("name", name),
+        Placeholder.unparsed("seconds", ttl.inWholeSeconds.toString()),
+    )
+
+    fun teleportCompleted(name: String) = mm(
+        "<${Hex.SUCCESS}>Teleported to <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}></${Hex.SUCCESS}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportOperationSucceeded(
+        player: String,
+        target: String,
+    ) = mm(
+        "<${Hex.SUCCESS}>Teleported <${Hex.DYNAMIC}><player></${Hex.DYNAMIC}> to " +
+            "<${Hex.DYNAMIC}><target></${Hex.DYNAMIC}></${Hex.SUCCESS}>",
+        Placeholder.unparsed("player", player),
+        Placeholder.unparsed("target", target),
+    )
+
+    fun teleportReceived(name: String) = mm(
+        "<${Hex.SECONDARY}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> teleported to you</${Hex.SECONDARY}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportBackCompleted(name: String) = mm(
+        "<${Hex.SUCCESS}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> returned to their previous location</${Hex.SUCCESS}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportBulkSummary(
+        succeeded: Int,
+        failed: Int,
+    ) = mm(
+        "<${Hex.SUCCESS}>Teleported <${Hex.DYNAMIC}><succeeded></${Hex.DYNAMIC}> " +
+            "player(s)</${Hex.SUCCESS}><${Hex.SECONDARY}>; <${Hex.DYNAMIC}><failed></${Hex.DYNAMIC}> " +
+            "failed</${Hex.SECONDARY}>",
+        Placeholder.unparsed("succeeded", succeeded.toString()),
+        Placeholder.unparsed("failed", failed.toString()),
+    )
+
+    fun teleportRequestsCreated(count: Int) = mm(
+        "<${Hex.SUCCESS}>Teleport requests sent to <${Hex.DYNAMIC}><count></${Hex.DYNAMIC}> player(s)</${Hex.SUCCESS}>",
+        Placeholder.unparsed("count", count.toString()),
+    )
+
+    fun teleportedToCoordinate(
+        x: Double,
+        y: Double,
+        z: Double,
+    ) = mm(
+        "<${Hex.SECONDARY}><i>⚡ Teleported to <b>{<${Hex.DYNAMIC}><x></${Hex.DYNAMIC}>, " +
+            "<${Hex.DYNAMIC}><y></${Hex.DYNAMIC}>, " +
+            "<${Hex.DYNAMIC}><z></${Hex.DYNAMIC}>}</b></i></${Hex.SECONDARY}>",
+        Placeholder.unparsed("x", x.toString()),
+        Placeholder.unparsed("y", y.toString()),
+        Placeholder.unparsed("z", z.toString()),
+    )
+
+    fun teleportedToName(name: String) = mm(
+        "<${Hex.SECONDARY}><i>⚡ Teleported to <b><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}></b></i></${Hex.SECONDARY}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun teleportedToCoordinate(
+        x: Int,
+        y: Int,
+        z: Int,
+    ) = mm(
+        "<${Hex.SECONDARY}><i>⚡ Teleported to <b>{<${Hex.DYNAMIC}><x></${Hex.DYNAMIC}>, " +
+            "<${Hex.DYNAMIC}><y></${Hex.DYNAMIC}>, " +
+            "<${Hex.DYNAMIC}><z></${Hex.DYNAMIC}>}</b></i></${Hex.SECONDARY}>",
+        Placeholder.unparsed("x", x.toString()),
+        Placeholder.unparsed("y", y.toString()),
+        Placeholder.unparsed("z", z.toString()),
+    )
+}

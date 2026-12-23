@@ -140,7 +140,7 @@ class StringsEnTest {
     }
 
     private fun messageGroups(): List<Any> = StringsEn::class.java.methods
-        .filter { it.parameterCount == 0 && it.returnType.enclosingClass == StringsEn::class.java }
+        .filter { it.parameterCount == 0 && it.returnType.`package` == StringsEn::class.java.`package` }
         .map { it.invoke(strings) }
 
     private fun parameterizedMessages(): List<Message> = messageGroups().flatMap { group ->
