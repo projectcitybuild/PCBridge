@@ -31,31 +31,36 @@ class ConnectionReauthorizer(
     /**
      * Authorizes [player] as when the player connects. If the player is not
      * allowed, or if the authorization fails, the player is kicked.
+     *
+     * @return true if this call gave the player a session. False if the player is
+     * not on the server now, or if a different call does the authorization.
      */
-    suspend fun authorize(player: Player) {
+    suspend fun authorize(player: Player): Boolean {
         val uuid = player.uniqueId
         // The start of an engine and the join of a player can occur together.
-        if (!inProgress.add(uuid)) return
+        if (!inProgress.add(uuid)) return false
         try {
-            if (uuid in session.state.players) return
+            if (uuid in session.state.players) return false
             log.info { "No session to continue for $uuid. Authorizing again." }
 
             when (val decision = decide(player)) {
                 is ConnectionDecision.Allowed -> {
                     // If the player left during the authorization, a session
                     // would stay, because no quit event ends it.
-                    if (!player.isOnline) return
+                    if (!player.isOnline) return false
                     eventBroadcaster.broadcast(
                         ConnectionPermittedEvent(
                             playerData = decision.playerData,
                             playerUUID = uuid,
                         ),
                     )
+                    return true
                 }
                 // Fail closed, as when the player connects.
                 is ConnectionDecision.Denied -> kick(player, decision.reason)
                 null -> kick(player, l10n.connection.errorUnableToAuthConnection)
             }
+            return false
         } finally {
             inProgress.remove(uuid)
         }

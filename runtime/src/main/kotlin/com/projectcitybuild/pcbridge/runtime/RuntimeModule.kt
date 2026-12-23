@@ -20,6 +20,7 @@ import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegrationRegistrar
 import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
+import com.projectcitybuild.pcbridge.runtime.lifecycle.LateAuthorizationAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.MissedJoinAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.PlayerDataRefreshAction
@@ -58,7 +59,16 @@ val runtimeModule =
         singleOf(::PaperFeatureRegistrar)
         singleOf(::PaperIntegrationRegistrar)
 
-        factoryOf(::PlayerStateListener)
+        factory {
+            PlayerStateListener(
+                session = get(),
+                time = get(),
+                eventBroadcaster = get(),
+                reauthorizer = get(),
+                errorTracker = get(),
+                lateAuthorizationActions = { getAll<LateAuthorizationAction>() },
+            )
+        }
         singleOf(::StoreAutosave) bind BackgroundService::class
         singleOf(::ConnectionLifecycleService) bind ShutdownAction::class
         factoryOf(::CoroutineExceptionListener)

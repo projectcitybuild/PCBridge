@@ -9,6 +9,8 @@ import com.projectcitybuild.pcbridge.runtime.connection.ConnectionReauthorizer
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
 import com.projectcitybuild.pcbridge.runtime.connection.events.ConnectionPermittedEvent
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMiddlewareChain
+import com.projectcitybuild.pcbridge.runtime.lifecycle.LateAuthorizationAction
+import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateDestroyedEvent
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
@@ -45,6 +47,7 @@ class PlayerStateListenerTest {
     private val clock = MutableTestClock(Instant.parse("2026-11-28T00:00:00Z"))
     private val eventBroadcaster = mock<SpigotEventBroadcaster>()
     private val connectionRepository = mock<ConnectionRepository>()
+    private val lateAuthorizations = mutableListOf<PlayerSession?>()
     private val listener = PlayerStateListener(
         session = session,
         time = LocalizedTime(clock),
@@ -56,6 +59,10 @@ class PlayerStateListenerTest {
             errorTracker = mock(),
             minecraftDispatcher = { Dispatchers.Unconfined },
         ),
+        errorTracker = mock(),
+        lateAuthorizationActions = {
+            listOf(LateAuthorizationAction { lateAuthorizations.add(session.state.players[it.uniqueId]) })
+        },
     )
 
     private fun player(entityId: Int): Player = mock<Player>().also {
@@ -80,6 +87,7 @@ class PlayerStateListenerTest {
         connect(at = "2026-11-28T00:00:00Z")
         listener.onPlayerJoin(joinEvent(player))
         assertEquals(1, session.state.players[uuid]?.entityId)
+        assertTrue(lateAuthorizations.isEmpty())
 
         listener.onPlayerQuit(quitEvent(player))
 
@@ -118,10 +126,10 @@ class PlayerStateListenerTest {
 
     /**
      * The old engine can authorize a connection after it gave its sessions to
-     * the new engine.
+     * the new engine. The other join listeners then run without the session.
      */
     @Test
-    fun `a player who joins without a session is authorized again`() = runBlocking {
+    fun `a player who joins without a session is authorized again, and then gets the work of a join`() = runBlocking {
         val player = player(entityId = 1)
         whenever(player.address).thenReturn(InetSocketAddress(InetAddress.getLoopbackAddress(), 25565))
         whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(MinecraftConnectionAuthData(bans = null, player = null))
@@ -133,6 +141,7 @@ class PlayerStateListenerTest {
         listener.onPlayerJoin(joinEvent(player))
 
         assertEquals(1, session.state.players[uuid]?.entityId)
+        assertEquals(listOf(session.state.players[uuid]), lateAuthorizations)
         verify(player, never()).kick(any())
     }
 
@@ -146,6 +155,7 @@ class PlayerStateListenerTest {
 
         verify(player).kick(l10n.connection.errorUnableToAuthConnection)
         assertNull(session.state.players[uuid])
+        assertTrue(lateAuthorizations.isEmpty())
     }
 
     private class MutableTestClock(var current: Instant) : Clock() {

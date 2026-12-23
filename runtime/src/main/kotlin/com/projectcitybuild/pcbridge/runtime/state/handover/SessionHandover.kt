@@ -124,8 +124,11 @@ class SessionHandover(
 
         val authorizations = unknown.map { player ->
             launch {
-                runSafely("continue the session", player) { reauthorizer.authorize(player) }
-                prepare(listOf(player), missedJoins)
+                // If the result is false, there is nothing to continue: the player
+                // is not on the server, or the join listener does this work.
+                runSafely("continue the session", player) {
+                    if (reauthorizer.authorize(player)) prepare(listOf(player), missedJoins)
+                }
             }
         }
         withTimeoutOrNull(AUTHORIZATION_WAIT) { authorizations.joinAll() }

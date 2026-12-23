@@ -17,10 +17,11 @@ import com.projectcitybuild.pcbridge.features.pim.hooks.listener.OpElevationResu
 import com.projectcitybuild.pcbridge.features.pim.hooks.listener.OpRestoreListener
 import com.projectcitybuild.pcbridge.features.pim.hooks.listener.VanillaOpInterceptListener
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
+import com.projectcitybuild.pcbridge.runtime.lifecycle.LateAuthorizationAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
-import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 val pimModule =
@@ -37,7 +38,7 @@ val pimModule =
         }
 
         factoryOf(::OpRestoreListener)
-        factoryOf(::OpElevationResumeAction) bind OnlinePlayerResumeAction::class
+        factoryOf(::OpElevationResumeAction) binds arrayOf(OnlinePlayerResumeAction::class, LateAuthorizationAction::class)
         factoryOf(::OpClearListener)
         factoryOf(::OpDialogListener)
         factoryOf(::VanillaOpInterceptListener)

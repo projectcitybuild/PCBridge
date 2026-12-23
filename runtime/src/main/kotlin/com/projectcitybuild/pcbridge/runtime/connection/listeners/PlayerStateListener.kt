@@ -1,17 +1,21 @@
 package com.projectcitybuild.pcbridge.runtime.connection.listeners
 
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
+import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionReauthorizer
 import com.projectcitybuild.pcbridge.runtime.connection.connectionTracer
 import com.projectcitybuild.pcbridge.runtime.connection.events.ConnectionPermittedEvent
+import com.projectcitybuild.pcbridge.runtime.lifecycle.LateAuthorizationAction
 import com.projectcitybuild.pcbridge.runtime.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateDestroyedEvent
 import com.projectcitybuild.pcbridge.runtime.state.stateTracer
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
+import kotlinx.coroutines.CancellationException
+import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
@@ -24,6 +28,8 @@ class PlayerStateListener(
     private val time: LocalizedTime,
     private val eventBroadcaster: SpigotEventBroadcaster,
     private val reauthorizer: ConnectionReauthorizer,
+    private val errorTracker: ErrorTracker,
+    private val lateAuthorizationActions: () -> List<LateAuthorizationAction> = { emptyList() },
 ) : Listener {
     @EventHandler(
         priority = EventPriority.MONITOR,
@@ -54,16 +60,31 @@ class PlayerStateListener(
      *
      * The session can be missing after a hot reload. Then the player is
      * authorized again, because without a session the server does not know if the
-     * player is banned, and which roles the player has.
+     * player is banned, and which roles the player has. The other join listeners
+     * did not have the session, thus each [LateAuthorizationAction] runs.
      */
     @EventHandler(ignoreCancelled = true)
     suspend fun onPlayerJoin(event: PlayerJoinEvent) = event.traced(stateTracer, this::class.java) {
         val player = event.player
+        var authorizedLate = false
         if (player.uniqueId !in session.state.players) {
             log.warn { "Player state was missing on join event" }
-            reauthorizer.authorize(player)
+            authorizedLate = reauthorizer.authorize(player)
         }
         session.bindEntity(player.uniqueId, player.entityId)
+        if (authorizedLate) runLateAuthorizationActions(player)
+    }
+
+    private suspend fun runLateAuthorizationActions(player: Player) = lateAuthorizationActions().forEach { action ->
+        if (!player.isOnline) return
+        try {
+            action.onLateAuthorization(player)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (failure: Exception) {
+            log.error(failure) { "Could not run ${action::class.simpleName} for ${player.uniqueId}" }
+            errorTracker.reportSafely(failure)
+        }
     }
 
     /**

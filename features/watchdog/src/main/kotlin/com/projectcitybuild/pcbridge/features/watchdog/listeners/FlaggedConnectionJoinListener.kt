@@ -3,6 +3,7 @@ package com.projectcitybuild.pcbridge.features.watchdog.listeners
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.features.watchdog.domain.data.WatchdogAlert
 import com.projectcitybuild.pcbridge.features.watchdog.domain.services.AlertReporter
+import com.projectcitybuild.pcbridge.runtime.lifecycle.LateAuthorizationAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.MissedJoinAction
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import kotlinx.coroutines.CancellationException
@@ -19,11 +20,14 @@ class FlaggedConnectionJoinListener(
     private val plugin: JavaPlugin,
     private val errorTracker: ErrorTracker,
 ) : Listener,
-    MissedJoinAction {
+    MissedJoinAction,
+    LateAuthorizationAction {
     @EventHandler
     suspend fun onPlayerJoin(event: PlayerJoinEvent) = check(event.player)
 
     override suspend fun onMissedJoin(player: Player) = check(player)
+
+    override suspend fun onLateAuthorization(player: Player) = check(player)
 
     private suspend fun check(player: Player) {
         val playerState = session.state.players[player.uniqueId]

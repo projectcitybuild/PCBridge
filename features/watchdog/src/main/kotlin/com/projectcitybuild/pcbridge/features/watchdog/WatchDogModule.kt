@@ -13,11 +13,13 @@ import com.projectcitybuild.pcbridge.features.watchdog.domain.services.WatchdogA
 import com.projectcitybuild.pcbridge.features.watchdog.listeners.FlaggedConnectionJoinListener
 import com.projectcitybuild.pcbridge.features.watchdog.listeners.InventoryScanJoinListener
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
+import com.projectcitybuild.pcbridge.runtime.lifecycle.LateAuthorizationAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.MissedJoinAction
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 val watchDogModule =
@@ -76,5 +78,5 @@ val watchDogModule =
         } bind OutboxEventHandler::class
 
         factoryOf(::InventoryScanJoinListener) bind MissedJoinAction::class
-        factoryOf(::FlaggedConnectionJoinListener) bind MissedJoinAction::class
+        factoryOf(::FlaggedConnectionJoinListener) binds arrayOf(MissedJoinAction::class, LateAuthorizationAction::class)
     }

@@ -126,6 +126,8 @@ During a hot reload, players stay connected:
   engine.
 - A player who logs in when the swap starts keeps their session. If the session
   is missing when the player joins, the new engine authorizes the player again.
+  Then it restores the OP elevation, and the watchdog checks for a flagged
+  connection.
 - A player who joins during the swap gets the unread mail message, and the
   watchdog checks the player, when the new engine is active. The other join
   messages are not sent.
