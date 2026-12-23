@@ -187,3 +187,33 @@ test('personal weather commands override and reset the player weather', async ({
     /uses the world's weather/,
   );
 });
+
+test('fly and walk speeds are saved, and come back from the API on join', async ({ player, server }) => {
+  const uuid = player.bot.player.uuid;
+  await expectPluginCommandDenied(player, 'flyspeed 10');
+  await expectPluginCommandDenied(player, 'walkspeed 10');
+  await grantPermission(server, uuid, permissionNodes.gameplay.flySpeed);
+  await grantPermission(server, uuid, permissionNodes.gameplay.walkSpeed);
+  await player.rejoin();
+
+  // Minecraft keeps half of the Bukkit value. 5.5 is 0.6 on the Bukkit walk scale.
+  const abilities = () => server.execute(`minecraft:data get entity ${player.username} abilities`);
+  await runAndCaptureMessage(player, 'flyspeed 10', /flying speed .* to 10/i);
+  await runAndCaptureMessage(player, 'walkspeed 5.5', /walking speed .* to 5\.5/i);
+  expect(await abilities()).toMatch(/walkSpeed: 0\.3.*flySpeed: 0\.5f/);
+
+  const saved = await fetch(`http://127.0.0.1:18080/v3/players/${uuid}`);
+  expect(await saved.text()).toMatch(/"fly_speed":10/);
+
+  // The server also keeps the speeds, thus change them in the API only.
+  await fetch(`http://127.0.0.1:18080/v3/players/${uuid}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ fly_speed: 1, walk_speed: 1 }),
+  });
+  await player.rejoin();
+
+  await waitForCondition(
+    async () => /walkSpeed: 0\.1f, flySpeed: 0\.05f/.test(await abilities()),
+    `${player.username}'s speeds to come from the API`,
+  );
+});

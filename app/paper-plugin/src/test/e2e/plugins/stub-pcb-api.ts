@@ -40,6 +40,10 @@ const responses: Record<string, unknown> = {
 // same when the player connects again.
 const teleportModes = new Map<string, string>();
 
+// The API keeps the speeds of each player.
+const speeds = new Map<string, { fly_speed: number; walk_speed: number }>();
+const speedsOf = (uuid: string) => speeds.get(uuid) ?? { fly_speed: 1, walk_speed: 1 };
+
 type Teleport = { id: string; player_uuid: string; teleported_at: string };
 
 // The newest teleport is first.
@@ -71,8 +75,14 @@ function responseTo(route: string, requestBody: string): unknown {
   }
   const updatedPlayer = route.match(/^PATCH \/v3\/players\/([^/]+)$/)?.[1];
   if (updatedPlayer) {
-    teleportModes.set(updatedPlayer, JSON.parse(requestBody).teleport_mode);
+    const { teleport_mode, ...changedSpeeds } = JSON.parse(requestBody);
+    if (teleport_mode) teleportModes.set(updatedPlayer, teleport_mode);
+    speeds.set(updatedPlayer, { ...speedsOf(updatedPlayer), ...changedSpeeds });
     return {};
+  }
+  const shownPlayer = route.match(/^GET \/v3\/players\/([^/]+)$/)?.[1];
+  if (shownPlayer) {
+    return { id: 1, uuid: shownPlayer, ...speedsOf(shownPlayer) };
   }
   if (route === 'POST /v3/server/teleports') {
     teleports.unshift(...JSON.parse(requestBody).teleports);

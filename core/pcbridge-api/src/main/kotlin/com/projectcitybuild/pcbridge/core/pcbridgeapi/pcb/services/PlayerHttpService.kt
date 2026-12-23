@@ -13,15 +13,36 @@ class PlayerHttpService(
     private val retrofit: Retrofit,
     private val responseParser: ResponseParser,
 ) {
+    suspend fun get(playerUUID: UUID) = withContext(Dispatchers.IO) {
+        responseParser.parse {
+            retrofit.pcb().getPlayer(playerUUID = playerUUID.toString())
+        }
+    }
+
+    suspend fun setFlySpeed(
+        playerUUID: UUID,
+        speed: Double,
+    ) = update(playerUUID, MinecraftPlayerUpdateRequest(flySpeed = speed))
+
+    suspend fun setWalkSpeed(
+        playerUUID: UUID,
+        speed: Double,
+    ) = update(playerUUID, MinecraftPlayerUpdateRequest(walkSpeed = speed))
+
     suspend fun setTeleportMode(
         playerUUID: UUID,
         mode: TeleportMode,
+    ) = update(playerUUID, MinecraftPlayerUpdateRequest(teleportMode = mode))
+
+    // The API changes only the fields that the request contains.
+    private suspend fun update(
+        playerUUID: UUID,
+        request: MinecraftPlayerUpdateRequest,
     ) = withContext(Dispatchers.IO) {
         responseParser.parse {
             retrofit.pcb().updatePlayer(
                 playerUUID = playerUUID.toString(),
-                // The API changes only the fields that the request contains.
-                player = MinecraftPlayerUpdateRequest(teleportMode = mode),
+                player = request,
             )
         }
     }

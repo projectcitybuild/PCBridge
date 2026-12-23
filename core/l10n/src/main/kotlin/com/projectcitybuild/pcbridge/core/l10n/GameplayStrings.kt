@@ -12,11 +12,33 @@ class GameplayStrings internal constructor() {
     val killCommandDescription = "Kills a player"
     val purgeCommandDescription = "Removes a player's active potion effects"
     val dieCommandDescription = "Kills a player"
+    val flySpeedCommandDescription = "Changes a player's flying speed"
+    val walkSpeedCommandDescription = "Changes a player's walking speed"
     val xpCommandDescription = "Changes a player's experience points"
     val timeCommandDescription = "Views or changes world time"
     val playerTimeCommandDescription = "Views or changes a player's personal time"
     val weatherCommandDescription = "Changes the weather in a world"
     val playerWeatherCommandDescription = "Views or changes a player's personal weather"
+
+    fun playerFlySpeedSet(
+        name: String,
+        speed: Double,
+    ) = mm(
+        "<${Hex.SUCCESS}>Set the flying speed of <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> " +
+            "to <${Hex.DYNAMIC}><speed></${Hex.DYNAMIC}></${Hex.SUCCESS}>",
+        Placeholder.unparsed("name", name),
+        Placeholder.unparsed("speed", speed.toString().removeSuffix(".0")),
+    )
+
+    fun playerWalkSpeedSet(
+        name: String,
+        speed: Double,
+    ) = mm(
+        "<${Hex.SUCCESS}>Set the walking speed of <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> " +
+            "to <${Hex.DYNAMIC}><speed></${Hex.DYNAMIC}></${Hex.SUCCESS}>",
+        Placeholder.unparsed("name", name),
+        Placeholder.unparsed("speed", speed.toString().removeSuffix(".0")),
+    )
 
     fun playerSetOnFire(name: String) = mm(
         "<${Hex.SUCCESS}>Set <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> on fire</${Hex.SUCCESS}>",

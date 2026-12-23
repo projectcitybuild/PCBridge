@@ -29,6 +29,7 @@ class MissedJoinActionRegistrationTest {
                 "FlaggedConnectionJoinListener",
                 "InventoryScanJoinListener",
                 "UnreadMailJoinListener",
+                "PlayerSpeedJoinListener",
             ),
             actions,
         )
