@@ -12,10 +12,9 @@ class OpRestoreListener(
     private val opElevationService: OpElevationService,
 ) : Listener {
     @EventHandler
-    fun onPlayerJoin(event: PlayerJoinEvent) =
-        event.tracedSync(pimTracer, this::class.java) {
-            opElevationService.handleJoin(event.player)
-        }
+    fun onPlayerJoin(event: PlayerJoinEvent) = event.tracedSync(pimTracer, this::class.java) {
+        opElevationService.handleJoin(event.player)
+    }
 
     @EventHandler
     fun onPlayerQuit(event: PlayerQuitEvent) {

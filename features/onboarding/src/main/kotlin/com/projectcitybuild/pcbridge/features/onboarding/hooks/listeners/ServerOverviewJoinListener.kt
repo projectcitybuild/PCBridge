@@ -11,11 +11,10 @@ class ServerOverviewJoinListener(
     private val remoteConfig: RemoteConfig,
 ) : Listener {
     @EventHandler(ignoreCancelled = true)
-    fun onPlayerJoin(event: PlayerJoinEvent) =
-        event.tracedSync(onboardingTracer, this::class.java) {
-            val config = remoteConfig.latest.config
-            val message = config.messages.welcome
+    fun onPlayerJoin(event: PlayerJoinEvent) = event.tracedSync(onboardingTracer, this::class.java) {
+        val config = remoteConfig.latest.config
+        val message = config.messages.welcome
 
-            event.player.sendRichMessage(message)
-        }
+        event.player.sendRichMessage(message)
+    }
 }

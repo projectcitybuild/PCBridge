@@ -18,7 +18,7 @@ class DiscordHttpService(
             webhookUrl,
             request = DiscordWebhookBody(
                 embeds = embeds,
-            )
+            ),
         )
     }
 }

@@ -1,12 +1,12 @@
 package com.projectcitybuild.pcbridge.features.roles.hooks.placeholders
 
+import com.projectcitybuild.pcbridge.core.observability.logging.log
+import com.projectcitybuild.pcbridge.features.roles.domain.RolesFilter
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
+import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import com.projectcitybuild.pcbridge.runtime.tablist.TabRenderer
 import com.projectcitybuild.pcbridge.runtime.tablist.UpdatableTabPlaceholder
-import com.projectcitybuild.pcbridge.core.observability.logging.log
-import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
-import com.projectcitybuild.pcbridge.features.roles.domain.RolesFilter
 import net.kyori.adventure.text.Component
 import org.bukkit.Server
 import org.bukkit.entity.Player
@@ -18,20 +18,24 @@ class TabRoleListPlaceholder(
     private val session: SessionStore,
     private val server: Server,
     private val tabRenderer: TabRenderer,
-): UpdatableTabPlaceholder {
+) : UpdatableTabPlaceholder {
     override val placeholder: String = "group_list"
 
     override suspend fun value(player: Player): Component {
         val playerState = session.state.players[player.uniqueId]
         val roles = rolesFilter.filter(
-            playerState?.syncedValue?.roles?.toSet() ?: emptySet()
+            playerState?.syncedValue?.roles?.toSet() ?: emptySet(),
         )
         val roleNames = roles.values.mapNotNull { it.minecraftName }
 
         return Component.text(
-            if (playerState == null) "Unknown"
-            else if (roleNames.isEmpty()) "Guest"
-            else roleNames.joinToString(separator = ", ")
+            if (playerState == null) {
+                "Unknown"
+            } else if (roleNames.isEmpty()) {
+                "Guest"
+            } else {
+                roleNames.joinToString(separator = ", ")
+            },
         )
     }
 

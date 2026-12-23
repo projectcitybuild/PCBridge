@@ -15,15 +15,14 @@ class AnnounceJoinListener(
     private val remoteConfig: RemoteConfig,
 ) : Listener {
     @EventHandler(priority = EventPriority.NORMAL)
-    fun onPlayerJoin(event: PlayerJoinEvent) =
-        event.tracedSync(onboardingTracer, this::class.java) {
-            val joinMessage = remoteConfig.latest.config.messages.join
+    fun onPlayerJoin(event: PlayerJoinEvent) = event.tracedSync(onboardingTracer, this::class.java) {
+        val joinMessage = remoteConfig.latest.config.messages.join
 
-            event.joinMessage(
-                MiniMessage.miniMessage().deserialize(
-                    joinMessage,
-                    Placeholder.component("name", Component.text(event.player.name)),
-                ),
-            )
-        }
+        event.joinMessage(
+            MiniMessage.miniMessage().deserialize(
+                joinMessage,
+                Placeholder.component("name", Component.text(event.player.name)),
+            ),
+        )
+    }
 }

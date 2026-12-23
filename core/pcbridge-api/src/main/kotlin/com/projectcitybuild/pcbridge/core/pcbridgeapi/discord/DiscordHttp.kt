@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.core.pcbridgeapi.discord
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.discord.services.DiscordHttpService
 import com.projectcitybuild.pcbridge.core.http.logging.StructuredLoggingInterceptor
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.discord.services.DiscordHttpService
 import io.opentelemetry.api.OpenTelemetry
 
 class DiscordHttp(

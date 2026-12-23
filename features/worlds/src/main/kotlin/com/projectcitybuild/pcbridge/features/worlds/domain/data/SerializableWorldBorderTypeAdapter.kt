@@ -81,7 +81,6 @@ class SerializableWorldBorderTypeAdapter : TypeAdapter<SerializableWorldBorder>(
         return value.asString
     }
 
-    private fun JsonObject.requiredElement(name: String): JsonElement =
-        get(name)?.takeUnless(JsonElement::isJsonNull)
-            ?: throw JsonParseException("Missing required field '$name'")
+    private fun JsonObject.requiredElement(name: String): JsonElement = get(name)?.takeUnless(JsonElement::isJsonNull)
+        ?: throw JsonParseException("Missing required field '$name'")
 }

@@ -28,56 +28,52 @@ class WarpRenameDialogListenerTest {
     private val player = mock(Player::class.java)
 
     @Test
-    fun `ignores custom clicks for another dialog action`() =
-        runTest {
-            val view = mock(DialogResponseView::class.java)
-            whenever(view.getText(WarpRenameDialog.idKey)).thenReturn("11")
-            whenever(view.getText(WarpRenameDialog.newNameKey)).thenReturn("Market")
-            val event = eventWithResponse(view)
-            whenever(event.identifier).thenReturn(Key.key("other:button"))
+    fun `ignores custom clicks for another dialog action`() = runTest {
+        val view = mock(DialogResponseView::class.java)
+        whenever(view.getText(WarpRenameDialog.idKey)).thenReturn("11")
+        whenever(view.getText(WarpRenameDialog.newNameKey)).thenReturn("Market")
+        val event = eventWithResponse(view)
+        whenever(event.identifier).thenReturn(Key.key("other:button"))
 
-            listener.onPlayerCustomClickEvent(event)
+        listener.onPlayerCustomClickEvent(event)
 
-            verify(repository, never()).rename(any(), any())
-        }
-
-    @Test
-    fun `ignores a matching action when its response view is absent`() =
-        runTest {
-            val event = eventWithResponse(null)
-
-            listener.onPlayerCustomClickEvent(event)
-
-            verify(repository, never()).rename(any(), any())
-        }
+        verify(repository, never()).rename(any(), any())
+    }
 
     @Test
-    fun `trims and saves a valid warp name`() =
-        runTest {
-            val view = mock(DialogResponseView::class.java)
-            whenever(view.getText(WarpRenameDialog.idKey)).thenReturn("11")
-            whenever(view.getText(WarpRenameDialog.newNameKey)).thenReturn("  Market  ")
-            val event = eventWithResponse(view)
+    fun `ignores a matching action when its response view is absent`() = runTest {
+        val event = eventWithResponse(null)
 
-            listener.onPlayerCustomClickEvent(event)
+        listener.onPlayerCustomClickEvent(event)
 
-            verify(repository).rename(11, "Market")
-            verify(player).sendMessage(l10n.warps.warpRenamed("Market"))
-        }
+        verify(repository, never()).rename(any(), any())
+    }
 
     @Test
-    fun `does not rename a warp when the submitted name is blank`() =
-        runTest {
-            val view = mock(DialogResponseView::class.java)
-            whenever(view.getText(WarpRenameDialog.idKey)).thenReturn("11")
-            whenever(view.getText(WarpRenameDialog.newNameKey)).thenReturn("   ")
-            val event = eventWithResponse(view)
+    fun `trims and saves a valid warp name`() = runTest {
+        val view = mock(DialogResponseView::class.java)
+        whenever(view.getText(WarpRenameDialog.idKey)).thenReturn("11")
+        whenever(view.getText(WarpRenameDialog.newNameKey)).thenReturn("  Market  ")
+        val event = eventWithResponse(view)
 
-            listener.onPlayerCustomClickEvent(event)
+        listener.onPlayerCustomClickEvent(event)
 
-            verify(repository, never()).rename(any(), any())
-            verify(player).sendMessage(l10n.errors.errorNewNameCannotBeEmpty)
-        }
+        verify(repository).rename(11, "Market")
+        verify(player).sendMessage(l10n.warps.warpRenamed("Market"))
+    }
+
+    @Test
+    fun `does not rename a warp when the submitted name is blank`() = runTest {
+        val view = mock(DialogResponseView::class.java)
+        whenever(view.getText(WarpRenameDialog.idKey)).thenReturn("11")
+        whenever(view.getText(WarpRenameDialog.newNameKey)).thenReturn("   ")
+        val event = eventWithResponse(view)
+
+        listener.onPlayerCustomClickEvent(event)
+
+        verify(repository, never()).rename(any(), any())
+        verify(player).sendMessage(l10n.errors.errorNewNameCannotBeEmpty)
+    }
 
     @Test
     fun `reports a missing warp identifier and propagates the failure`() = runTest {

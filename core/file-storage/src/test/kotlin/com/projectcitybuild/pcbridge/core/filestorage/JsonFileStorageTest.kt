@@ -78,18 +78,17 @@ class JsonFileStorageTest {
     }
 
     @Test
-    fun `read and write should support generic types asynchronously`() =
-        runTest {
-            val storage = JsonFileStorage(object : TypeToken<List<StoredRecord>>() {})
-            val file = tempDirectory.resolve("records.json").toFile()
-            val records = listOf(
-                StoredRecord(itemName = "home", totalCount = 1),
-                StoredRecord(itemName = "warp", totalCount = 2),
-            )
-            storage.write(file, records)
+    fun `read and write should support generic types asynchronously`() = runTest {
+        val storage = JsonFileStorage(object : TypeToken<List<StoredRecord>>() {})
+        val file = tempDirectory.resolve("records.json").toFile()
+        val records = listOf(
+            StoredRecord(itemName = "home", totalCount = 1),
+            StoredRecord(itemName = "warp", totalCount = 2),
+        )
+        storage.write(file, records)
 
-            assertEquals(records, storage.read(file))
-        }
+        assertEquals(records, storage.read(file))
+    }
 
     private data class StoredMeasurement(
         val value: Double = 0.0,

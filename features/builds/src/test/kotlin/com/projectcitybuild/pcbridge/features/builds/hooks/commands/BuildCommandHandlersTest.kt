@@ -43,7 +43,6 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
-import java.util.UUID
 
 class BuildCommandHandlersTest {
     private val plugin = mock(Plugin::class.java)
@@ -57,148 +56,138 @@ class BuildCommandHandlersTest {
     }
 
     @Test
-    fun `BuildCreateCommand stores the player's current location and broadcasts creation`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val world = mock(World::class.java)
-            val location = Location(world, 1.5, 64.0, -2.0, 20f, 30f)
-            val server = mock(Server::class.java)
-            whenever(plugin.server).thenReturn(server)
-            whenever(player.name).thenReturn("builder")
-            whenever(player.location).thenReturn(location)
-            whenever(world.name).thenReturn("world")
-            whenever(repository.create("Sky Base", "world", location, player)).thenReturn(build(name = "Sky Base"))
+    fun `BuildCreateCommand stores the player's current location and broadcasts creation`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val world = mock(World::class.java)
+        val location = Location(world, 1.5, 64.0, -2.0, 20f, 30f)
+        val server = mock(Server::class.java)
+        whenever(plugin.server).thenReturn(server)
+        whenever(player.name).thenReturn("builder")
+        whenever(player.location).thenReturn(location)
+        whenever(world.name).thenReturn("world")
+        whenever(repository.create("Sky Base", "world", location, player)).thenReturn(build(name = "Sky Base"))
 
-            runCommand(this, buildsCommand(executor), "builds create Sky Base")
+        runCommand(this, buildsCommand(executor), "builds create Sky Base")
 
-            verify(repository).create("Sky Base", "world", location, player)
-            verify(player).sendMessage(l10n.builds.buildCreated("Sky Base"))
-            verify(server).broadcast(l10n.builds.buildCreatedAnnouncement("builder", "Sky Base"))
-        }
-
-    @Test
-    fun `BuildDeleteCommand deletes the named build for the invoking player`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-
-            runCommand(this, buildsCommand(executor), "builds delete Old Base")
-
-            verify(repository).delete("Old Base", player)
-            verify(player).sendMessage(l10n.builds.buildDeleted("Old Base"))
-        }
+        verify(repository).create("Sky Base", "world", location, player)
+        verify(player).sendMessage(l10n.builds.buildCreated("Sky Base"))
+        verify(server).broadcast(l10n.builds.buildCreatedAnnouncement("builder", "Sky Base"))
+    }
 
     @Test
-    fun `BuildEditCommand rejects a build that cannot be found`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.get("Missing")).thenReturn(null)
+    fun `BuildDeleteCommand deletes the named build for the invoking player`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
 
-            runCommand(this, buildsCommand(executor), "builds edit Missing")
+        runCommand(this, buildsCommand(executor), "builds delete Old Base")
 
-            verify(player).sendMessage(l10n.errors.commandErrorWithPrefix("Build not found"))
-        }
-
-    @Test
-    fun `BuildListCommand fetches the requested page and reports an empty result`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.all(3)).thenReturn(PaginatedList(emptyList(), 3, 10, 0, 0))
-
-            runCommand(this, buildsCommand(executor), "builds list 3")
-
-            verify(repository).all(3)
-            verify(player).sendMessage(l10n.pagination.errorPageNotFound)
-        }
+        verify(repository).delete("Old Base", player)
+        verify(player).sendMessage(l10n.builds.buildDeleted("Old Base"))
+    }
 
     @Test
-    fun `BuildMoveCommand updates the build to the player's location`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val world = mock(World::class.java)
-            val location = Location(world, 1.5, 64.0, -2.0, 20f, 30f)
-            whenever(player.location).thenReturn(location)
-            whenever(world.name).thenReturn("world")
-            whenever(repository.update("Main Base", "world", location, player)).thenReturn(build(name = "Main Base"))
+    fun `BuildEditCommand rejects a build that cannot be found`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(repository.get("Missing")).thenReturn(null)
 
-            runCommand(this, buildsCommand(executor), "builds move Main Base")
+        runCommand(this, buildsCommand(executor), "builds edit Missing")
 
-            verify(repository).update("Main Base", "world", location, player)
-            verify(player).sendMessage(l10n.builds.buildMoved("Main Base"))
-        }
+        verify(player).sendMessage(l10n.errors.commandErrorWithPrefix("Build not found"))
+    }
 
     @Test
-    fun `BuildSetCommand forwards the selected field and value`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
+    fun `BuildListCommand fetches the requested page and reports an empty result`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(repository.all(3)).thenReturn(PaginatedList(emptyList(), 3, 10, 0, 0))
 
-            runCommand(this, buildsCommand(executor), "builds set 42 LORE A detailed legend")
+        runCommand(this, buildsCommand(executor), "builds list 3")
 
-            verify(repository).set(42, player, EditableBuildField.LORE, "A detailed legend")
-            verify(player).sendMessage(l10n.builds.buildUpdated)
-        }
-
-    @Test
-    fun `BuildUnvoteCommand removes the invoking player's vote`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.unvote("Main Base", player)).thenReturn(build(name = "Main Base"))
-
-            runCommand(this, buildsCommand(executor), "builds unvote Main Base")
-
-            verify(repository).unvote("Main Base", player)
-            verify(player).sendMessage(l10n.builds.buildVoteRemoved("Main Base"))
-        }
+        verify(repository).all(3)
+        verify(player).sendMessage(l10n.pagination.errorPageNotFound)
+    }
 
     @Test
-    fun `BuildVoteCommand votes and announces the build`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val server = mock(Server::class.java)
-            whenever(plugin.server).thenReturn(server)
-            whenever(player.name).thenReturn("builder")
-            whenever(repository.vote("Main Base", player)).thenReturn(build(name = "Main Base"))
+    fun `BuildMoveCommand updates the build to the player's location`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val world = mock(World::class.java)
+        val location = Location(world, 1.5, 64.0, -2.0, 20f, 30f)
+        whenever(player.location).thenReturn(location)
+        whenever(world.name).thenReturn("world")
+        whenever(repository.update("Main Base", "world", location, player)).thenReturn(build(name = "Main Base"))
 
-            runCommand(this, buildsCommand(executor), "builds vote Main Base")
+        runCommand(this, buildsCommand(executor), "builds move Main Base")
 
-            verify(repository).vote("Main Base", player)
-            verify(player).sendMessage(l10n.builds.buildVoteRecorded("Main Base"))
-            verify(server).broadcast(l10n.builds.buildVoteAnnouncement("builder", "Main Base"))
-        }
-
-    @Test
-    fun `BuildCommand teleports the player to the stored build location`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val world = mock(World::class.java)
-            val server = mock(Server::class.java)
-            val teleporter = mock(PlayerTeleporter::class.java)
-            whenever(repository.get("Main Base")).thenReturn(build(name = "Main Base"))
-            whenever(server.getWorld("world")).thenReturn(world)
-
-            runCommand(this, BuildCommand(plugin, mock(), repository, server, teleporter, executor), "build Main Base")
-
-            verify(teleporter).move(
-                eq(player),
-                eq(Location(world, 1.5, 64.0, -2.0, 30f, 20f)),
-                eq(PlayerTeleportEvent.TeleportCause.COMMAND),
-                eq(PlayerTeleporter.TeleportOptions(preloadDestinationChunk = true)),
-            )
-            verify(player).showTitle(any<Title>())
-            verify(player).sendMessage(l10n.builds.buildTeleportedTo("Main Base"))
-        }
+        verify(repository).update("Main Base", "world", location, player)
+        verify(player).sendMessage(l10n.builds.buildMoved("Main Base"))
+    }
 
     @Test
-    fun `builds without a subcommand lists the first page`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.all(1)).thenReturn(PaginatedList(emptyList(), 1, 10, 0, 0))
+    fun `BuildSetCommand forwards the selected field and value`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
 
-            val command = buildsCommand(executor)
-            runCommand(this, command, "builds")
+        runCommand(this, buildsCommand(executor), "builds set 42 LORE A detailed legend")
 
-            verify(repository).all(1)
-            verify(player).sendMessage(l10n.builds.errorNoBuildsFound)
-        }
+        verify(repository).set(42, player, EditableBuildField.LORE, "A detailed legend")
+        verify(player).sendMessage(l10n.builds.buildUpdated)
+    }
+
+    @Test
+    fun `BuildUnvoteCommand removes the invoking player's vote`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(repository.unvote("Main Base", player)).thenReturn(build(name = "Main Base"))
+
+        runCommand(this, buildsCommand(executor), "builds unvote Main Base")
+
+        verify(repository).unvote("Main Base", player)
+        verify(player).sendMessage(l10n.builds.buildVoteRemoved("Main Base"))
+    }
+
+    @Test
+    fun `BuildVoteCommand votes and announces the build`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val server = mock(Server::class.java)
+        whenever(plugin.server).thenReturn(server)
+        whenever(player.name).thenReturn("builder")
+        whenever(repository.vote("Main Base", player)).thenReturn(build(name = "Main Base"))
+
+        runCommand(this, buildsCommand(executor), "builds vote Main Base")
+
+        verify(repository).vote("Main Base", player)
+        verify(player).sendMessage(l10n.builds.buildVoteRecorded("Main Base"))
+        verify(server).broadcast(l10n.builds.buildVoteAnnouncement("builder", "Main Base"))
+    }
+
+    @Test
+    fun `BuildCommand teleports the player to the stored build location`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val world = mock(World::class.java)
+        val server = mock(Server::class.java)
+        val teleporter = mock(PlayerTeleporter::class.java)
+        whenever(repository.get("Main Base")).thenReturn(build(name = "Main Base"))
+        whenever(server.getWorld("world")).thenReturn(world)
+
+        runCommand(this, BuildCommand(plugin, mock(), repository, server, teleporter, executor), "build Main Base")
+
+        verify(teleporter).move(
+            eq(player),
+            eq(Location(world, 1.5, 64.0, -2.0, 30f, 20f)),
+            eq(PlayerTeleportEvent.TeleportCause.COMMAND),
+            eq(PlayerTeleporter.TeleportOptions(preloadDestinationChunk = true)),
+        )
+        verify(player).showTitle(any<Title>())
+        verify(player).sendMessage(l10n.builds.buildTeleportedTo("Main Base"))
+    }
+
+    @Test
+    fun `builds without a subcommand lists the first page`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(repository.all(1)).thenReturn(PaginatedList(emptyList(), 1, 10, 0, 0))
+
+        val command = buildsCommand(executor)
+        runCommand(this, command, "builds")
+
+        verify(repository).all(1)
+        verify(player).sendMessage(l10n.builds.errorNoBuildsFound)
+    }
 
     @Test
     fun `BuildEditCommand prefills the current value of each field`() = runTest {
@@ -247,17 +236,16 @@ class BuildCommandHandlersTest {
         return listOfNotNull(own) + component.children().flatMap(::suggestedCommands)
     }
 
-    private fun buildsCommand(executor: CoroutineScopeCommandTaskExecutor) =
-        BuildsCommand(
-            BuildCreateCommand(plugin, repository, executor),
-            BuildDeleteCommand(plugin, mock(), repository, executor),
-            BuildEditCommand(plugin, mock(), repository, executor),
-            BuildListCommand(plugin, repository, executor),
-            BuildMoveCommand(plugin, mock(), repository, executor),
-            BuildSetCommand(plugin, repository, executor),
-            BuildUnvoteCommand(plugin, mock(), repository, executor),
-            BuildVoteCommand(plugin, mock(), repository, executor),
-        )
+    private fun buildsCommand(executor: CoroutineScopeCommandTaskExecutor) = BuildsCommand(
+        BuildCreateCommand(plugin, repository, executor),
+        BuildDeleteCommand(plugin, mock(), repository, executor),
+        BuildEditCommand(plugin, mock(), repository, executor),
+        BuildListCommand(plugin, repository, executor),
+        BuildMoveCommand(plugin, mock(), repository, executor),
+        BuildSetCommand(plugin, repository, executor),
+        BuildUnvoteCommand(plugin, mock(), repository, executor),
+        BuildVoteCommand(plugin, mock(), repository, executor),
+    )
 
     private fun runCommand(
         scope: TestScope,
@@ -270,19 +258,18 @@ class BuildCommandHandlersTest {
         scope.testScheduler.advanceUntilIdle()
     }
 
-    private fun build(name: String) =
-        apiBuild(
-            id = 42,
-            name = name,
-            description = "A description",
-            lore = "A legend",
-            votes = 3,
-            world = "world",
-            x = 1.5,
-            y = 64.0,
-            z = -2.0,
-            pitch = "20.0",
-            yaw = "30.0",
-            player = apiBuildOwner(alias = "builder"),
-        ).toDomain()
+    private fun build(name: String) = apiBuild(
+        id = 42,
+        name = name,
+        description = "A description",
+        lore = "A legend",
+        votes = 3,
+        world = "world",
+        x = 1.5,
+        y = 64.0,
+        z = -2.0,
+        pitch = "20.0",
+        yaw = "30.0",
+        player = apiBuildOwner(alias = "builder"),
+    ).toDomain()
 }

@@ -590,12 +590,14 @@ class StringsEn {
             mm("<${Hex.ERROR}>Error: The ban could not be saved locally</${Hex.ERROR}>")
 
         fun banSavedLocallyRemoteSyncPending(name: String) = mm(
-            "<${Hex.SUCCESS}>Ban for <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> was saved locally; remote synchronization is pending.</${Hex.SUCCESS}>",
+            "<${Hex.SUCCESS}>Ban for <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> was saved locally; " +
+                "remote synchronization is pending.</${Hex.SUCCESS}>",
             Placeholder.unparsed("name", name),
         )
 
         fun unbanSavedLocallyRemoteSyncPending(name: String) = mm(
-            "<${Hex.SUCCESS}>Ban for <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> was removed locally; remote synchronization is pending.</${Hex.SUCCESS}>",
+            "<${Hex.SUCCESS}>Ban for <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> was removed locally; " +
+                "remote synchronization is pending.</${Hex.SUCCESS}>",
             Placeholder.unparsed("name", name),
         )
 

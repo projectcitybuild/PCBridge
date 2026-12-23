@@ -10,7 +10,6 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
 import com.projectcitybuild.pcbridge.platform.paper.commands.CoroutineScopeCommandTaskExecutor
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import io.papermc.paper.command.brigadier.CommandSourceStack
-import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -25,6 +24,7 @@ import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.whenever
+import java.util.UUID
 
 class SetSpawnCommandTest {
     private val player = mock(Player::class.java)
@@ -32,27 +32,26 @@ class SetSpawnCommandTest {
     private val eventBroadcaster = mock(SpigotEventBroadcaster::class.java)
 
     @Test
-    fun `saves the player's current location and broadcasts the spawn update`() =
-        runTest {
-            val source = setUpPlayerSource()
-            val world = mock(World::class.java)
-            val worldId = UUID.randomUUID()
-            val location = Location(world, 10.0, 64.0, -5.0)
-            whenever(world.uid).thenReturn(worldId)
-            whenever(player.location).thenReturn(location)
-            whenever(player.name).thenReturn("player")
-            val command = command(this)
+    fun `saves the player's current location and broadcasts the spawn update`() = runTest {
+        val source = setUpPlayerSource()
+        val world = mock(World::class.java)
+        val worldId = UUID.randomUUID()
+        val location = Location(world, 10.0, 64.0, -5.0)
+        whenever(world.uid).thenReturn(worldId)
+        whenever(player.location).thenReturn(location)
+        whenever(player.name).thenReturn("player")
+        val command = command(this)
 
-            execute(command, "setspawn", source)
-            advanceUntilIdle()
+        execute(command, "setspawn", source)
+        advanceUntilIdle()
 
-            verify(spawnRepository).set(location)
-            val eventCaptor = argumentCaptor<SpawnUpdatedEvent>()
-            verify(eventBroadcaster).broadcast(eventCaptor.capture())
-            org.junit.jupiter.api.Assertions.assertEquals(worldId, eventCaptor.firstValue.worldId)
-            org.junit.jupiter.api.Assertions.assertEquals(location, eventCaptor.firstValue.location)
-            verify(player).sendMessage(l10n.spawns.spawnSet(location))
-        }
+        verify(spawnRepository).set(location)
+        val eventCaptor = argumentCaptor<SpawnUpdatedEvent>()
+        verify(eventBroadcaster).broadcast(eventCaptor.capture())
+        org.junit.jupiter.api.Assertions.assertEquals(worldId, eventCaptor.firstValue.worldId)
+        org.junit.jupiter.api.Assertions.assertEquals(location, eventCaptor.firstValue.location)
+        verify(player).sendMessage(l10n.spawns.spawnSet(location))
+    }
 
     @Test
     fun `a player without permission cannot change the spawn`() = runTest {
@@ -67,13 +66,12 @@ class SetSpawnCommandTest {
         verifyNoInteractions(spawnRepository, eventBroadcaster)
     }
 
-    private fun command(scope: CoroutineScope) =
-        SetSpawnCommand(
-            mock(Plugin::class.java),
-            spawnRepository,
-            eventBroadcaster,
-            CoroutineScopeCommandTaskExecutor(scope),
-        )
+    private fun command(scope: CoroutineScope) = SetSpawnCommand(
+        mock(Plugin::class.java),
+        spawnRepository,
+        eventBroadcaster,
+        CoroutineScopeCommandTaskExecutor(scope),
+    )
 
     private fun setUpPlayerSource(): CommandSourceStack {
         val source = mock(CommandSourceStack::class.java)

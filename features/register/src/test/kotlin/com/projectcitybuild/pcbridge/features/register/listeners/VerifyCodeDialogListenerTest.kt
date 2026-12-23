@@ -40,51 +40,47 @@ class VerifyCodeDialogListenerTest {
     }
 
     @Test
-    fun `ignores clicks outside the verification dialog`() =
-        runTest {
-            val event = mock(PlayerCustomClickEvent::class.java)
-            whenever(event.identifier).thenReturn(Key.key("pcbridge:unrelated"))
+    fun `ignores clicks outside the verification dialog`() = runTest {
+        val event = mock(PlayerCustomClickEvent::class.java)
+        whenever(event.identifier).thenReturn(Key.key("pcbridge:unrelated"))
 
-            listener.onPlayerCustomClickEvent(event)
+        listener.onPlayerCustomClickEvent(event)
 
-            verify(registerService, never()).verifyCode(any(), any())
-        }
-
-    @Test
-    fun `shows a validation dialog when the code is empty`() =
-        runTest {
-            val event = validEvent("")
-
-            listener.onPlayerCustomClickEvent(event)
-
-            verify(player).showDialog(any())
-            verify(registerService, never()).verifyCode(any(), any())
-        }
+        verify(registerService, never()).verifyCode(any(), any())
+    }
 
     @Test
-    fun `trims and verifies a code then synchronizes the player`() =
-        runTest {
-            val event = validEvent(" 123456 ")
+    fun `shows a validation dialog when the code is empty`() = runTest {
+        val event = validEvent("")
 
-            listener.onPlayerCustomClickEvent(event)
+        listener.onPlayerCustomClickEvent(event)
 
-            verify(registerService).verifyCode(code = "123456", playerUUID = playerId)
-            verify(player).sendMessage(l10n.registration.registrationComplete)
-            verify(syncPlayer).execute(playerUUID = playerId)
-        }
+        verify(player).showDialog(any())
+        verify(registerService, never()).verifyCode(any(), any())
+    }
 
     @Test
-    fun `shows an error dialog when the code is invalid or expired`() =
-        runTest {
-            val event = validEvent("000000")
-            whenever(registerService.verifyCode(code = "000000", playerUUID = playerId))
-                .thenAnswer { throw ResponseParserError.NotFound(null) }
+    fun `trims and verifies a code then synchronizes the player`() = runTest {
+        val event = validEvent(" 123456 ")
 
-            listener.onPlayerCustomClickEvent(event)
+        listener.onPlayerCustomClickEvent(event)
 
-            verify(player).showDialog(any())
-            verify(syncPlayer, never()).execute(any())
-        }
+        verify(registerService).verifyCode(code = "123456", playerUUID = playerId)
+        verify(player).sendMessage(l10n.registration.registrationComplete)
+        verify(syncPlayer).execute(playerUUID = playerId)
+    }
+
+    @Test
+    fun `shows an error dialog when the code is invalid or expired`() = runTest {
+        val event = validEvent("000000")
+        whenever(registerService.verifyCode(code = "000000", playerUUID = playerId))
+            .thenAnswer { throw ResponseParserError.NotFound(null) }
+
+        listener.onPlayerCustomClickEvent(event)
+
+        verify(player).showDialog(any())
+        verify(syncPlayer, never()).execute(any())
+    }
 
     @Test
     fun `does not write the code to the logs`() = runTest {

@@ -360,7 +360,8 @@ class TeleportService(
                 val moved = move(
                     player = player,
                     destination = destination.clone(),
-                    recipient = null, // Prevent spamming the recipient
+                    // Prevent spamming the recipient
+                    recipient = null,
                     silent = flags.silent,
                     options = PlayerTeleporter.TeleportOptions(
                         playSound = players.size < 5,

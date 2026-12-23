@@ -15,7 +15,7 @@ class SimplePaginatorTest {
 
         assertEquals(
             Page(items = listOf("c", "d"), page = 2, totalPages = 3),
-            page
+            page,
         )
     }
 
@@ -27,7 +27,7 @@ class SimplePaginatorTest {
 
         assertEquals(
             Page(items = listOf("e"), page = 3, totalPages = 3),
-            page
+            page,
         )
     }
 
@@ -39,7 +39,7 @@ class SimplePaginatorTest {
 
         assertEquals(
             Page(items = emptyList<String>(), page = 4, totalPages = 2),
-            page
+            page,
         )
     }
 
@@ -49,7 +49,7 @@ class SimplePaginatorTest {
 
         assertEquals(
             Page(items = emptyList<String>(), page = 1, totalPages = 0),
-            page
+            page,
         )
     }
 

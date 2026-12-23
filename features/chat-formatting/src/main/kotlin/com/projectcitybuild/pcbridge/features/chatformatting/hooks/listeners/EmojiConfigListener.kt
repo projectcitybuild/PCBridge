@@ -12,14 +12,13 @@ class EmojiConfigListener(
     private val emojiRepository: EmojiRepository,
 ) : Listener {
     @EventHandler
-    fun onRemoteConfigUpdated(event: RemoteConfigUpdatedEvent) =
-        event.tracedSync(chatFormattingTracer, this::class.java) {
-            val prev = event.prev?.config
-            val next = event.next.config
+    fun onRemoteConfigUpdated(event: RemoteConfigUpdatedEvent) = event.tracedSync(chatFormattingTracer, this::class.java) {
+        val prev = event.prev?.config
+        val next = event.next.config
 
-            if (prev?.emojis != next.emojis) {
-                logSync.debug { "RemoteConfigUpdatedEvent: updating emoji mapping" }
-                emojiRepository.set(next.emojis)
-            }
+        if (prev?.emojis != next.emojis) {
+            logSync.debug { "RemoteConfigUpdatedEvent: updating emoji mapping" }
+            emojiRepository.set(next.emojis)
         }
+    }
 }

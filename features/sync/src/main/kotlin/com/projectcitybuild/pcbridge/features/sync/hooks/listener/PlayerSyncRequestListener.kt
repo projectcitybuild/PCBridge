@@ -12,9 +12,7 @@ class PlayerSyncRequestListener(
     private val syncPlayer: SyncPlayer,
 ) : Listener {
     @EventHandler
-    suspend fun onWebhookReceived(
-        event: WebhookReceivedEvent,
-    ) = event.traced(syncTracer, this::class.java) {
+    suspend fun onWebhookReceived(event: WebhookReceivedEvent) = event.traced(syncTracer, this::class.java) {
         val webhook = event.webhook
         if (webhook !is PlayerSyncRequested) return@traced
 

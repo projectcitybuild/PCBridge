@@ -64,23 +64,21 @@ class RemoteConfig(
             ?: RemoteConfigVersion(-1, RemoteConfigKeyValues())
     }
 
-    private suspend fun fetchFromHttp(): RemoteConfigVersion? =
-        try {
-            configHttpService.get().also { persistToCache(it) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            log.warn { "Failed to fetch remote config. Falling back to last known config..." }
-            errorTracker.reportSafely(e)
-            null
-        }
+    private suspend fun fetchFromHttp(): RemoteConfigVersion? = try {
+        configHttpService.get().also { persistToCache(it) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        log.warn { "Failed to fetch remote config. Falling back to last known config..." }
+        errorTracker.reportSafely(e)
+        null
+    }
 
-    private suspend fun fetchFromCache(): RemoteConfigVersion? =
-        fileStorage.read(file).also {
-            if (it == null) {
-                log.warn { "No cached remote config. Falling back to default config..." }
-            }
+    private suspend fun fetchFromCache(): RemoteConfigVersion? = fileStorage.read(file).also {
+        if (it == null) {
+            log.warn { "No cached remote config. Falling back to default config..." }
         }
+    }
 
     private suspend fun persistToCache(config: RemoteConfigVersion) {
         try {

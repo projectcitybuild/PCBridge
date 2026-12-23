@@ -1,24 +1,23 @@
 package com.projectcitybuild.pcbridge.platform.paper.scheduling
 
-import com.projectcitybuild.pcbridge.core.utils.Cancellable
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.logging.log
+import com.projectcitybuild.pcbridge.core.utils.Cancellable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.concurrent.RejectedExecutionException
-import kotlin.time.Duration
-import kotlinx.coroutines.currentCoroutineContext
 import kotlin.coroutines.CoroutineContext
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 class SpigotTimer(
@@ -102,7 +101,7 @@ class SpigotTimer(
             if (isShutdown) {
                 job.cancel()
                 throw RejectedExecutionException(
-                    "Cannot schedule '$identifier': SpigotTimer is already shut down"
+                    "Cannot schedule '$identifier': SpigotTimer is already shut down",
                 )
             }
             tasks.remove(identifier)?.cancel()
@@ -131,7 +130,10 @@ class SpigotTimer(
         job?.cancel()
     }
 
-    private fun cancelJob(identifier: String, job: Job) {
+    private fun cancelJob(
+        identifier: String,
+        job: Job,
+    ) {
         synchronized(lock) {
             if (tasks[identifier] === job) {
                 tasks.remove(identifier)
@@ -172,7 +174,7 @@ class SpigotTimer(
 
         jobs.forEach { it.cancel() }
         scope.cancel(
-            CancellationException("SpigotTimer is shutting down")
+            CancellationException("SpigotTimer is shutting down"),
         )
     }
 

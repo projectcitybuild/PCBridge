@@ -50,157 +50,147 @@ class HomeCommandHandlersTest {
     }
 
     @Test
-    fun `HomeCreateCommand creates a home using the player's location`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val location = playerLocation()
-            whenever(repository.create("Mine", location, player)).thenReturn(home(name = "Mine"))
+    fun `HomeCreateCommand creates a home using the player's location`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val location = playerLocation()
+        whenever(repository.create("Mine", location, player)).thenReturn(home(name = "Mine"))
 
-            runCommand(this, homesCommand(executor), "homes create Mine")
+        runCommand(this, homesCommand(executor), "homes create Mine")
 
-            verify(repository).create("Mine", location, player)
-            verify(player).sendMessage(l10n.homes.homeCreated("Mine"))
-        }
-
-    @Test
-    fun `HomeDeleteCommand deletes the requested home for its owner`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-
-            runCommand(this, homesCommand(executor), "homes delete Cabin")
-
-            verify(repository).delete(player, "Cabin")
-            verify(player).sendMessage(l10n.homes.homeDeleted("Cabin"))
-        }
+        verify(repository).create("Mine", location, player)
+        verify(player).sendMessage(l10n.homes.homeCreated("Mine"))
+    }
 
     @Test
-    fun `HomeLimitCommand reports a player with no home allowance`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.limit(player)).thenReturn(
-                HomeLimit(max = 0, current = 0, sources = emptyMap()),
-            )
+    fun `HomeDeleteCommand deletes the requested home for its owner`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
 
-            runCommand(this, homesCommand(executor), "homes limit")
+        runCommand(this, homesCommand(executor), "homes delete Cabin")
 
-            verify(player).sendMessage(l10n.homes.homesCannotCreate)
-        }
+        verify(repository).delete(player, "Cabin")
+        verify(player).sendMessage(l10n.homes.homeDeleted("Cabin"))
+    }
 
     @Test
-    fun `HomeLimitCommand displays allowance counts and role sources`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.limit(player)).thenReturn(
-                HomeLimit(max = 5, current = 2, sources = mapOf("VIP" to 2)),
-            )
+    fun `HomeLimitCommand reports a player with no home allowance`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(repository.limit(player)).thenReturn(
+            HomeLimit(max = 0, current = 0, sources = emptyMap()),
+        )
 
-            runCommand(this, homesCommand(executor), "homes limit")
+        runCommand(this, homesCommand(executor), "homes limit")
 
-            verify(player).sendMessage(l10n.homes.homesLimit(2, 5))
-            verify(player).sendMessage(l10n.homes.homesLimitDivider)
-            verify(player).sendMessage(l10n.homes.homesLimitRoles(listOf("VIP" to 2)))
-        }
+        verify(player).sendMessage(l10n.homes.homesCannotCreate)
+    }
 
     @Test
-    fun `HomeListCommand fetches the selected page using remote page size`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val remoteConfig = remoteConfig()
-            whenever(repository.all(playerId, 2, 15)).thenReturn(PaginatedList(emptyList(), 2, 15, 0, 0))
+    fun `HomeLimitCommand displays allowance counts and role sources`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(repository.limit(player)).thenReturn(
+            HomeLimit(max = 5, current = 2, sources = mapOf("VIP" to 2)),
+        )
 
-            runCommand(this, homesCommand(executor, remoteConfig), "homes list 2")
+        runCommand(this, homesCommand(executor), "homes limit")
 
-            verify(repository).all(playerId, 2, 15)
-            verify(player).sendMessage(l10n.pagination.errorPageNotFound)
-        }
-
-    @Test
-    fun `HomeMoveCommand moves the named home to the player's current location`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val location = playerLocation()
-            whenever(repository.move("Cabin", location, player)).thenReturn(home(name = "Cabin"))
-
-            runCommand(this, homesCommand(executor), "homes move Cabin")
-
-            verify(repository).move("Cabin", location, player)
-            verify(player).sendMessage(l10n.homes.homeMoved("Cabin"))
-        }
+        verify(player).sendMessage(l10n.homes.homesLimit(2, 5))
+        verify(player).sendMessage(l10n.homes.homesLimitDivider)
+        verify(player).sendMessage(l10n.homes.homesLimitRoles(listOf("VIP" to 2)))
+    }
 
     @Test
-    fun `HomeRenameCommand opens the rename dialog for the named home`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.get(playerId, "Cabin")).thenReturn(home(name = "Cabin"))
-            val renameCommand = HomeRenameCommand(plugin, mock(), repository, executor)
-            var dialogBuiltFor: Pair<Int, String>? = null
-            renameCommand.showRenameDialog = { _, homeId, homeName ->
-                dialogBuiltFor = homeId to homeName
-            }
+    fun `HomeListCommand fetches the selected page using remote page size`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val remoteConfig = remoteConfig()
+        whenever(repository.all(playerId, 2, 15)).thenReturn(PaginatedList(emptyList(), 2, 15, 0, 0))
 
-            runCommand(
-                this,
-                homesCommand(executor, renameCommand = renameCommand),
-                "homes rename Cabin",
-            )
+        runCommand(this, homesCommand(executor, remoteConfig), "homes list 2")
 
-            assertEquals(1 to "Cabin", dialogBuiltFor)
-        }
+        verify(repository).all(playerId, 2, 15)
+        verify(player).sendMessage(l10n.pagination.errorPageNotFound)
+    }
 
     @Test
-    fun `HomeCommand teleports to the stored home coordinates`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val server = mock(Server::class.java)
-            val world = mock(World::class.java)
-            val teleporter = mock(PlayerTeleporter::class.java)
-            whenever(repository.get(playerId, "Cabin")).thenReturn(home(name = "Cabin"))
-            whenever(server.getWorld("world")).thenReturn(world)
+    fun `HomeMoveCommand moves the named home to the player's current location`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val location = playerLocation()
+        whenever(repository.move("Cabin", location, player)).thenReturn(home(name = "Cabin"))
 
-            runCommand(
-                this,
-                HomeCommand(plugin, server, mock(), repository, teleporter, executor),
-                "home Cabin",
-            )
+        runCommand(this, homesCommand(executor), "homes move Cabin")
 
-            verify(teleporter).move(
-                eq(player),
-                eq(Location(world, 10.0, 70.0, -5.0, 45f, 15f)),
-                eq(PlayerTeleportEvent.TeleportCause.COMMAND),
-                eq(PlayerTeleporter.TeleportOptions()),
-            )
-            verify(player).sendMessage(l10n.teleportation.teleportedToName("Cabin"))
-        }
+        verify(repository).move("Cabin", location, player)
+        verify(player).sendMessage(l10n.homes.homeMoved("Cabin"))
+    }
 
     @Test
-    fun `HomeCommand does not teleport when the home world is unavailable`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val server = mock(Server::class.java)
-            val teleporter = mock(PlayerTeleporter::class.java)
-            whenever(repository.get(playerId, "Cabin")).thenReturn(home(name = "Cabin"))
-
-            runCommand(
-                this,
-                HomeCommand(plugin, server, mock(), repository, teleporter, executor),
-                "home Cabin",
-            )
-
-            verify(teleporter, never()).move(any(), any(), any(), any())
+    fun `HomeRenameCommand opens the rename dialog for the named home`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(repository.get(playerId, "Cabin")).thenReturn(home(name = "Cabin"))
+        val renameCommand = HomeRenameCommand(plugin, mock(), repository, executor)
+        var dialogBuiltFor: Pair<Int, String>? = null
+        renameCommand.showRenameDialog = { _, homeId, homeName ->
+            dialogBuiltFor = homeId to homeName
         }
+
+        runCommand(
+            this,
+            homesCommand(executor, renameCommand = renameCommand),
+            "homes rename Cabin",
+        )
+
+        assertEquals(1 to "Cabin", dialogBuiltFor)
+    }
 
     @Test
-    fun `homes without a subcommand lists the first page`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.all(playerId, 1, 15)).thenReturn(PaginatedList(emptyList(), 1, 15, 0, 0))
-            val command = homesCommand(executor)
+    fun `HomeCommand teleports to the stored home coordinates`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val server = mock(Server::class.java)
+        val world = mock(World::class.java)
+        val teleporter = mock(PlayerTeleporter::class.java)
+        whenever(repository.get(playerId, "Cabin")).thenReturn(home(name = "Cabin"))
+        whenever(server.getWorld("world")).thenReturn(world)
 
-            runCommand(this, command, "homes")
+        runCommand(
+            this,
+            HomeCommand(plugin, server, mock(), repository, teleporter, executor),
+            "home Cabin",
+        )
 
-            verify(repository).all(playerId, 1, 15)
-            verify(player).sendMessage(l10n.homes.noHomesFound)
-        }
+        verify(teleporter).move(
+            eq(player),
+            eq(Location(world, 10.0, 70.0, -5.0, 45f, 15f)),
+            eq(PlayerTeleportEvent.TeleportCause.COMMAND),
+            eq(PlayerTeleporter.TeleportOptions()),
+        )
+        verify(player).sendMessage(l10n.teleportation.teleportedToName("Cabin"))
+    }
+
+    @Test
+    fun `HomeCommand does not teleport when the home world is unavailable`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val server = mock(Server::class.java)
+        val teleporter = mock(PlayerTeleporter::class.java)
+        whenever(repository.get(playerId, "Cabin")).thenReturn(home(name = "Cabin"))
+
+        runCommand(
+            this,
+            HomeCommand(plugin, server, mock(), repository, teleporter, executor),
+            "home Cabin",
+        )
+
+        verify(teleporter, never()).move(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `homes without a subcommand lists the first page`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(repository.all(playerId, 1, 15)).thenReturn(PaginatedList(emptyList(), 1, 15, 0, 0))
+        val command = homesCommand(executor)
+
+        runCommand(this, command, "homes")
+
+        verify(repository).all(playerId, 1, 15)
+        verify(player).sendMessage(l10n.homes.noHomesFound)
+    }
 
     private fun homesCommand(
         executor: CoroutineScopeCommandTaskExecutor,

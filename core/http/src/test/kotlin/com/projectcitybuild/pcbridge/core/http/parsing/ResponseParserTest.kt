@@ -72,17 +72,16 @@ class ResponseParserTest {
     private fun parseHttpError(
         code: Int,
         body: String = """{"message":"request rejected","errors":{"name":["invalid"]}}""",
-    ): ResponseParserError =
-        assertThrows(ResponseParserError::class.java) {
-            runBlocking {
-                parser.parse<String> {
-                    throw HttpException(
-                        Response.error<String>(
-                            code,
-                            body.toResponseBody(),
-                        ),
-                    )
-                }
+    ): ResponseParserError = assertThrows(ResponseParserError::class.java) {
+        runBlocking {
+            parser.parse<String> {
+                throw HttpException(
+                    Response.error<String>(
+                        code,
+                        body.toResponseBody(),
+                    ),
+                )
             }
         }
+    }
 }

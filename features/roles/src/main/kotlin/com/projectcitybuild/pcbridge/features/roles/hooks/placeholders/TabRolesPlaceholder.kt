@@ -1,11 +1,11 @@
 package com.projectcitybuild.pcbridge.features.roles.hooks.placeholders
 
+import com.projectcitybuild.pcbridge.core.observability.logging.log
+import com.projectcitybuild.pcbridge.features.roles.domain.repositories.ChatRoleRepository
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
 import com.projectcitybuild.pcbridge.runtime.tablist.TabRenderer
 import com.projectcitybuild.pcbridge.runtime.tablist.UpdatableTabPlaceholder
-import com.projectcitybuild.pcbridge.core.observability.logging.log
-import com.projectcitybuild.pcbridge.features.roles.domain.repositories.ChatRoleRepository
 import net.kyori.adventure.text.Component
 import org.bukkit.Server
 import org.bukkit.entity.Player
@@ -16,7 +16,7 @@ class TabRolesPlaceholder(
     private val chatRoleRepository: ChatRoleRepository,
     private val server: Server,
     private val tabRenderer: TabRenderer,
-): UpdatableTabPlaceholder {
+) : UpdatableTabPlaceholder {
     override val placeholder: String = "groups"
 
     override suspend fun value(player: Player): Component {

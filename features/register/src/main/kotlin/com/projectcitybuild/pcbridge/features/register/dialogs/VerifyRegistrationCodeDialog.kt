@@ -13,42 +13,52 @@ import net.kyori.adventure.key.Key
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
-import net.kyori.adventure.text.minimessage.MiniMessage
 
 class VerifyRegistrationCodeDialog {
     companion object {
         val codeKey = "code"
         val verifyButtonKey = Key.key("pcbridge:dialogs/verify_registration_code/submit")
 
-        fun build(email: String?, error: Component? = null) = Dialog.create { builder ->
+        fun build(
+            email: String?,
+            error: Component? = null,
+        ) = Dialog.create { builder ->
             builder.empty()
                 .base(
                     DialogBase.builder(l10n.registration.verifyRegistrationDialogTitle)
                         .afterAction(DialogBase.DialogAfterAction.CLOSE)
                         .body(body(email, error))
-                        .inputs(listOf(
-                            codeInput(),
-                        ))
-                        .build()
+                        .inputs(
+                            listOf(
+                                codeInput(),
+                            ),
+                        )
+                        .build(),
                 )
                 .type(
                     DialogType.confirmation(
                         verifyButton,
-                        cancelButton
-                    )
+                        cancelButton,
+                    ),
                 )
         }
 
-        private fun body(email: String?, error: Component?): List<PlainMessageDialogBody> {
+        private fun body(
+            email: String?,
+            error: Component?,
+        ): List<PlainMessageDialogBody> {
             val list = mutableListOf<PlainMessageDialogBody>()
             if (error != null) {
                 list.add(errorText(error))
             }
             list.add(
                 DialogBody.plainMessage(
-                    if (email != null) l10n.registration.codeHasBeenEmailedTo(email)
-                    else l10n.registration.codeHasBeenEmailed
-                )
+                    if (email != null) {
+                        l10n.registration.codeHasBeenEmailedTo(email)
+                    } else {
+                        l10n.registration.codeHasBeenEmailed
+                    },
+                ),
             )
             return list.toList()
         }
@@ -56,13 +66,13 @@ class VerifyRegistrationCodeDialog {
         private fun errorText(error: Component) = DialogBody.plainMessage(
             error
                 .color(NamedTextColor.RED)
-                .decorate(TextDecoration.BOLD)
+                .decorate(TextDecoration.BOLD),
         )
 
         private fun codeInput() = DialogInput.text(
             codeKey,
-            l10n.registration.registrationCodeInputLabel
-            )
+            l10n.registration.registrationCodeInputLabel,
+        )
             .maxLength(6)
             .build()
 
@@ -71,7 +81,7 @@ class VerifyRegistrationCodeDialog {
             null,
             100,
             DialogAction.customClick(verifyButtonKey, null),
-            )
+        )
 
         private val cancelButton get() = ActionButton.create(
             l10n.dialogs.dialogCancelButtonGray,

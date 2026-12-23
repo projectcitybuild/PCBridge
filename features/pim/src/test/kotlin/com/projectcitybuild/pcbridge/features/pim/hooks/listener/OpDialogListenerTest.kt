@@ -24,36 +24,33 @@ class OpDialogListenerTest {
     private val playerId = UUID.randomUUID()
 
     @Test
-    fun `ignores unrelated dialog clicks`() =
-        runTest {
-            val event = mock(PlayerCustomClickEvent::class.java)
-            whenever(event.identifier).thenReturn(Key.key("pcbridge:other"))
+    fun `ignores unrelated dialog clicks`() = runTest {
+        val event = mock(PlayerCustomClickEvent::class.java)
+        whenever(event.identifier).thenReturn(Key.key("pcbridge:other"))
 
-            listener.onPlayerCustomClickEvent(event)
+        listener.onPlayerCustomClickEvent(event)
 
-            verify(service, never()).elevate(any(), any())
-        }
-
-    @Test
-    fun `requires a nonblank reason before elevating`() =
-        runTest {
-            val event = validEvent("   ")
-
-            listener.onPlayerCustomClickEvent(event)
-
-            verify(player).sendMessage(l10n.pim.errorOpElevationReasonRequired)
-            verify(service, never()).elevate(any(), any())
-        }
+        verify(service, never()).elevate(any(), any())
+    }
 
     @Test
-    fun `trims the reason before requesting elevation`() =
-        runTest {
-            val event = validEvent("  building maintenance ")
+    fun `requires a nonblank reason before elevating`() = runTest {
+        val event = validEvent("   ")
 
-            listener.onPlayerCustomClickEvent(event)
+        listener.onPlayerCustomClickEvent(event)
 
-            verify(service).elevate(playerId, "building maintenance")
-        }
+        verify(player).sendMessage(l10n.pim.errorOpElevationReasonRequired)
+        verify(service, never()).elevate(any(), any())
+    }
+
+    @Test
+    fun `trims the reason before requesting elevation`() = runTest {
+        val event = validEvent("  building maintenance ")
+
+        listener.onPlayerCustomClickEvent(event)
+
+        verify(service).elevate(playerId, "building maintenance")
+    }
 
     @Test
     fun `player without permission cannot elevate with a forged dialog click`() = runTest {

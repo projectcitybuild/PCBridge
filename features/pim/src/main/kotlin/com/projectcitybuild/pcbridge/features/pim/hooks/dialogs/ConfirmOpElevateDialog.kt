@@ -10,34 +10,32 @@ import io.papermc.paper.registry.data.dialog.body.PlainMessageDialogBody
 import io.papermc.paper.registry.data.dialog.input.DialogInput
 import io.papermc.paper.registry.data.dialog.type.DialogType
 import net.kyori.adventure.key.Key
-import net.kyori.adventure.text.Component
 
 class ConfirmOpElevateDialog {
     companion object {
         const val REASON_KEY = "reason"
         val proceedButtonKey = Key.key("pcbridge:dialogs/confirm_op_elevation/submit")
 
-        fun build() =
-            Dialog.create { builder ->
-                builder.empty()
-                    .base(
-                        DialogBase.builder(l10n.pim.opElevationDialogTitle)
-                            .afterAction(DialogBase.DialogAfterAction.CLOSE)
-                            .body(body())
-                            .inputs(
-                                listOf(
-                                    reasonInput(),
-                                ),
-                            )
-                            .build(),
-                    )
-                    .type(
-                        DialogType.confirmation(
-                            proceedButton,
-                            cancelButton,
-                        ),
-                    )
-            }
+        fun build() = Dialog.create { builder ->
+            builder.empty()
+                .base(
+                    DialogBase.builder(l10n.pim.opElevationDialogTitle)
+                        .afterAction(DialogBase.DialogAfterAction.CLOSE)
+                        .body(body())
+                        .inputs(
+                            listOf(
+                                reasonInput(),
+                            ),
+                        )
+                        .build(),
+                )
+                .type(
+                    DialogType.confirmation(
+                        proceedButton,
+                        cancelButton,
+                    ),
+                )
+        }
 
         private fun body(): List<PlainMessageDialogBody> {
             val list = mutableListOf<PlainMessageDialogBody>()
@@ -49,13 +47,12 @@ class ConfirmOpElevateDialog {
             return list.toList()
         }
 
-        private fun reasonInput() =
-            DialogInput.text(
-                REASON_KEY,
-                l10n.pim.opElevationReasonInputLabel,
-            )
-                .maxLength(100)
-                .build()
+        private fun reasonInput() = DialogInput.text(
+            REASON_KEY,
+            l10n.pim.opElevationReasonInputLabel,
+        )
+            .maxLength(100)
+            .build()
 
         private val proceedButton get() =
             ActionButton.create(

@@ -18,39 +18,38 @@ class OpDialogListener(
     private val opElevationService: OpElevationService,
 ) : Listener {
     @EventHandler
-    suspend fun onPlayerCustomClickEvent(event: PlayerCustomClickEvent) =
-        event.traced(pimTracer, this::class.java) {
-            if (event.identifier != ConfirmOpElevateDialog.proceedButtonKey) return@traced
+    suspend fun onPlayerCustomClickEvent(event: PlayerCustomClickEvent) = event.traced(pimTracer, this::class.java) {
+        if (event.identifier != ConfirmOpElevateDialog.proceedButtonKey) return@traced
 
-            val connection = event.commonConnection as? PlayerGameConnection
-            val player = connection?.player ?: return@traced
+        val connection = event.commonConnection as? PlayerGameConnection
+        val player = connection?.player ?: return@traced
 
-            // The client sends this event, thus a player can send it without the dialog.
-            if (!player.hasPermission(PimPermissions.OP)) {
-                player.sendMessage(l10n.errors.commandErrorNotPermitted)
-                return@traced
-            }
-
-            val view = event.dialogResponseView
-            if (view == null) {
-                log.error { "DialogResponseView was null for ${event.identifier}" }
-                return@traced
-            }
-
-            val reason = view.getText(ConfirmOpElevateDialog.REASON_KEY)?.trim()
-
-            logSync.info("Dialog response received", mapOf("reason" to reason))
-
-            if (reason.isNullOrEmpty()) {
-                player.sendMessage(l10n.pim.errorOpElevationReasonRequired)
-                return@traced
-            }
-
-            try {
-                opElevationService.elevate(player.uniqueId, reason)
-            } catch (e: Exception) {
-                player.sendMessage(l10n.errors.errorWithMessage(e.message))
-                throw e
-            }
+        // The client sends this event, thus a player can send it without the dialog.
+        if (!player.hasPermission(PimPermissions.OP)) {
+            player.sendMessage(l10n.errors.commandErrorNotPermitted)
+            return@traced
         }
+
+        val view = event.dialogResponseView
+        if (view == null) {
+            log.error { "DialogResponseView was null for ${event.identifier}" }
+            return@traced
+        }
+
+        val reason = view.getText(ConfirmOpElevateDialog.REASON_KEY)?.trim()
+
+        logSync.info("Dialog response received", mapOf("reason" to reason))
+
+        if (reason.isNullOrEmpty()) {
+            player.sendMessage(l10n.pim.errorOpElevationReasonRequired)
+            return@traced
+        }
+
+        try {
+            opElevationService.elevate(player.uniqueId, reason)
+        } catch (e: Exception) {
+            player.sendMessage(l10n.errors.errorWithMessage(e.message))
+            throw e
+        }
+    }
 }

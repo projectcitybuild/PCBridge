@@ -35,10 +35,9 @@ class JsonFileStorage<T>(
             }
             .create()
 
-    override suspend fun read(file: File): T? =
-        withContext(Dispatchers.IO) {
-            readSync(file)
-        }
+    override suspend fun read(file: File): T? = withContext(Dispatchers.IO) {
+        readSync(file)
+    }
 
     override suspend fun write(
         file: File,

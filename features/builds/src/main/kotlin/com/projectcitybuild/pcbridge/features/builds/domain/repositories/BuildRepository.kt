@@ -55,11 +55,10 @@ class BuildRepository(
 
     private var cache: IdMap? = null
 
-    private suspend fun fetchIdMap(): Map<String, Int> =
-        buildHttpService
-            .names()
-            .associateBy({ it.name }, { it.id })
-            .also { cache = IdMap(it) }
+    private suspend fun fetchIdMap(): Map<String, Int> = buildHttpService
+        .names()
+        .associateBy({ it.name }, { it.id })
+        .also { cache = IdMap(it) }
 
     suspend fun all(page: Int = 1): PaginatedList<Build> {
         return buildHttpService.all(

@@ -1,7 +1,6 @@
 package com.projectcitybuild.pcbridge.features.votes
 
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxDelivery
 import com.projectcitybuild.pcbridge.core.outbox.data.OutboxEvent
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest

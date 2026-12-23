@@ -38,47 +38,46 @@ class StaffChatCommandTest {
     private val decorators = mock(ChatDecoratorChain::class.java)
 
     @Test
-    fun `sends decorated staff chat only to players with channel permission`() =
-        runTest {
-            val source = mock(CommandSourceStack::class.java)
-            whenever(source.sender).thenReturn(sender)
-            whenever(sender.name).thenReturn("moderator")
-            whenever(sender.hasPermission(StaffChatPermissions.CHANNEL.node)).thenReturn(true)
-            whenever(authorizedRecipient.hasPermission(StaffChatPermissions.CHANNEL.node)).thenReturn(true)
-            whenever(unauthorizedRecipient.hasPermission(StaffChatPermissions.CHANNEL.node)).thenReturn(false)
-            whenever(server.onlinePlayers).thenReturn(
-                setOf(sender, authorizedRecipient, unauthorizedRecipient),
-            )
-            whenever(remoteConfig.latest).thenReturn(
-                RemoteConfigVersion(
-                    version = 1,
-                    config =
-                        RemoteConfigKeyValues(
-                            chat =
-                                RemoteConfigKeyValues.Chat(
-                                    staffChannel = "<yellow>(Staff) <name>:</yellow> <message>",
-                                ),
-                        ),
-                ),
-            )
-            whenever(decorators.pipe(any<ChatMessage>()))
-                .thenReturn(ChatMessage(sender, Component.text("decorated message")))
-            val command = command(this)
+    fun `sends decorated staff chat only to players with channel permission`() = runTest {
+        val source = mock(CommandSourceStack::class.java)
+        whenever(source.sender).thenReturn(sender)
+        whenever(sender.name).thenReturn("moderator")
+        whenever(sender.hasPermission(StaffChatPermissions.CHANNEL.node)).thenReturn(true)
+        whenever(authorizedRecipient.hasPermission(StaffChatPermissions.CHANNEL.node)).thenReturn(true)
+        whenever(unauthorizedRecipient.hasPermission(StaffChatPermissions.CHANNEL.node)).thenReturn(false)
+        whenever(server.onlinePlayers).thenReturn(
+            setOf(sender, authorizedRecipient, unauthorizedRecipient),
+        )
+        whenever(remoteConfig.latest).thenReturn(
+            RemoteConfigVersion(
+                version = 1,
+                config =
+                    RemoteConfigKeyValues(
+                        chat =
+                            RemoteConfigKeyValues.Chat(
+                                staffChannel = "<yellow>(Staff) <name>:</yellow> <message>",
+                            ),
+                    ),
+            ),
+        )
+        whenever(decorators.pipe(any<ChatMessage>()))
+            .thenReturn(ChatMessage(sender, Component.text("decorated message")))
+        val command = command(this)
 
-            execute(command, "a hello staff", source)
-            advanceUntilIdle()
+        execute(command, "a hello staff", source)
+        advanceUntilIdle()
 
-            verify(decorators).pipe(ChatMessage(sender, Component.text("hello staff")))
-            val expected = MiniMessage.miniMessage()
-                .deserialize("<yellow>(Staff) moderator:</yellow> decorated message")
-                .compact()
-            listOf(sender, authorizedRecipient).forEach { recipient ->
-                val sent = argumentCaptor<Component>()
-                verify(recipient).sendMessage(sent.capture())
-                assertEquals(expected, sent.firstValue.compact())
-            }
-            verify(unauthorizedRecipient, never()).sendMessage(any<Component>())
+        verify(decorators).pipe(ChatMessage(sender, Component.text("hello staff")))
+        val expected = MiniMessage.miniMessage()
+            .deserialize("<yellow>(Staff) moderator:</yellow> decorated message")
+            .compact()
+        listOf(sender, authorizedRecipient).forEach { recipient ->
+            val sent = argumentCaptor<Component>()
+            verify(recipient).sendMessage(sent.capture())
+            assertEquals(expected, sent.firstValue.compact())
         }
+        verify(unauthorizedRecipient, never()).sendMessage(any<Component>())
+    }
 
     @Test
     fun `a player without channel permission cannot send staff chat`() = runTest {
@@ -95,14 +94,13 @@ class StaffChatCommandTest {
         verify(authorizedRecipient, never()).sendMessage(any<Component>())
     }
 
-    private fun command(scope: CoroutineScope) =
-        StaffChatCommand(
-            plugin = mock(Plugin::class.java),
-            server = server,
-            remoteConfig = remoteConfig,
-            decorators = decorators,
-            commandTaskExecutor = CoroutineScopeCommandTaskExecutor(scope),
-        )
+    private fun command(scope: CoroutineScope) = StaffChatCommand(
+        plugin = mock(Plugin::class.java),
+        server = server,
+        remoteConfig = remoteConfig,
+        decorators = decorators,
+        commandTaskExecutor = CoroutineScopeCommandTaskExecutor(scope),
+    )
 
     private fun execute(
         command: BrigadierCommand,

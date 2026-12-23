@@ -8,14 +8,10 @@ import org.bukkit.event.block.BlockPlaceEvent
 
 class BlockChangeListener(
     private val statsCollector: StatsCollector,
-): Listener {
+) : Listener {
     @EventHandler(ignoreCancelled = true)
-    fun onBlockPlace(
-        event: BlockPlaceEvent,
-    ) = statsCollector.blockPlaced(playerUuid = event.player.uniqueId)
+    fun onBlockPlace(event: BlockPlaceEvent) = statsCollector.blockPlaced(playerUuid = event.player.uniqueId)
 
     @EventHandler(ignoreCancelled = true)
-    fun onBlockBreak(
-        event: BlockBreakEvent,
-    ) = statsCollector.blockDestroyed(playerUuid = event.player.uniqueId)
+    fun onBlockBreak(event: BlockBreakEvent) = statsCollector.blockDestroyed(playerUuid = event.player.uniqueId)
 }

@@ -25,43 +25,40 @@ class ConfigCommandTest {
     private val sender = mock(CommandSender::class.java)
 
     @Test
-    fun `fetches remote config and reports completion`() =
-        runTest {
-            whenever(sender.hasPermission(any<String>())).thenReturn(true)
-            val command =
-                ConfigCommand(mock(Plugin::class.java), remoteConfig, CoroutineScopeCommandTaskExecutor(this))
-            val dispatcher = CommandDispatcher<CommandSourceStack>()
-            dispatcher.root.addChild(command.literal())
+    fun `fetches remote config and reports completion`() = runTest {
+        whenever(sender.hasPermission(any<String>())).thenReturn(true)
+        val command =
+            ConfigCommand(mock(Plugin::class.java), remoteConfig, CoroutineScopeCommandTaskExecutor(this))
+        val dispatcher = CommandDispatcher<CommandSourceStack>()
+        dispatcher.root.addChild(command.literal())
 
-            dispatcher.execute("config reload", source())
-            runCurrent()
-            advanceUntilIdle()
+        dispatcher.execute("config reload", source())
+        runCurrent()
+        advanceUntilIdle()
 
-            verify(sender).sendMessage(l10n.config.configFetching)
-            verify(remoteConfig).fetch()
-            verify(sender).sendMessage(l10n.config.configReloaded)
-        }
+        verify(sender).sendMessage(l10n.config.configFetching)
+        verify(remoteConfig).fetch()
+        verify(sender).sendMessage(l10n.config.configReloaded)
+    }
 
     @Test
-    fun `does not reload config without permission`() =
-        runTest {
-            whenever(sender.hasPermission(any<String>())).thenReturn(false)
-            val command =
-                ConfigCommand(mock(Plugin::class.java), remoteConfig, CoroutineScopeCommandTaskExecutor(this))
-            val dispatcher = CommandDispatcher<CommandSourceStack>()
-            dispatcher.root.addChild(command.literal())
+    fun `does not reload config without permission`() = runTest {
+        whenever(sender.hasPermission(any<String>())).thenReturn(false)
+        val command =
+            ConfigCommand(mock(Plugin::class.java), remoteConfig, CoroutineScopeCommandTaskExecutor(this))
+        val dispatcher = CommandDispatcher<CommandSourceStack>()
+        dispatcher.root.addChild(command.literal())
 
-            assertThrows<CommandSyntaxException> {
-                dispatcher.execute("config reload", source())
-            }
-            runCurrent()
-            advanceUntilIdle()
-
-            verify(remoteConfig, never()).fetch()
+        assertThrows<CommandSyntaxException> {
+            dispatcher.execute("config reload", source())
         }
+        runCurrent()
+        advanceUntilIdle()
 
-    private fun source(): CommandSourceStack =
-        mock(CommandSourceStack::class.java).also { source ->
-            whenever(source.sender).thenReturn(sender)
-        }
+        verify(remoteConfig, never()).fetch()
+    }
+
+    private fun source(): CommandSourceStack = mock(CommandSourceStack::class.java).also { source ->
+        whenever(source.sender).thenReturn(sender)
+    }
 }

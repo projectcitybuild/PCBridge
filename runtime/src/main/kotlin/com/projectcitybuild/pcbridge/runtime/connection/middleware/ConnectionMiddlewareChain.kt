@@ -6,10 +6,9 @@ import java.util.UUID
 class ConnectionMiddlewareChain(
     private val middlewares: MutableList<ConnectionMiddleware> = mutableListOf(),
 ) {
-    fun register(vararg middleware: ConnectionMiddleware) =
-        middleware.forEach {
-            middlewares.add(it)
-        }
+    fun register(vararg middleware: ConnectionMiddleware) = middleware.forEach {
+        middlewares.add(it)
+    }
 
     fun clear() = middlewares.clear()
 

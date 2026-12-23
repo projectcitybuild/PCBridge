@@ -2,9 +2,9 @@ package com.projectcitybuild.pcbridge.runtime.webhooks
 
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
-import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
 import com.projectcitybuild.pcbridge.platform.webserver.WebhookDelegate
 import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
+import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
 
 class WebServerDelegate(
     private val eventBroadcaster: SpigotEventBroadcaster,

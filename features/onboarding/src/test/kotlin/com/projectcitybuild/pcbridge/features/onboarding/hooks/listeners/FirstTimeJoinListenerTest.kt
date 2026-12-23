@@ -29,77 +29,75 @@ class FirstTimeJoinListenerTest {
     private val listener = FirstTimeJoinListener(server, session, remoteConfig)
 
     @Test
-    fun `welcomes other online players for a first-time join`() =
-        runTest {
-            val joiningPlayer = mock(Player::class.java)
-            val otherPlayer = mock(Player::class.java)
-            val id = UUID.randomUUID()
-            whenever(joiningPlayer.uniqueId).thenReturn(id)
-            whenever(joiningPlayer.name).thenReturn("Alex")
-            whenever(otherPlayer.uniqueId).thenReturn(UUID.randomUUID())
-            whenever(server.onlinePlayers).thenReturn(setOf(joiningPlayer, otherPlayer))
-            session.mutate {
-                it.copy(
-                    players =
-                        mapOf(
-                            id to
-                                PlayerSession(
-                                    PlayerSyncedState.Valid(player = PlayerProfile(id = 1)),
-                                    LocalDateTime.parse("2024-01-01T00:00:00"),
-                                ),
-                        ),
-                )
-            }
-            whenever(remoteConfig.latest).thenReturn(
-                RemoteConfigVersion(
-                    1,
-                    RemoteConfigKeyValues(messages = RemoteConfigKeyValues.Messages(firstTimeJoin = "Welcome <name>")),
-                ),
+    fun `welcomes other online players for a first-time join`() = runTest {
+        val joiningPlayer = mock(Player::class.java)
+        val otherPlayer = mock(Player::class.java)
+        val id = UUID.randomUUID()
+        whenever(joiningPlayer.uniqueId).thenReturn(id)
+        whenever(joiningPlayer.name).thenReturn("Alex")
+        whenever(otherPlayer.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(server.onlinePlayers).thenReturn(setOf(joiningPlayer, otherPlayer))
+        session.mutate {
+            it.copy(
+                players =
+                    mapOf(
+                        id to
+                            PlayerSession(
+                                PlayerSyncedState.Valid(player = PlayerProfile(id = 1)),
+                                LocalDateTime.parse("2024-01-01T00:00:00"),
+                            ),
+                    ),
             )
-            val event = mock(PlayerJoinEvent::class.java)
-            whenever(event.player).thenReturn(joiningPlayer)
-
-            listener.onPlayerJoin(event)
-
-            verify(otherPlayer).sendMessage(MiniMessage.miniMessage().deserialize("Welcome Alex"))
-            verify(joiningPlayer, never()).sendMessage(any<Component>())
         }
+        whenever(remoteConfig.latest).thenReturn(
+            RemoteConfigVersion(
+                1,
+                RemoteConfigKeyValues(messages = RemoteConfigKeyValues.Messages(firstTimeJoin = "Welcome <name>")),
+            ),
+        )
+        val event = mock(PlayerJoinEvent::class.java)
+        whenever(event.player).thenReturn(joiningPlayer)
+
+        listener.onPlayerJoin(event)
+
+        verify(otherPlayer).sendMessage(MiniMessage.miniMessage().deserialize("Welcome Alex"))
+        verify(joiningPlayer, never()).sendMessage(any<Component>())
+    }
 
     @Test
-    fun `does not announce a returning player`() =
-        runTest {
-            val player = mock(Player::class.java)
-            val id = UUID.randomUUID()
-            whenever(player.uniqueId).thenReturn(id)
-            whenever(player.name).thenReturn("Alex")
-            val otherPlayer = mock(Player::class.java)
-            whenever(otherPlayer.uniqueId).thenReturn(UUID.randomUUID())
-            whenever(server.onlinePlayers).thenReturn(setOf(player, otherPlayer))
-            session.mutate {
-                it.copy(
-                    players =
-                        mapOf(
-                            id to
-                                PlayerSession(
-                                    PlayerSyncedState.Valid(
-                                        player =
-                                            PlayerProfile(
-                                                id = 1,
-                                                lastSeenAt = "2023-12-31T00:00:00.000000Z",
-                                            ),
-                                    ),
-                                    LocalDateTime.parse("2024-01-01T00:00:00"),
+    fun `does not announce a returning player`() = runTest {
+        val player = mock(Player::class.java)
+        val id = UUID.randomUUID()
+        whenever(player.uniqueId).thenReturn(id)
+        whenever(player.name).thenReturn("Alex")
+        val otherPlayer = mock(Player::class.java)
+        whenever(otherPlayer.uniqueId).thenReturn(UUID.randomUUID())
+        whenever(server.onlinePlayers).thenReturn(setOf(player, otherPlayer))
+        session.mutate {
+            it.copy(
+                players =
+                    mapOf(
+                        id to
+                            PlayerSession(
+                                PlayerSyncedState.Valid(
+                                    player =
+                                        PlayerProfile(
+                                            id = 1,
+                                            lastSeenAt = "2023-12-31T00:00:00.000000Z",
+                                        ),
                                 ),
-                        ),
-                )
-            }
-            val event = mock(PlayerJoinEvent::class.java)
-            whenever(event.player).thenReturn(player)
-
-            listener.onPlayerJoin(event)
-
-            verify(otherPlayer, never()).sendMessage(any<Component>())
+                                LocalDateTime.parse("2024-01-01T00:00:00"),
+                            ),
+                    ),
+            )
         }
+        val event = mock(PlayerJoinEvent::class.java)
+        whenever(event.player).thenReturn(player)
+
+        listener.onPlayerJoin(event)
+
+        verify(otherPlayer, never()).sendMessage(any<Component>())
+    }
 
     @Test
     fun `does not announce a player as new when their data is unavailable`() = runTest {

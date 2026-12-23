@@ -15,13 +15,12 @@ data class SerializableSpawn(
     fun toLocation(world: World) = Location(world, x, y, z, yaw, pitch)
 
     companion object {
-        fun fromLocation(location: Location) =
-            SerializableSpawn(
-                location.x,
-                location.y,
-                location.z,
-                location.yaw,
-                location.pitch,
-            )
+        fun fromLocation(location: Location) = SerializableSpawn(
+            location.x,
+            location.y,
+            location.z,
+            location.yaw,
+            location.pitch,
+        )
     }
 }

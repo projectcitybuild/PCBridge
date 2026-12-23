@@ -12,11 +12,10 @@ class ConfigWebhookListener(
     private val remoteConfig: RemoteConfig,
 ) : Listener {
     @EventHandler
-    suspend fun onConfigUpdated(event: WebhookReceivedEvent) =
-        event.traced(configTracer, this::class.java) {
-            val webhook = event.webhook
-            if (webhook !is SyncRemoteConfig) return@traced
+    suspend fun onConfigUpdated(event: WebhookReceivedEvent) = event.traced(configTracer, this::class.java) {
+        val webhook = event.webhook
+        if (webhook !is SyncRemoteConfig) return@traced
 
-            remoteConfig.set(webhook.config)
-        }
+        remoteConfig.set(webhook.config)
+    }
 }

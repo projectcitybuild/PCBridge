@@ -20,41 +20,40 @@ class FirstTimeJoinListener(
     private val remoteConfig: RemoteConfig,
 ) : Listener {
     @EventHandler(priority = EventPriority.MONITOR)
-    fun onPlayerJoin(event: PlayerJoinEvent) =
-        event.tracedSync(onboardingTracer, this::class.java) {
-            logSync.debug { "Checking if first time join" }
+    fun onPlayerJoin(event: PlayerJoinEvent) = event.tracedSync(onboardingTracer, this::class.java) {
+        logSync.debug { "Checking if first time join" }
 
-            val playerSession = session.state.players[event.player.uniqueId]
-            if (playerSession == null) {
-                logSync.warn { "Failed to find state for player: ${event.player.uniqueId}" }
-                return@tracedSync
-            }
-            val synced = playerSession.syncedValue
-            if (synced == null) {
-                logSync.warn { "No player data available to check if first-time join" }
-                return@tracedSync
-            }
-            val player = synced.player
-            if (player?.lastSeenAt != null) {
-                logSync.debug { "Player last seen ${player.lastSeenAt}. Not sending first-time join message" }
-                return@tracedSync
-            }
-
-            logSync.info { "Sending first-time welcome message for ${event.player.name}" }
-
-            if (server.onlinePlayers.isEmpty()) {
-                logSync.info { "Skipping. No players online" }
-                return@tracedSync
-            }
-
-            val config = remoteConfig.latest.config
-            val message =
-                MiniMessage.miniMessage().deserialize(
-                    config.messages.firstTimeJoin,
-                    Placeholder.component("name", Component.text(event.player.name)),
-                )
-            server.onlinePlayers
-                .filter { it.uniqueId != event.player.uniqueId }
-                .forEach { it.sendMessage(message) }
+        val playerSession = session.state.players[event.player.uniqueId]
+        if (playerSession == null) {
+            logSync.warn { "Failed to find state for player: ${event.player.uniqueId}" }
+            return@tracedSync
         }
+        val synced = playerSession.syncedValue
+        if (synced == null) {
+            logSync.warn { "No player data available to check if first-time join" }
+            return@tracedSync
+        }
+        val player = synced.player
+        if (player?.lastSeenAt != null) {
+            logSync.debug { "Player last seen ${player.lastSeenAt}. Not sending first-time join message" }
+            return@tracedSync
+        }
+
+        logSync.info { "Sending first-time welcome message for ${event.player.name}" }
+
+        if (server.onlinePlayers.isEmpty()) {
+            logSync.info { "Skipping. No players online" }
+            return@tracedSync
+        }
+
+        val config = remoteConfig.latest.config
+        val message =
+            MiniMessage.miniMessage().deserialize(
+                config.messages.firstTimeJoin,
+                Placeholder.component("name", Component.text(event.player.name)),
+            )
+        server.onlinePlayers
+            .filter { it.uniqueId != event.player.uniqueId }
+            .forEach { it.sendMessage(message) }
+    }
 }

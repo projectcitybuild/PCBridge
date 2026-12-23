@@ -17,12 +17,11 @@ class SentryIssueSender : EventSender {
     }
 }
 
-private fun Level.toSentryLevel(): SentryLevel? =
-    when (this) {
-        Level.DEBUG -> SentryLevel.DEBUG
-        Level.INFO -> SentryLevel.INFO
-        Level.WARN -> SentryLevel.WARNING
-        Level.ERROR -> SentryLevel.ERROR
-        Level.FATAL -> SentryLevel.FATAL
-        else -> null
-    }
+private fun Level.toSentryLevel(): SentryLevel? = when (this) {
+    Level.DEBUG -> SentryLevel.DEBUG
+    Level.INFO -> SentryLevel.INFO
+    Level.WARN -> SentryLevel.WARNING
+    Level.ERROR -> SentryLevel.ERROR
+    Level.FATAL -> SentryLevel.FATAL
+    else -> null
+}

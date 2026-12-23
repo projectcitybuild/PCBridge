@@ -24,36 +24,34 @@ class BanCommandTest {
     private var builtFor: String? = null
 
     @Test
-    fun `opens a dialog using the canonical name of an online target`() =
-        runTest {
-            val target = mock(Player::class.java)
-            whenever(sender.hasPermission(org.mockito.kotlin.any<String>())).thenReturn(true)
-            whenever(server.onlinePlayers).thenReturn(setOf(target))
-            whenever(target.name).thenReturn("Steve")
+    fun `opens a dialog using the canonical name of an online target`() = runTest {
+        val target = mock(Player::class.java)
+        whenever(sender.hasPermission(org.mockito.kotlin.any<String>())).thenReturn(true)
+        whenever(server.onlinePlayers).thenReturn(setOf(target))
+        whenever(target.name).thenReturn("Steve")
 
-            val command =
-                BanCommand(
-                    plugin = mock(Plugin::class.java),
-                    server = server,
-                    createDialog = { name: String? ->
-                        builtFor = name
-                        dialog
-                    },
-                    taskExecutor = CoroutineScopeCommandTaskExecutor(this),
-                )
-            val dispatcher = CommandDispatcher<CommandSourceStack>()
-            dispatcher.root.addChild(command.literal())
+        val command =
+            BanCommand(
+                plugin = mock(Plugin::class.java),
+                server = server,
+                createDialog = { name: String? ->
+                    builtFor = name
+                    dialog
+                },
+                taskExecutor = CoroutineScopeCommandTaskExecutor(this),
+            )
+        val dispatcher = CommandDispatcher<CommandSourceStack>()
+        dispatcher.root.addChild(command.literal())
 
-            dispatcher.execute("ban Steve", source())
-            runCurrent()
-            advanceUntilIdle()
+        dispatcher.execute("ban Steve", source())
+        runCurrent()
+        advanceUntilIdle()
 
-            assert(builtFor == "Steve")
-            verify(sender).showDialog(dialog)
-        }
+        assert(builtFor == "Steve")
+        verify(sender).showDialog(dialog)
+    }
 
-    private fun source(): CommandSourceStack =
-        mock(CommandSourceStack::class.java).also { source ->
-            whenever(source.sender).thenReturn(sender)
-        }
+    private fun source(): CommandSourceStack = mock(CommandSourceStack::class.java).also { source ->
+        whenever(source.sender).thenReturn(sender)
+    }
 }

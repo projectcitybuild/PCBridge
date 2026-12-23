@@ -1,8 +1,8 @@
 package com.projectcitybuild.pcbridge.runtime.tablist
 
 import com.projectcitybuild.pcbridge.core.observability.logging.log
-import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.core.support.component.deserialize
+import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder

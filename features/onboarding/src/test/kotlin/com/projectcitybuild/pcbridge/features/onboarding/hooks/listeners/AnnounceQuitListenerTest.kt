@@ -28,31 +28,30 @@ class AnnounceQuitListenerTest {
     private val listener = AnnounceQuitListener(remoteConfig, session, LocalizedTime(clock))
 
     @Test
-    fun `announces online duration from player session`() =
-        runTest {
-            val player = mock(Player::class.java)
-            val id = UUID.randomUUID()
-            val event = mock(PlayerQuitEvent::class.java)
-            whenever(player.uniqueId).thenReturn(id)
-            whenever(player.name).thenReturn("Alex")
-            whenever(event.player).thenReturn(player)
-            session.mutate {
-                it.copy(
-                    players =
-                        mapOf(
-                            id to PlayerSession(PlayerSyncedState.Unavailable, LocalDateTime.parse("2024-01-01T11:58:00")),
-                        ),
-                )
-            }
-            whenever(remoteConfig.latest).thenReturn(
-                RemoteConfigVersion(
-                    1,
-                    RemoteConfigKeyValues(messages = RemoteConfigKeyValues.Messages(leave = "<name>: <time_online>")),
-                ),
+    fun `announces online duration from player session`() = runTest {
+        val player = mock(Player::class.java)
+        val id = UUID.randomUUID()
+        val event = mock(PlayerQuitEvent::class.java)
+        whenever(player.uniqueId).thenReturn(id)
+        whenever(player.name).thenReturn("Alex")
+        whenever(event.player).thenReturn(player)
+        session.mutate {
+            it.copy(
+                players =
+                    mapOf(
+                        id to PlayerSession(PlayerSyncedState.Unavailable, LocalDateTime.parse("2024-01-01T11:58:00")),
+                    ),
             )
-
-            listener.onPlayerQuit(event)
-
-            verify(event).quitMessage(MiniMessage.miniMessage().deserialize("Alex: 2 minutes"))
         }
+        whenever(remoteConfig.latest).thenReturn(
+            RemoteConfigVersion(
+                1,
+                RemoteConfigKeyValues(messages = RemoteConfigKeyValues.Messages(leave = "<name>: <time_online>")),
+            ),
+        )
+
+        listener.onPlayerQuit(event)
+
+        verify(event).quitMessage(MiniMessage.miniMessage().deserialize("Alex: 2 minutes"))
+    }
 }

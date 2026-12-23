@@ -42,64 +42,61 @@ import java.util.function.Consumer
 @OptIn(ExperimentalCoroutinesApi::class)
 class BuildingCommandsTest {
     @Test
-    fun `night vision command enables the effect when requested`() =
-        runTest {
-            val player = mock(Player::class.java)
-            val command = NightVisionCommand(mock(Plugin::class.java), CoroutineScopeCommandTaskExecutor(this))
-            command.removeNightVision = { }
-            var enabled = false
-            command.enableNightVision = { enabled = true }
+    fun `night vision command enables the effect when requested`() = runTest {
+        val player = mock(Player::class.java)
+        val command = NightVisionCommand(mock(Plugin::class.java), CoroutineScopeCommandTaskExecutor(this))
+        command.removeNightVision = { }
+        var enabled = false
+        command.enableNightVision = { enabled = true }
 
-            dispatch(command, "nv on", player, BuildingPermissions.NIGHT_VISION)
+        dispatch(command, "nv on", player, BuildingPermissions.NIGHT_VISION)
 
-            assertTrue(enabled)
-            verify(player).sendMessage(l10n.building.nightVisionToggledOn)
-        }
-
-    @Test
-    fun `night vision command toggles off when already active`() =
-        runTest {
-            val player = mock(Player::class.java)
-            val command = NightVisionCommand(mock(Plugin::class.java), CoroutineScopeCommandTaskExecutor(this))
-            command.hasNightVision = { true }
-            var enabled = false
-            command.removeNightVision = { }
-            command.enableNightVision = { enabled = true }
-
-            dispatch(command, "nv", player, BuildingPermissions.NIGHT_VISION)
-
-            assertFalse(enabled)
-            verify(player).sendMessage(l10n.building.nightVisionToggledOff)
-        }
+        assertTrue(enabled)
+        verify(player).sendMessage(l10n.building.nightVisionToggledOn)
+    }
 
     @Test
-    fun `item name command renames held item and broadcasts rename event`() =
-        runTest {
-            val player = mock(Player::class.java)
-            val item = mock(ItemStack::class.java)
-            val meta = mock(ItemMeta::class.java)
-            val inventory = mock(PlayerInventory::class.java)
-            val broadcaster = mock(SpigotEventBroadcaster::class.java)
-            whenever(player.inventory).thenReturn(inventory)
-            whenever(inventory.itemInMainHand).thenReturn(item)
-            whenever(item.type).thenReturn(Material.STICK)
-            whenever(item.itemMeta).thenReturn(meta)
+    fun `night vision command toggles off when already active`() = runTest {
+        val player = mock(Player::class.java)
+        val command = NightVisionCommand(mock(Plugin::class.java), CoroutineScopeCommandTaskExecutor(this))
+        command.hasNightVision = { true }
+        var enabled = false
+        command.removeNightVision = { }
+        command.enableNightVision = { enabled = true }
 
-            val command =
-                ItemNameCommand(
-                    mock(Plugin::class.java),
-                    broadcaster,
-                    CoroutineScopeCommandTaskExecutor(this),
-                )
-            dispatch(command, "itemname &aCustom name", player, BuildingPermissions.ITEM_RENAME)
+        dispatch(command, "nv", player, BuildingPermissions.NIGHT_VISION)
 
-            val name = Component.text("Custom name", NamedTextColor.GREEN)
-            verify(meta).displayName(name)
-            verify(item).itemMeta = meta
-            verify(broadcaster).broadcast(
-                argThat { this is ItemRenamedEvent && displayName == name && this.item == item && this.player == player },
+        assertFalse(enabled)
+        verify(player).sendMessage(l10n.building.nightVisionToggledOff)
+    }
+
+    @Test
+    fun `item name command renames held item and broadcasts rename event`() = runTest {
+        val player = mock(Player::class.java)
+        val item = mock(ItemStack::class.java)
+        val meta = mock(ItemMeta::class.java)
+        val inventory = mock(PlayerInventory::class.java)
+        val broadcaster = mock(SpigotEventBroadcaster::class.java)
+        whenever(player.inventory).thenReturn(inventory)
+        whenever(inventory.itemInMainHand).thenReturn(item)
+        whenever(item.type).thenReturn(Material.STICK)
+        whenever(item.itemMeta).thenReturn(meta)
+
+        val command =
+            ItemNameCommand(
+                mock(Plugin::class.java),
+                broadcaster,
+                CoroutineScopeCommandTaskExecutor(this),
             )
-        }
+        dispatch(command, "itemname &aCustom name", player, BuildingPermissions.ITEM_RENAME)
+
+        val name = Component.text("Custom name", NamedTextColor.GREEN)
+        verify(meta).displayName(name)
+        verify(item).itemMeta = meta
+        verify(broadcaster).broadcast(
+            argThat { this is ItemRenamedEvent && displayName == name && this.item == item && this.player == player },
+        )
+    }
 
     @Test
     fun `item name command does nothing without an item in hand`() = runTest {

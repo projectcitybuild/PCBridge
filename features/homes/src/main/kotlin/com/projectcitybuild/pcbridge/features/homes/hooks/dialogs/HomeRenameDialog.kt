@@ -53,26 +53,24 @@ class HomeRenameDialog {
             )
         }
 
-        private fun newNameInput(newName: String?) =
-            DialogInput.text(
-                newNameKey,
-                l10n.dialogs.newNameInputLabel,
-            )
-                .initial(newName ?: "")
-                .build()
+        private fun newNameInput(newName: String?) = DialogInput.text(
+            newNameKey,
+            l10n.dialogs.newNameInputLabel,
+        )
+            .initial(newName ?: "")
+            .build()
 
-        private fun idInput(id: String) =
-            DialogInput.singleOption(
-                idKey,
-                l10n.homes.homeIdInputLabel,
-                listOf(
-                    SingleOptionDialogInput.OptionEntry.create(
-                        id,
-                        Component.text(id),
-                        true,
-                    ),
+        private fun idInput(id: String) = DialogInput.singleOption(
+            idKey,
+            l10n.homes.homeIdInputLabel,
+            listOf(
+                SingleOptionDialogInput.OptionEntry.create(
+                    id,
+                    Component.text(id),
+                    true,
                 ),
-            ).build()
+            ),
+        ).build()
 
         private val verifyButton get() =
             ActionButton.create(

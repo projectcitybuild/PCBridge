@@ -38,7 +38,8 @@ class HomeListCommand(
             homeRepository.all(
                 playerUUID = player.uniqueId,
                 page = pageNumber,
-                size = remoteConfig.latest.config.warps.itemsPerPage, // TODO: make separate entry?
+                // TODO: make separate entry?
+                size = remoteConfig.latest.config.warps.itemsPerPage,
             )
 
         if (homes.data.isEmpty()) {

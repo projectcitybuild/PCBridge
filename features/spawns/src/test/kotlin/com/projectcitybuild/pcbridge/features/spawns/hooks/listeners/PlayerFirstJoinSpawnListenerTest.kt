@@ -20,42 +20,40 @@ class PlayerFirstJoinSpawnListenerTest {
     private val listener = PlayerFirstJoinSpawnListener(playerTeleporter, spawnRepository)
 
     @Test
-    fun `does not move returning players to spawn`() =
-        runTest {
-            val player = mock(Player::class.java)
-            whenever(player.hasPlayedBefore()).thenReturn(true)
-            val event = mock(PlayerJoinEvent::class.java)
-            whenever(event.player).thenReturn(player)
+    fun `does not move returning players to spawn`() = runTest {
+        val player = mock(Player::class.java)
+        whenever(player.hasPlayedBefore()).thenReturn(true)
+        val event = mock(PlayerJoinEvent::class.java)
+        whenever(event.player).thenReturn(player)
 
-            listener.onPlayerJoin(event)
+        listener.onPlayerJoin(event)
 
-            verify(playerTeleporter, never()).move(
-                org.mockito.kotlin.any(),
-                org.mockito.kotlin.any(),
-                org.mockito.kotlin.any(),
-                org.mockito.kotlin.any(),
-            )
-        }
+        verify(playerTeleporter, never()).move(
+            org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(),
+        )
+    }
 
     @Test
-    fun `teleports a first-time player to the saved spawn`() =
-        runTest {
-            val player = mock(Player::class.java)
-            val world = mock(World::class.java)
-            val spawn = Location(world, 10.0, 64.0, -5.0)
-            whenever(player.hasPlayedBefore()).thenReturn(false)
-            whenever(player.location).thenReturn(Location(world, 0.0, 64.0, 0.0))
-            val event = mock(PlayerJoinEvent::class.java)
-            whenever(event.player).thenReturn(player)
-            whenever(spawnRepository.get(world)).thenReturn(spawn)
+    fun `teleports a first-time player to the saved spawn`() = runTest {
+        val player = mock(Player::class.java)
+        val world = mock(World::class.java)
+        val spawn = Location(world, 10.0, 64.0, -5.0)
+        whenever(player.hasPlayedBefore()).thenReturn(false)
+        whenever(player.location).thenReturn(Location(world, 0.0, 64.0, 0.0))
+        val event = mock(PlayerJoinEvent::class.java)
+        whenever(event.player).thenReturn(player)
+        whenever(spawnRepository.get(world)).thenReturn(spawn)
 
-            listener.onPlayerJoin(event)
+        listener.onPlayerJoin(event)
 
-            verify(playerTeleporter).move(
-                player,
-                spawn,
-                PlayerTeleportEvent.TeleportCause.COMMAND,
-                PlayerTeleporter.TeleportOptions(),
-            )
-        }
+        verify(playerTeleporter).move(
+            player,
+            spawn,
+            PlayerTeleportEvent.TeleportCause.COMMAND,
+            PlayerTeleporter.TeleportOptions(),
+        )
+    }
 }

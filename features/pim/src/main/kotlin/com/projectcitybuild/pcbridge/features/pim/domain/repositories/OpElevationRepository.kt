@@ -10,10 +10,9 @@ class OpElevationRepository(
     private val opElevateHttpService: OpElevateHttpService,
     private val session: SessionStore,
 ) {
-    fun get(playerUUID: UUID): OpElevation? =
-        session.state.players[playerUUID]
-            ?.syncedValue
-            ?.opElevation
+    fun get(playerUUID: UUID): OpElevation? = session.state.players[playerUUID]
+        ?.syncedValue
+        ?.opElevation
 
     suspend fun grant(
         playerUUID: UUID,

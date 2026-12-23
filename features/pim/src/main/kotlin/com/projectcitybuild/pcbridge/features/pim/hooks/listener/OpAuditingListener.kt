@@ -41,16 +41,15 @@ class OpAuditingListener(
     }
 }
 
-private fun CommandSender.actor() =
-    when (this) {
-        is RemoteConsoleCommandSender -> OpAuditRepository.Actor.Rcon
-        is ConsoleCommandSender -> OpAuditRepository.Actor.Console
-        is BlockCommandSender ->
-            OpAuditRepository.Actor.CommandBlock(
-                blockMeta =
-                    gson().serializer().toJson(
-                        SerializableLocation.fromLocation(block.location, block.world),
-                    ),
-            )
-        else -> OpAuditRepository.Actor.Unknown
-    }
+private fun CommandSender.actor() = when (this) {
+    is RemoteConsoleCommandSender -> OpAuditRepository.Actor.Rcon
+    is ConsoleCommandSender -> OpAuditRepository.Actor.Console
+    is BlockCommandSender ->
+        OpAuditRepository.Actor.CommandBlock(
+            blockMeta =
+                gson().serializer().toJson(
+                    SerializableLocation.fromLocation(block.location, block.world),
+                ),
+        )
+    else -> OpAuditRepository.Actor.Unknown
+}

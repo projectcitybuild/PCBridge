@@ -11,5 +11,5 @@ data class PlayerDbResponse<T>(
 
 @Serializable
 data class PlayerDbResponsePlayer<T>(
-    val player: T
+    val player: T,
 )

@@ -19,53 +19,51 @@ class InvisFrameListener(
     private val namespacedKey = spigotNamespace.get(InvisFrameKey)
 
     @EventHandler(ignoreCancelled = true)
-    fun onPlayerItemFrameChangeEvent(event: PlayerItemFrameChangeEvent) =
-        event.tracedSync(buildingTracer, this::class.java) {
-            val frame = event.itemFrame
-            if (!isInvisFrame(frame)) return@tracedSync
+    fun onPlayerItemFrameChangeEvent(event: PlayerItemFrameChangeEvent) = event.tracedSync(buildingTracer, this::class.java) {
+        val frame = event.itemFrame
+        if (!isInvisFrame(frame)) return@tracedSync
 
-            when (event.action) {
-                PlayerItemFrameChangeEvent.ItemFrameChangeAction.PLACE -> {
-                    frame.isVisible = false
-                    frame.isGlowing = frame is GlowItemFrame
-                }
-                PlayerItemFrameChangeEvent.ItemFrameChangeAction.REMOVE -> {
-                    frame.isVisible = true
-                    frame.isGlowing = false
-                }
-                PlayerItemFrameChangeEvent.ItemFrameChangeAction.ROTATE -> {
-                    val player = event.player
+        when (event.action) {
+            PlayerItemFrameChangeEvent.ItemFrameChangeAction.PLACE -> {
+                frame.isVisible = false
+                frame.isGlowing = frame is GlowItemFrame
+            }
+            PlayerItemFrameChangeEvent.ItemFrameChangeAction.REMOVE -> {
+                frame.isVisible = true
+                frame.isGlowing = false
+            }
+            PlayerItemFrameChangeEvent.ItemFrameChangeAction.ROTATE -> {
+                val player = event.player
 
-                    // Allow rotation
-                    if (player.isSneaking) return@tracedSync
+                // Allow rotation
+                if (player.isSneaking) return@tracedSync
 
-                    // Allow interacting with containers behind frames
-                    val attachedFace = frame.attachedFace
-                    val mount = frame.location.block.getRelative(attachedFace)
-                    val state = mount.state
-                    if (state is Container) {
-                        event.isCancelled = true
-                        player.openInventory(state.inventory)
-                    }
+                // Allow interacting with containers behind frames
+                val attachedFace = frame.attachedFace
+                val mount = frame.location.block.getRelative(attachedFace)
+                val state = mount.state
+                if (state is Container) {
+                    event.isCancelled = true
+                    player.openInventory(state.inventory)
                 }
             }
         }
+    }
 
     @EventHandler(ignoreCancelled = true)
-    fun onHangingPlaceEvent(event: HangingPlaceEvent) =
-        event.tracedSync(buildingTracer, this::class.java) {
-            val itemStack =
-                event.itemStack
-                    ?: return@tracedSync
+    fun onHangingPlaceEvent(event: HangingPlaceEvent) = event.tracedSync(buildingTracer, this::class.java) {
+        val itemStack =
+            event.itemStack
+                ?: return@tracedSync
 
-            if (isInvisFrame(itemStack)) {
-                event.entity.persistentDataContainer.set(
-                    namespacedKey,
-                    PersistentDataType.BOOLEAN,
-                    true,
-                )
-            }
+        if (isInvisFrame(itemStack)) {
+            event.entity.persistentDataContainer.set(
+                namespacedKey,
+                PersistentDataType.BOOLEAN,
+                true,
+            )
         }
+    }
 
     private fun isInvisFrame(holder: PersistentDataViewHolder): Boolean {
         return holder.persistentDataContainer.getOrDefault(

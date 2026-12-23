@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.platform.paper.commands.extensions
 
-import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.l10n.checkNotNullLocalized
+import com.projectcitybuild.pcbridge.core.l10n.l10n
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import org.bukkit.entity.Player
 

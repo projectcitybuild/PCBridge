@@ -54,131 +54,123 @@ class WarpCommandHandlersTest {
     }
 
     @Test
-    fun `WarpCreateCommand creates a warp and broadcasts the create event`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val location = playerLocation()
-            whenever(repository.create("Market", location)).thenReturn(warp(name = "Market"))
-            val broadcaster = mock(SpigotEventBroadcaster::class.java)
+    fun `WarpCreateCommand creates a warp and broadcasts the create event`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val location = playerLocation()
+        whenever(repository.create("Market", location)).thenReturn(warp(name = "Market"))
+        val broadcaster = mock(SpigotEventBroadcaster::class.java)
 
-            runCommand(this, warpsCommand(executor, broadcaster = broadcaster), "warps create Market")
+        runCommand(this, warpsCommand(executor, broadcaster = broadcaster), "warps create Market")
 
-            verify(repository).create("Market", location)
-            verify(broadcaster).broadcast(any<WarpCreateEvent>())
-            verify(player).sendMessage(l10n.warps.warpCreated("Market"))
-        }
-
-    @Test
-    fun `WarpDeleteCommand deletes the warp and broadcasts the delete event`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val broadcaster = mock(SpigotEventBroadcaster::class.java)
-
-            runCommand(this, warpsCommand(executor, broadcaster = broadcaster), "warps delete Market")
-
-            verify(repository).delete("Market")
-            verify(broadcaster).broadcast(any<WarpDeleteEvent>())
-            verify(player).sendMessage(l10n.warps.warpDeleted("Market"))
-        }
+        verify(repository).create("Market", location)
+        verify(broadcaster).broadcast(any<WarpCreateEvent>())
+        verify(player).sendMessage(l10n.warps.warpCreated("Market"))
+    }
 
     @Test
-    fun `WarpListCommand fetches the configured page and reports a missing page`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.all(4, 15)).thenReturn(PaginatedList(emptyList(), 4, 15, 0, 0))
+    fun `WarpDeleteCommand deletes the warp and broadcasts the delete event`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val broadcaster = mock(SpigotEventBroadcaster::class.java)
 
-            runCommand(this, warpsCommand(executor), "warps list 4")
+        runCommand(this, warpsCommand(executor, broadcaster = broadcaster), "warps delete Market")
 
-            verify(repository).all(4, 15)
-            verify(player).sendMessage(l10n.pagination.errorPageNotFound)
-        }
-
-    @Test
-    fun `WarpMoveCommand updates the named warp to the player's current location`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val location = playerLocation()
-
-            runCommand(this, warpsCommand(executor), "warps move Market")
-
-            verify(repository).move("Market", location)
-            verify(player).sendMessage(l10n.warps.warpMoved("Market"))
-        }
+        verify(repository).delete("Market")
+        verify(broadcaster).broadcast(any<WarpDeleteEvent>())
+        verify(player).sendMessage(l10n.warps.warpDeleted("Market"))
+    }
 
     @Test
-    fun `WarpRenameCommand opens the rename dialog for the named warp`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.get("Market")).thenReturn(warp(name = "Market"))
-            val renameCommand = WarpRenameCommand(plugin, WarpNameSuggester(repository), repository, executor)
-            var dialogBuiltFor: Pair<Int, String>? = null
-            renameCommand.showRenameDialog = { _, warpId, warpName ->
-                dialogBuiltFor = warpId to warpName
-            }
+    fun `WarpListCommand fetches the configured page and reports a missing page`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(repository.all(4, 15)).thenReturn(PaginatedList(emptyList(), 4, 15, 0, 0))
 
-            runCommand(
-                this,
-                warpsCommand(executor, renameCommand = renameCommand),
-                "warps rename Market",
-            )
+        runCommand(this, warpsCommand(executor), "warps list 4")
 
-            assertEquals(17 to "Market", dialogBuiltFor)
-        }
+        verify(repository).all(4, 15)
+        verify(player).sendMessage(l10n.pagination.errorPageNotFound)
+    }
 
     @Test
-    fun `WarpCommand teleports the player to the warp coordinates`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val server = mock(Server::class.java)
-            val world = mock(World::class.java)
-            val teleporter = mock(PlayerTeleporter::class.java)
-            whenever(repository.get("Market")).thenReturn(warp(name = "Market"))
-            whenever(server.getWorld("world")).thenReturn(world)
+    fun `WarpMoveCommand updates the named warp to the player's current location`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val location = playerLocation()
 
-            runCommand(
-                this,
-                WarpCommand(plugin, mock(), repository, server, teleporter, executor),
-                "warp Market",
-            )
+        runCommand(this, warpsCommand(executor), "warps move Market")
 
-            verify(teleporter).move(
-                eq(player),
-                eq(Location(world, 10.0, 70.0, -5.0, 45f, 15f)),
-                eq(PlayerTeleportEvent.TeleportCause.COMMAND),
-                eq(PlayerTeleporter.TeleportOptions()),
-            )
-            verify(player).sendMessage(l10n.teleportation.teleportedToName("Market"))
-        }
+        verify(repository).move("Market", location)
+        verify(player).sendMessage(l10n.warps.warpMoved("Market"))
+    }
 
     @Test
-    fun `WarpCommand does not teleport when the destination world is missing`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            val server = mock(Server::class.java)
-            val teleporter = mock(PlayerTeleporter::class.java)
-            whenever(repository.get("Market")).thenReturn(warp(name = "Market"))
-
-            runCommand(
-                this,
-                WarpCommand(plugin, mock(), repository, server, teleporter, executor),
-                "warp Market",
-            )
-
-            verify(teleporter, never()).move(any(), any(), any(), any())
+    fun `WarpRenameCommand opens the rename dialog for the named warp`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(repository.get("Market")).thenReturn(warp(name = "Market"))
+        val renameCommand = WarpRenameCommand(plugin, WarpNameSuggester(repository), repository, executor)
+        var dialogBuiltFor: Pair<Int, String>? = null
+        renameCommand.showRenameDialog = { _, warpId, warpName ->
+            dialogBuiltFor = warpId to warpName
         }
+
+        runCommand(
+            this,
+            warpsCommand(executor, renameCommand = renameCommand),
+            "warps rename Market",
+        )
+
+        assertEquals(17 to "Market", dialogBuiltFor)
+    }
 
     @Test
-    fun `warps without a subcommand lists the first page`() =
-        runTest {
-            val executor = CoroutineScopeCommandTaskExecutor(this)
-            whenever(repository.all(1, 15)).thenReturn(PaginatedList(emptyList(), 1, 15, 0, 0))
-            val command = warpsCommand(executor)
+    fun `WarpCommand teleports the player to the warp coordinates`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val server = mock(Server::class.java)
+        val world = mock(World::class.java)
+        val teleporter = mock(PlayerTeleporter::class.java)
+        whenever(repository.get("Market")).thenReturn(warp(name = "Market"))
+        whenever(server.getWorld("world")).thenReturn(world)
 
-            runCommand(this, command, "warps")
+        runCommand(
+            this,
+            WarpCommand(plugin, mock(), repository, server, teleporter, executor),
+            "warp Market",
+        )
 
-            verify(repository).all(1, 15)
-            verify(player).sendMessage(l10n.warps.noWarpsFound)
-        }
+        verify(teleporter).move(
+            eq(player),
+            eq(Location(world, 10.0, 70.0, -5.0, 45f, 15f)),
+            eq(PlayerTeleportEvent.TeleportCause.COMMAND),
+            eq(PlayerTeleporter.TeleportOptions()),
+        )
+        verify(player).sendMessage(l10n.teleportation.teleportedToName("Market"))
+    }
+
+    @Test
+    fun `WarpCommand does not teleport when the destination world is missing`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        val server = mock(Server::class.java)
+        val teleporter = mock(PlayerTeleporter::class.java)
+        whenever(repository.get("Market")).thenReturn(warp(name = "Market"))
+
+        runCommand(
+            this,
+            WarpCommand(plugin, mock(), repository, server, teleporter, executor),
+            "warp Market",
+        )
+
+        verify(teleporter, never()).move(any(), any(), any(), any())
+    }
+
+    @Test
+    fun `warps without a subcommand lists the first page`() = runTest {
+        val executor = CoroutineScopeCommandTaskExecutor(this)
+        whenever(repository.all(1, 15)).thenReturn(PaginatedList(emptyList(), 1, 15, 0, 0))
+        val command = warpsCommand(executor)
+
+        runCommand(this, command, "warps")
+
+        verify(repository).all(1, 15)
+        verify(player).sendMessage(l10n.warps.noWarpsFound)
+    }
 
     @Test
     fun `players who can only teleport cannot manage warps`() = runTest {

@@ -34,7 +34,10 @@ class WorldBorderRepository(
         CachedBorder(border)
     }.border
 
-    suspend fun set(world: World, border: WorldBorder) {
+    suspend fun set(
+        world: World,
+        border: WorldBorder,
+    ) {
         fileStorage.write(world.borderMetaFile(), border.toSerializableWorldBorder())
         cache[world.uid] = CachedBorder(border)
     }

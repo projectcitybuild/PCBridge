@@ -19,22 +19,21 @@ class AnnounceQuitListener(
     private val time: LocalizedTime,
 ) : Listener {
     @EventHandler(priority = EventPriority.NORMAL)
-    fun onPlayerQuit(event: PlayerQuitEvent) =
-        event.tracedSync(onboardingTracer, this::class.java) {
-            val playerState = session.state.players[event.player.uniqueId]
-            val sessionSeconds = playerState?.sessionSeconds(time) ?: 0
-            val timeOnline = sessionTime(sessionSeconds)
+    fun onPlayerQuit(event: PlayerQuitEvent) = event.tracedSync(onboardingTracer, this::class.java) {
+        val playerState = session.state.players[event.player.uniqueId]
+        val sessionSeconds = playerState?.sessionSeconds(time) ?: 0
+        val timeOnline = sessionTime(sessionSeconds)
 
-            val leaveMessage = remoteConfig.latest.config.messages.leave
+        val leaveMessage = remoteConfig.latest.config.messages.leave
 
-            event.quitMessage(
-                MiniMessage.miniMessage().deserialize(
-                    leaveMessage,
-                    Placeholder.component("name", Component.text(event.player.name)),
-                    Placeholder.component("time_online", Component.text(timeOnline)),
-                ),
-            )
-        }
+        event.quitMessage(
+            MiniMessage.miniMessage().deserialize(
+                leaveMessage,
+                Placeholder.component("name", Component.text(event.player.name)),
+                Placeholder.component("time_online", Component.text(timeOnline)),
+            ),
+        )
+    }
 
     private fun sessionTime(seconds: Long): String {
         return when {

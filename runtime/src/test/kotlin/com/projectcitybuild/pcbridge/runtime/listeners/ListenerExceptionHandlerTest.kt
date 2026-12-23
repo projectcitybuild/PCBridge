@@ -6,9 +6,9 @@ import com.projectcitybuild.pcbridge.core.observability.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.bukkit.event.Event
-import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.mock
@@ -25,52 +25,50 @@ class ListenerExceptionHandlerTest {
     }
 
     @Test
-    fun `suspending listener boundary reports and consumes selected failures`() =
-        runBlocking {
-            val sentry = mock<SentryProvider>()
-            val event = mock<Event>()
-            val failure = IllegalStateException("listener failed")
-            val errorTracker = ErrorTracker(sentry)
-            var recovered = false
+    fun `suspending listener boundary reports and consumes selected failures`() = runBlocking {
+        val sentry = mock<SentryProvider>()
+        val event = mock<Event>()
+        val failure = IllegalStateException("listener failed")
+        val errorTracker = ErrorTracker(sentry)
+        var recovered = false
 
-            event.runListenerSafely(
-                errorTracker,
-                "Listener failed",
-                onFailure = { recovered = true },
-            ) {
-                throw failure
-            }
-
-            assertTrue(recovered)
-            verify(sentry).report(failure)
+        event.runListenerSafely(
+            errorTracker,
+            "Listener failed",
+            onFailure = { recovered = true },
+        ) {
+            throw failure
         }
+
+        assertTrue(recovered)
+        verify(sentry).report(failure)
+    }
 
     @Test
-    fun `suspending listener boundary propagates cancellation without reporting`() =
-        runBlocking {
-            val sentry = mock<SentryProvider>()
-            val event = mock<Event>()
-            val cancellation = CancellationException("cancelled")
-            val errorTracker = ErrorTracker(sentry)
-            var recovered = false
+    fun `suspending listener boundary propagates cancellation without reporting`() = runBlocking {
+        val sentry = mock<SentryProvider>()
+        val event = mock<Event>()
+        val cancellation = CancellationException("cancelled")
+        val errorTracker = ErrorTracker(sentry)
+        var recovered = false
 
-            val thrown =
-                assertThrows<CancellationException> {
-                    runBlocking {
-                        event.runListenerSafely(
-                            errorTracker,
-                            "Listener failed",
-                            onFailure = { recovered = true },
-                        ) {
-                            throw cancellation
-                        }
+        val thrown =
+            assertThrows<CancellationException> {
+                runBlocking {
+                    event.runListenerSafely(
+                        errorTracker,
+                        "Listener failed",
+                        onFailure = { recovered = true },
+                    ) {
+                        throw cancellation
                     }
                 }
+            }
 
-            assertSame(cancellation, thrown)
-            assertTrue(!recovered)
-            verify(sentry, never()).report(cancellation)
-        }
+        assertSame(cancellation, thrown)
+        assertTrue(!recovered)
+        verify(sentry, never()).report(cancellation)
+    }
 
     @Test
     fun `synchronous listener boundary reports and consumes selected failures`() {

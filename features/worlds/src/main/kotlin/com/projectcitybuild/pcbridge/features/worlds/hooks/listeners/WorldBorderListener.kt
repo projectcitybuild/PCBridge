@@ -5,7 +5,6 @@ import com.projectcitybuild.pcbridge.features.worlds.domain.repositories.WorldBo
 import com.projectcitybuild.pcbridge.features.worlds.domain.services.WorldBorderGeometry
 import com.projectcitybuild.pcbridge.features.worlds.domain.services.WorldBorderService
 import org.bukkit.Location
-import org.bukkit.World
 import org.bukkit.block.Block
 import org.bukkit.entity.LivingEntity
 import org.bukkit.entity.Player

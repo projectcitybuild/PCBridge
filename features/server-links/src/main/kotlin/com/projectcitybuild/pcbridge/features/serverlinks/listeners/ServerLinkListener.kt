@@ -10,7 +10,7 @@ import java.net.URI
 
 class ServerLinkListener(
     private val remoteConfig: RemoteConfig,
-): Listener {
+) : Listener {
     @EventHandler
     fun oPlayerLinkSend(event: PlayerLinksSendEvent) {
         val config = remoteConfig.latest.config

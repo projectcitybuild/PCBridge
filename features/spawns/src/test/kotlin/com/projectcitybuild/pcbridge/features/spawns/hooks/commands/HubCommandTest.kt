@@ -32,80 +32,76 @@ class HubCommandTest {
     private val playerTeleporter = mock(PlayerTeleporter::class.java)
 
     @Test
-    fun `reports when the hub is not configured`() =
-        runTest {
-            val source = setUpPlayerSource()
-            whenever(remoteConfig.latest).thenReturn(
-                RemoteConfigVersion(version = 1, config = RemoteConfigKeyValues()),
-            )
-            val command = command(this)
-
-            execute(command, "hub", source)
-            advanceUntilIdle()
-
-            verify(player).sendMessage(l10n.spawns.errorHubNotSet)
-            verify(
-                playerTeleporter,
-                never(),
-            ).move(
-                org.mockito.kotlin.any(),
-                org.mockito.kotlin.any(),
-                org.mockito.kotlin.any(),
-                org.mockito.kotlin.any(),
-            )
-        }
-
-    @Test
-    fun `reports when the configured hub world is unavailable`() =
-        runTest {
-            val source = setUpPlayerSource()
-            val worldId = UUID.randomUUID()
-            whenever(remoteConfig.latest).thenReturn(configuredHub(worldId))
-            whenever(server.getWorld(worldId)).thenReturn(null)
-            val command = command(this)
-
-            execute(command, "hub", source)
-            advanceUntilIdle()
-
-            verify(player).sendMessage(l10n.spawns.errorHubWorldNotFound)
-            verify(playerTeleporter, never()).move(
-                org.mockito.kotlin.any(),
-                org.mockito.kotlin.any(),
-                org.mockito.kotlin.any(),
-                org.mockito.kotlin.any(),
-            )
-        }
-
-    @Test
-    fun `teleports the player to the configured hub`() =
-        runTest {
-            val source = setUpPlayerSource()
-            val worldId = UUID.randomUUID()
-            val world = mock(World::class.java)
-            whenever(remoteConfig.latest).thenReturn(configuredHub(worldId))
-            whenever(server.getWorld(worldId)).thenReturn(world)
-            val command = command(this)
-
-            execute(command, "hub", source)
-            advanceUntilIdle()
-
-            verify(playerTeleporter).move(
-                player,
-                Location(world, 10.5, 70.0, -3.5, 90f, 15f),
-                PlayerTeleportEvent.TeleportCause.COMMAND,
-                PlayerTeleporter.TeleportOptions(),
-            )
-            verify(player).sendMessage(l10n.spawns.teleportedToHub)
-        }
-
-    private fun command(scope: CoroutineScope) =
-        HubCommand(
-            plugin = mock(Plugin::class.java),
-            server = server,
-            remoteConfig = remoteConfig,
-            playerTeleporter = playerTeleporter,
-            commandTaskExecutor = CoroutineScopeCommandTaskExecutor(scope),
+    fun `reports when the hub is not configured`() = runTest {
+        val source = setUpPlayerSource()
+        whenever(remoteConfig.latest).thenReturn(
+            RemoteConfigVersion(version = 1, config = RemoteConfigKeyValues()),
         )
+        val command = command(this)
+
+        execute(command, "hub", source)
+        advanceUntilIdle()
+
+        verify(player).sendMessage(l10n.spawns.errorHubNotSet)
+        verify(
+            playerTeleporter,
+            never(),
+        ).move(
+            org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(),
+        )
+    }
+
+    @Test
+    fun `reports when the configured hub world is unavailable`() = runTest {
+        val source = setUpPlayerSource()
+        val worldId = UUID.randomUUID()
+        whenever(remoteConfig.latest).thenReturn(configuredHub(worldId))
+        whenever(server.getWorld(worldId)).thenReturn(null)
+        val command = command(this)
+
+        execute(command, "hub", source)
+        advanceUntilIdle()
+
+        verify(player).sendMessage(l10n.spawns.errorHubWorldNotFound)
+        verify(playerTeleporter, never()).move(
+            org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(),
+        )
+    }
+
+    @Test
+    fun `teleports the player to the configured hub`() = runTest {
+        val source = setUpPlayerSource()
+        val worldId = UUID.randomUUID()
+        val world = mock(World::class.java)
+        whenever(remoteConfig.latest).thenReturn(configuredHub(worldId))
+        whenever(server.getWorld(worldId)).thenReturn(world)
+        val command = command(this)
+
+        execute(command, "hub", source)
+        advanceUntilIdle()
+
+        verify(playerTeleporter).move(
+            player,
+            Location(world, 10.5, 70.0, -3.5, 90f, 15f),
+            PlayerTeleportEvent.TeleportCause.COMMAND,
+            PlayerTeleporter.TeleportOptions(),
+        )
+        verify(player).sendMessage(l10n.spawns.teleportedToHub)
+    }
+
+    private fun command(scope: CoroutineScope) = HubCommand(
+        plugin = mock(Plugin::class.java),
+        server = server,
+        remoteConfig = remoteConfig,
+        playerTeleporter = playerTeleporter,
+        commandTaskExecutor = CoroutineScopeCommandTaskExecutor(scope),
+    )
 
     private fun setUpPlayerSource(): CommandSourceStack {
         val source = mock(CommandSourceStack::class.java)
@@ -123,20 +119,19 @@ class HubCommandTest {
         dispatcher.execute(input, source)
     }
 
-    private fun configuredHub(worldId: UUID) =
-        RemoteConfigVersion(
-            version = 1,
-            config =
-                RemoteConfigKeyValues(
-                    hub =
-                        RemoteConfigKeyValues.Hub(
-                            worldId = worldId.toString(),
-                            x = 10.5,
-                            y = 70.0,
-                            z = -3.5,
-                            yaw = 90f,
-                            pitch = 15f,
-                        ),
-                ),
-        )
+    private fun configuredHub(worldId: UUID) = RemoteConfigVersion(
+        version = 1,
+        config =
+            RemoteConfigKeyValues(
+                hub =
+                    RemoteConfigKeyValues.Hub(
+                        worldId = worldId.toString(),
+                        x = 10.5,
+                        y = 70.0,
+                        z = -3.5,
+                        yaw = 90f,
+                        pitch = 15f,
+                    ),
+            ),
+    )
 }

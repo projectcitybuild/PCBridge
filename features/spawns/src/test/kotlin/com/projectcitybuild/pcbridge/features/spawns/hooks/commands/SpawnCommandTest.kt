@@ -26,35 +26,33 @@ class SpawnCommandTest {
     private val playerTeleporter = mock(PlayerTeleporter::class.java)
 
     @Test
-    fun `teleports player to the spawn saved for their current world`() =
-        runTest {
-            val source = setUpPlayerSource()
-            val world = mock(World::class.java)
-            val currentLocation = Location(world, 1.0, 64.0, 2.0)
-            val spawn = Location(world, 10.0, 70.0, 20.0)
-            whenever(player.location).thenReturn(currentLocation)
-            whenever(player.name).thenReturn("player")
-            whenever(spawnRepository.get(world)).thenReturn(spawn)
-            val command = command(this)
+    fun `teleports player to the spawn saved for their current world`() = runTest {
+        val source = setUpPlayerSource()
+        val world = mock(World::class.java)
+        val currentLocation = Location(world, 1.0, 64.0, 2.0)
+        val spawn = Location(world, 10.0, 70.0, 20.0)
+        whenever(player.location).thenReturn(currentLocation)
+        whenever(player.name).thenReturn("player")
+        whenever(spawnRepository.get(world)).thenReturn(spawn)
+        val command = command(this)
 
-            execute(command, "spawn", source)
-            advanceUntilIdle()
+        execute(command, "spawn", source)
+        advanceUntilIdle()
 
-            verify(playerTeleporter).move(
-                player = player,
-                destination = spawn,
-                cause = PlayerTeleportEvent.TeleportCause.COMMAND,
-            )
-            verify(player).sendMessage(l10n.spawns.teleportedToSpawn)
-        }
-
-    private fun command(scope: CoroutineScope) =
-        SpawnCommand(
-            mock(Plugin::class.java),
-            spawnRepository,
-            playerTeleporter,
-            CoroutineScopeCommandTaskExecutor(scope),
+        verify(playerTeleporter).move(
+            player = player,
+            destination = spawn,
+            cause = PlayerTeleportEvent.TeleportCause.COMMAND,
         )
+        verify(player).sendMessage(l10n.spawns.teleportedToSpawn)
+    }
+
+    private fun command(scope: CoroutineScope) = SpawnCommand(
+        mock(Plugin::class.java),
+        spawnRepository,
+        playerTeleporter,
+        CoroutineScopeCommandTaskExecutor(scope),
+    )
 
     private fun setUpPlayerSource(): CommandSourceStack {
         val source = mock(CommandSourceStack::class.java)

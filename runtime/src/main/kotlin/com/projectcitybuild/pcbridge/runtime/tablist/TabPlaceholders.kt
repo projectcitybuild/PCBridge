@@ -31,25 +31,23 @@ class TabPlaceholders(
         playerPlaceholders.clear()
     }
 
-    fun sections(vararg placeholders: TabPlaceholder) =
-        placeholders.forEach { placeholder ->
-            logSync.trace { "Registering tab section placeholder: ${placeholder::class.simpleName}" }
+    fun sections(vararg placeholders: TabPlaceholder) = placeholders.forEach { placeholder ->
+        logSync.trace { "Registering tab section placeholder: ${placeholder::class.simpleName}" }
 
-            sectionPlaceholders.add(placeholder)
+        sectionPlaceholders.add(placeholder)
 
-            if (placeholder is UpdatableTabPlaceholder) {
-                listenerRegistry.register(placeholder)
-            }
+        if (placeholder is UpdatableTabPlaceholder) {
+            listenerRegistry.register(placeholder)
         }
+    }
 
-    fun players(vararg placeholders: TabPlaceholder) =
-        placeholders.forEach { placeholder ->
-            logSync.trace { "Registering tab player placeholder: ${placeholder::class.simpleName}" }
+    fun players(vararg placeholders: TabPlaceholder) = placeholders.forEach { placeholder ->
+        logSync.trace { "Registering tab player placeholder: ${placeholder::class.simpleName}" }
 
-            playerPlaceholders.add(placeholder)
+        playerPlaceholders.add(placeholder)
 
-            if (placeholder is UpdatableTabPlaceholder) {
-                listenerRegistry.register(placeholder)
-            }
+        if (placeholder is UpdatableTabPlaceholder) {
+            listenerRegistry.register(placeholder)
         }
+    }
 }

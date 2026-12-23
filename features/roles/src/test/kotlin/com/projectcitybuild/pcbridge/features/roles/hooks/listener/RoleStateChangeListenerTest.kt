@@ -128,16 +128,15 @@ class RoleStateChangeListenerTest {
         LocalDateTime.MIN,
     )
 
-    private fun role(name: String) =
-        PlayerRole(
-            id = name.hashCode(),
-            name = name,
-            minecraftName = name,
-            minecraftHoverText = null,
-            minecraftDisplayName = name,
-            roleType = "build",
-            displayPriority = 1,
-        )
+    private fun role(name: String) = PlayerRole(
+        id = name.hashCode(),
+        name = name,
+        minecraftName = name,
+        minecraftHoverText = null,
+        minecraftDisplayName = name,
+        roleType = "build",
+        displayPriority = 1,
+    )
 
     private fun roleWithoutMinecraftName() = role("non-minecraft").copy(minecraftName = null)
 }

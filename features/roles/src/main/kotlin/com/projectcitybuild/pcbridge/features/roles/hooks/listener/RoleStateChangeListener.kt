@@ -14,9 +14,7 @@ class RoleStateChangeListener(
     private val permissions: Permissions,
 ) : Listener {
     @EventHandler
-    fun onPlayerStateCreated(
-        event: PlayerStateCreatedEvent,
-    ) = event.tracedSync(rolesTracer, this::class.java) {
+    fun onPlayerStateCreated(event: PlayerStateCreatedEvent) = event.tracedSync(rolesTracer, this::class.java) {
         val synced = event.state.syncedValue
         if (synced != null) {
             update(event.playerUUID, roles = synced.roles)
@@ -24,9 +22,7 @@ class RoleStateChangeListener(
     }
 
     @EventHandler
-    fun onPlayerStateUpdated(
-        event: PlayerStateUpdatedEvent,
-    ) = event.tracedSync(rolesTracer, this::class.java) {
+    fun onPlayerStateUpdated(event: PlayerStateUpdatedEvent) = event.tracedSync(rolesTracer, this::class.java) {
         if (event.prevState?.syncedValue?.roles == event.state.syncedValue?.roles) {
             return@tracedSync
         }

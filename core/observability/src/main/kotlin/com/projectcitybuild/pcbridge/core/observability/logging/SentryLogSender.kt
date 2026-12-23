@@ -27,32 +27,30 @@ class SentryLogSender : EventSender {
     }
 }
 
-private fun LogEvent.toSentryAttributes() =
-    SentryAttributes.fromMap(mapOf()).apply {
-        val st = stackTrace
-        if (st != null) {
-            add(SentryAttribute.stringAttribute("stacktrace", st))
-        }
-        items.forEach { (key, value) ->
-            add(
-                when (value) {
-                    is String -> SentryAttribute.stringAttribute(key, value)
-                    is Boolean -> SentryAttribute.booleanAttribute(key, value)
-                    is Double -> SentryAttribute.doubleAttribute(key, value)
-                    is Int -> SentryAttribute.integerAttribute(key, value)
-                    else -> SentryAttribute.stringAttribute(key, value.toString())
-                },
-            )
-        }
+private fun LogEvent.toSentryAttributes() = SentryAttributes.fromMap(mapOf()).apply {
+    val st = stackTrace
+    if (st != null) {
+        add(SentryAttribute.stringAttribute("stacktrace", st))
     }
+    items.forEach { (key, value) ->
+        add(
+            when (value) {
+                is String -> SentryAttribute.stringAttribute(key, value)
+                is Boolean -> SentryAttribute.booleanAttribute(key, value)
+                is Double -> SentryAttribute.doubleAttribute(key, value)
+                is Int -> SentryAttribute.integerAttribute(key, value)
+                else -> SentryAttribute.stringAttribute(key, value.toString())
+            },
+        )
+    }
+}
 
-private fun Level.toSentryLevel(): SentryLogLevel? =
-    when (this) {
-        Level.TRACE -> SentryLogLevel.TRACE
-        Level.DEBUG -> SentryLogLevel.DEBUG
-        Level.INFO -> SentryLogLevel.INFO
-        Level.WARN -> SentryLogLevel.WARN
-        Level.ERROR -> SentryLogLevel.ERROR
-        Level.FATAL -> SentryLogLevel.FATAL
-        else -> null
-    }
+private fun Level.toSentryLevel(): SentryLogLevel? = when (this) {
+    Level.TRACE -> SentryLogLevel.TRACE
+    Level.DEBUG -> SentryLogLevel.DEBUG
+    Level.INFO -> SentryLogLevel.INFO
+    Level.WARN -> SentryLogLevel.WARN
+    Level.ERROR -> SentryLogLevel.ERROR
+    Level.FATAL -> SentryLogLevel.FATAL
+    else -> null
+}

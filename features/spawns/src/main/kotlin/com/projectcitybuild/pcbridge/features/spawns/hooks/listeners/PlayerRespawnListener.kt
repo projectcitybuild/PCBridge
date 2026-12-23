@@ -11,12 +11,11 @@ class PlayerRespawnListener(
     private val spawnRepository: SpawnRepository,
 ) : Listener {
     @EventHandler(ignoreCancelled = true)
-    suspend fun onPlayerRespawn(event: PlayerRespawnEvent) =
-        event.traced(spawnsTracer, this::class.java) {
-            if (event.isBedSpawn || event.isAnchorSpawn) return@traced
+    suspend fun onPlayerRespawn(event: PlayerRespawnEvent) = event.traced(spawnsTracer, this::class.java) {
+        if (event.isBedSpawn || event.isAnchorSpawn) return@traced
 
-            val world = event.respawnLocation.world
-            val spawn = spawnRepository.get(world)
-            event.respawnLocation = spawn
-        }
+        val world = event.respawnLocation.world
+        val spawn = spawnRepository.get(world)
+        event.respawnLocation = spawn
+    }
 }

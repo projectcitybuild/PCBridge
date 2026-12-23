@@ -26,7 +26,7 @@ class DateTimeSerializersTest {
 
         assertEquals(
             instant,
-            gson.fromJson(gson.toJson(instant), Instant::class.java)
+            gson.fromJson(gson.toJson(instant), Instant::class.java),
         )
         assertEquals(
             localDateTime,

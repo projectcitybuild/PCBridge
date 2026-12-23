@@ -17,20 +17,18 @@ class ConfigWebhookListenerTest {
     private val listener = ConfigWebhookListener(remoteConfig)
 
     @Test
-    fun `applies a remote config sync webhook`() =
-        runTest {
-            val config = RemoteConfigVersion(7, RemoteConfigKeyValues(motd = "updated"))
+    fun `applies a remote config sync webhook`() = runTest {
+        val config = RemoteConfigVersion(7, RemoteConfigKeyValues(motd = "updated"))
 
-            listener.onConfigUpdated(WebhookReceivedEvent(SyncRemoteConfig(config)))
+        listener.onConfigUpdated(WebhookReceivedEvent(SyncRemoteConfig(config)))
 
-            verify(remoteConfig).set(config)
-        }
+        verify(remoteConfig).set(config)
+    }
 
     @Test
-    fun `ignores unrelated webhooks`() =
-        runTest {
-            listener.onConfigUpdated(WebhookReceivedEvent(object : WebhookEvent {}))
+    fun `ignores unrelated webhooks`() = runTest {
+        listener.onConfigUpdated(WebhookReceivedEvent(object : WebhookEvent {}))
 
-            verify(remoteConfig, never()).set(org.mockito.kotlin.any(), org.mockito.kotlin.any())
-        }
+        verify(remoteConfig, never()).set(org.mockito.kotlin.any(), org.mockito.kotlin.any())
+    }
 }

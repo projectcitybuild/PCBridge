@@ -84,123 +84,115 @@ class DynmapIntegration(
     suspend fun onSpawnUpdate(event: SpawnUpdatedEvent) = event.traced(tracer, this::class.java) { updateSpawnMarkers() }
 
     @EventHandler
-    suspend fun onWorldBorderUpdated(event: WorldBorderUpdatedEvent) =
-        event.traced(tracer, this::class.java) { updateBorderMarkers() }
+    suspend fun onWorldBorderUpdated(event: WorldBorderUpdatedEvent) = event.traced(tracer, this::class.java) { updateBorderMarkers() }
 
     @EventHandler
-    suspend fun onWorldLoad(event: WorldLoadEvent) =
-        event.traced(tracer, this::class.java) { updateBorderMarkers() }
+    suspend fun onWorldLoad(event: WorldLoadEvent) = event.traced(tracer, this::class.java) { updateBorderMarkers() }
 
     @EventHandler
-    suspend fun onWorldUnload(event: WorldUnloadEvent) =
-        event.traced(tracer, this::class.java) { removeBorderMarker(event.world.uid) }
+    suspend fun onWorldUnload(event: WorldUnloadEvent) = event.traced(tracer, this::class.java) { removeBorderMarker(event.world.uid) }
 
     @EventHandler
-    suspend fun onRemoteConfigUpdated(event: RemoteConfigUpdatedEvent) =
-        event.traced(tracer, this::class.java) {
-            val prev = event.prev?.config
-            val next = event.next.config
+    suspend fun onRemoteConfigUpdated(event: RemoteConfigUpdatedEvent) = event.traced(tracer, this::class.java) {
+        val prev = event.prev?.config
+        val next = event.next.config
 
-            if (prev?.integrations?.dynmapWarpIconName != next.integrations.dynmapWarpIconName) {
-                updateWarpMarkers()
-            }
-            if (prev?.integrations?.dynmapSpawnIconName != next.integrations.dynmapSpawnIconName) {
-                updateSpawnMarkers()
-            }
+        if (prev?.integrations?.dynmapWarpIconName != next.integrations.dynmapWarpIconName) {
+            updateWarpMarkers()
         }
-
-    private suspend fun updateWarpMarkers() =
-        tracer.trace("updateWarpMarkers") {
-            val adapter = adapter
-            if (adapter == null) {
-                log.error { "Dynmap integration disabled but attempted to draw warp markers" }
-                return@trace
-            }
-            val config = remoteConfig.latest.config
-
-            try {
-                warpRepository.all().forEach { warp ->
-                    adapter.createMarker(
-                        id = "warp_${warp.id}",
-                        label = warp.name,
-                        world = warp.world,
-                        x = warp.x,
-                        y = warp.y,
-                        z = warp.z,
-                        iconName = config.integrations.dynmapWarpIconName,
-                        fallbackIconName = "building",
-                        setId = "pcbridge_warps",
-                        setLabel = "Warps",
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                log.error(e) { "Failed to draw warp markers" }
-            }
+        if (prev?.integrations?.dynmapSpawnIconName != next.integrations.dynmapSpawnIconName) {
+            updateSpawnMarkers()
         }
+    }
 
-    private suspend fun updateSpawnMarkers() =
-        tracer.trace("updateSpawnMarkers") {
-            val adapter = adapter
-            if (adapter == null) {
-                log.error { "Dynmap integration disabled but attempted to draw spawn markers" }
-                return@trace
-            }
-            val config = remoteConfig.latest.config
-
-            try {
-                spawnRepository.allLoaded().forEach { location ->
-                    adapter.createMarker(
-                        id = "spawn_${location.world.uid}",
-                        label = "Spawn",
-                        world = location.world.name,
-                        x = location.x,
-                        y = location.y,
-                        z = location.z,
-                        iconName = config.integrations.dynmapSpawnIconName,
-                        fallbackIconName = "world",
-                        setId = "pcbridge_spawns",
-                        setLabel = "Spawns",
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                log.error(e) { "Failed to draw spawn markers" }
-            }
+    private suspend fun updateWarpMarkers() = tracer.trace("updateWarpMarkers") {
+        val adapter = adapter
+        if (adapter == null) {
+            log.error { "Dynmap integration disabled but attempted to draw warp markers" }
+            return@trace
         }
+        val config = remoteConfig.latest.config
 
-    private suspend fun updateBorderMarkers() =
-        tracer.trace("updateBorderMarkers") {
-            val adapter = adapter
-            if (adapter == null) {
-                log.error { "Dynmap integration disabled but attempted to draw world borders" }
-                return@trace
-            }
-
-            try {
-                adapter.synchronizeBorderMarkers(
-                    worldBorderRepository.allLoaded().map { (world, border) ->
-                        Triple(world.uid, world.name, border)
-                    },
+        try {
+            warpRepository.all().forEach { warp ->
+                adapter.createMarker(
+                    id = "warp_${warp.id}",
+                    label = warp.name,
+                    world = warp.world,
+                    x = warp.x,
+                    y = warp.y,
+                    z = warp.z,
+                    iconName = config.integrations.dynmapWarpIconName,
+                    fallbackIconName = "building",
+                    setId = "pcbridge_warps",
+                    setLabel = "Warps",
                 )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                log.error(e) { "Failed to draw world border markers" }
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.error(e) { "Failed to draw warp markers" }
+        }
+    }
+
+    private suspend fun updateSpawnMarkers() = tracer.trace("updateSpawnMarkers") {
+        val adapter = adapter
+        if (adapter == null) {
+            log.error { "Dynmap integration disabled but attempted to draw spawn markers" }
+            return@trace
+        }
+        val config = remoteConfig.latest.config
+
+        try {
+            spawnRepository.allLoaded().forEach { location ->
+                adapter.createMarker(
+                    id = "spawn_${location.world.uid}",
+                    label = "Spawn",
+                    world = location.world.name,
+                    x = location.x,
+                    y = location.y,
+                    z = location.z,
+                    iconName = config.integrations.dynmapSpawnIconName,
+                    fallbackIconName = "world",
+                    setId = "pcbridge_spawns",
+                    setLabel = "Spawns",
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.error(e) { "Failed to draw spawn markers" }
+        }
+    }
+
+    private suspend fun updateBorderMarkers() = tracer.trace("updateBorderMarkers") {
+        val adapter = adapter
+        if (adapter == null) {
+            log.error { "Dynmap integration disabled but attempted to draw world borders" }
+            return@trace
         }
 
-    private suspend fun removeBorderMarker(worldId: UUID) =
-        tracer.trace("removeBorderMarker") {
-            val adapter = adapter ?: return@trace
-            try {
-                adapter.removeBorderMarker(worldId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                log.error(e) { "Failed to remove Dynmap world border marker for $worldId" }
-            }
+        try {
+            adapter.synchronizeBorderMarkers(
+                worldBorderRepository.allLoaded().map { (world, border) ->
+                    Triple(world.uid, world.name, border)
+                },
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.error(e) { "Failed to draw world border markers" }
         }
+    }
+
+    private suspend fun removeBorderMarker(worldId: UUID) = tracer.trace("removeBorderMarker") {
+        val adapter = adapter ?: return@trace
+        try {
+            adapter.removeBorderMarker(worldId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.error(e) { "Failed to remove Dynmap world border marker for $worldId" }
+        }
+    }
 }

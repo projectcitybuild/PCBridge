@@ -36,20 +36,19 @@ class SessionStore {
         }
     }
 
-    suspend fun mutate(mutation: (Session) -> Session) =
-        withContext(Dispatchers.IO) {
-            tracer.trace("mutate") {
-                val (prev, next) = mutex.withLock {
-                    val prev = _state
-                    val next = mutation(prev)
-                    _state = next
-                    prev to next
-                }
-                describeSessionChange(prev, next)?.let { change ->
-                    log.debug("Session state mutated", change)
-                }
+    suspend fun mutate(mutation: (Session) -> Session) = withContext(Dispatchers.IO) {
+        tracer.trace("mutate") {
+            val (prev, next) = mutex.withLock {
+                val prev = _state
+                val next = mutation(prev)
+                _state = next
+                prev to next
+            }
+            describeSessionChange(prev, next)?.let { change ->
+                log.debug("Session state mutated", change)
             }
         }
+    }
 }
 
 /**

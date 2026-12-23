@@ -16,17 +16,16 @@ class PageComponentBuilder {
         itemClickCommand: ((T) -> String)? = null,
         itemHover: ((T) -> String)? = null,
         itemDecorator: (T) -> String,
-    ): Component =
-        build(
-            title = title,
-            items = paginated.data,
-            pageNumber = paginated.currentPage,
-            totalPages = ceil(paginated.total.toDouble() / paginated.perPage.toDouble()).toInt(),
-            pageCommand = pageCommand,
-            itemClickCommand = itemClickCommand,
-            itemHover = itemHover,
-            itemDecorator = itemDecorator,
-        )
+    ): Component = build(
+        title = title,
+        items = paginated.data,
+        pageNumber = paginated.currentPage,
+        totalPages = ceil(paginated.total.toDouble() / paginated.perPage.toDouble()).toInt(),
+        pageCommand = pageCommand,
+        itemClickCommand = itemClickCommand,
+        itemHover = itemHover,
+        itemDecorator = itemDecorator,
+    )
 
     fun <T> buildWithComponents(
         title: String,
@@ -35,17 +34,16 @@ class PageComponentBuilder {
         itemClickCommand: ((T) -> String)? = null,
         itemHover: ((T) -> Component)? = null,
         itemDecorator: (T) -> Component,
-    ): Component =
-        buildWithComponents(
-            title = title,
-            items = paginated.data,
-            pageNumber = paginated.currentPage,
-            totalPages = ceil(paginated.total.toDouble() / paginated.perPage.toDouble()).toInt(),
-            pageCommand = pageCommand,
-            itemClickCommand = itemClickCommand,
-            itemHover = itemHover,
-            itemDecorator = itemDecorator,
-        )
+    ): Component = buildWithComponents(
+        title = title,
+        items = paginated.data,
+        pageNumber = paginated.currentPage,
+        totalPages = ceil(paginated.total.toDouble() / paginated.perPage.toDouble()).toInt(),
+        pageCommand = pageCommand,
+        itemClickCommand = itemClickCommand,
+        itemHover = itemHover,
+        itemDecorator = itemDecorator,
+    )
 
     fun <T> build(
         title: String,
@@ -56,17 +54,16 @@ class PageComponentBuilder {
         itemClickCommand: ((T) -> String)? = null,
         itemHover: ((T) -> String)? = null,
         itemDecorator: (T) -> String,
-    ): Component =
-        buildWithComponents(
-            title = title,
-            items = items,
-            pageNumber = pageNumber,
-            totalPages = totalPages,
-            pageCommand = pageCommand,
-            itemClickCommand = itemClickCommand,
-            itemHover = itemHover?.let { hover -> { item -> Component.text(hover(item)) } },
-            itemDecorator = { item -> MiniMessage.miniMessage().deserialize(itemDecorator(item)) },
-        )
+    ): Component = buildWithComponents(
+        title = title,
+        items = items,
+        pageNumber = pageNumber,
+        totalPages = totalPages,
+        pageCommand = pageCommand,
+        itemClickCommand = itemClickCommand,
+        itemHover = itemHover?.let { hover -> { item -> Component.text(hover(item)) } },
+        itemDecorator = { item -> MiniMessage.miniMessage().deserialize(itemDecorator(item)) },
+    )
 
     fun <T> buildWithComponents(
         title: String,
@@ -116,7 +113,8 @@ class PageComponentBuilder {
         val miniMessage = MiniMessage.miniMessage()
 
         return miniMessage.deserialize(
-            "<gray>--- <dark_aqua>$title</dark_aqua> - ${l10n.pagination.pageLabel} <white>$pageNumber</white>/<white>$totalPages</white> ---</gray><newline>",
+            "<gray>--- <dark_aqua>$title</dark_aqua> - " +
+                "${l10n.pagination.pageLabel} <white>$pageNumber</white>/<white>$totalPages</white> ---</gray><newline>",
         )
     }
 

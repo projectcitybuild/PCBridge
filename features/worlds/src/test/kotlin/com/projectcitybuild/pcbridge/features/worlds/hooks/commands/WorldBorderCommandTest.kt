@@ -79,11 +79,13 @@ class WorldBorderCommandTest {
 
         verify(worldBorderService).set(
             eq(world),
-            eq(WorldBorder.Circle(
-                -10.0,
-                15.0,
-                radius = 48.0,
-            )),
+            eq(
+                WorldBorder.Circle(
+                    -10.0,
+                    15.0,
+                    radius = 48.0,
+                ),
+            ),
         )
     }
 
@@ -100,12 +102,14 @@ class WorldBorderCommandTest {
 
         verify(worldBorderService).set(
             eq(world),
-            eq(WorldBorder.Rectangle(
-                -10.0,
-                15.0,
-                width = 80.0,
-                depth = 40.0,
-            )),
+            eq(
+                WorldBorder.Rectangle(
+                    -10.0,
+                    15.0,
+                    width = 80.0,
+                    depth = 40.0,
+                ),
+            ),
         )
         verify(player).sendMessage(l10n.worlds.borderRelocationFailures(1))
     }

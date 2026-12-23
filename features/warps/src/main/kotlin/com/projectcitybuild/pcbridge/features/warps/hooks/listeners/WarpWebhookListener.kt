@@ -12,11 +12,10 @@ class WarpWebhookListener(
     private val warpRepository: WarpRepository,
 ) : Listener {
     @EventHandler
-    fun onWarpsUpdated(event: WebhookReceivedEvent) =
-        event.tracedSync(warpsTracer, this::class.java) {
-            val webhook = event.webhook
-            if (webhook !is SyncWarps) return@tracedSync
+    fun onWarpsUpdated(event: WebhookReceivedEvent) = event.tracedSync(warpsTracer, this::class.java) {
+        val webhook = event.webhook
+        if (webhook !is SyncWarps) return@tracedSync
 
-            warpRepository.setNames(webhook.warpNames)
-        }
+        warpRepository.setNames(webhook.warpNames)
+    }
 }

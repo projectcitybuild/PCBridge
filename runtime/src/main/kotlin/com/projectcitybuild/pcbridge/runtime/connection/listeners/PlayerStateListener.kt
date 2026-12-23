@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.runtime.connection.listeners
 
-import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
+import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.runtime.connection.connectionTracer
@@ -28,44 +28,42 @@ class PlayerStateListener(
         priority = EventPriority.MONITOR,
         ignoreCancelled = true,
     )
-    suspend fun onConnectionPermitted(event: ConnectionPermittedEvent) =
-        event.traced(connectionTracer, this::class.java) {
-            log.info { "Creating player state for ${event.playerUUID}" }
+    suspend fun onConnectionPermitted(event: ConnectionPermittedEvent) = event.traced(connectionTracer, this::class.java) {
+        log.info { "Creating player state for ${event.playerUUID}" }
 
-            if (event.playerData == null) {
-                log.warn { "Player ${event.playerUUID} entered the server but player data unavailable" }
-            }
-            val playerSession =
-                PlayerSession.fromPlayerData(
-                    event.playerData,
-                    connectedAt = time.now(),
-                )
-            session.mutate { state -> state.withNewConnection(event.playerUUID, playerSession) }
-            eventBroadcaster.broadcast(
-                PlayerStateCreatedEvent(
-                    state = playerSession,
-                    playerUUID = event.playerUUID,
-                ),
-            )
+        if (event.playerData == null) {
+            log.warn { "Player ${event.playerUUID} entered the server but player data unavailable" }
         }
+        val playerSession =
+            PlayerSession.fromPlayerData(
+                event.playerData,
+                connectedAt = time.now(),
+            )
+        session.mutate { state -> state.withNewConnection(event.playerUUID, playerSession) }
+        eventBroadcaster.broadcast(
+            PlayerStateCreatedEvent(
+                state = playerSession,
+                playerUUID = event.playerUUID,
+            ),
+        )
+    }
 
     /**
      * Warns the player if we failed to fetch their data
      */
     @EventHandler(ignoreCancelled = true)
-    suspend fun onPlayerJoin(event: PlayerJoinEvent) =
-        event.traced(stateTracer, this::class.java) {
-            // TODO: warn the user if their data was unable to be fetched
+    suspend fun onPlayerJoin(event: PlayerJoinEvent) = event.traced(stateTracer, this::class.java) {
+        // TODO: warn the user if their data was unable to be fetched
 
-            val player = event.player
-            val playerState = session.state.players[player.uniqueId]
-            if (playerState == null) {
-                log.warn { "Player state was missing on join event" }
-                player.sendMessage(l10n.connection.playerStateUnavailableWarning)
-                return@traced
-            }
-            session.bindEntity(player.uniqueId, player.entityId)
+        val player = event.player
+        val playerState = session.state.players[player.uniqueId]
+        if (playerState == null) {
+            log.warn { "Player state was missing on join event" }
+            player.sendMessage(l10n.connection.playerStateUnavailableWarning)
+            return@traced
         }
+        session.bindEntity(player.uniqueId, player.entityId)
+    }
 
     /**
      * Destroys PlayerState for the disconnecting user.
@@ -73,46 +71,45 @@ class PlayerStateListener(
      * Note: Runs at highest priority so that it's invoked last
      */
     @EventHandler(priority = EventPriority.HIGHEST)
-    suspend fun onPlayerQuit(event: PlayerQuitEvent) =
-        event.traced(stateTracer, this::class.java) {
-            val uuid = event.player.uniqueId
-            val entityId = event.player.entityId
-            log.info { "Destroying player state for $uuid" }
+    suspend fun onPlayerQuit(event: PlayerQuitEvent) = event.traced(stateTracer, this::class.java) {
+        val uuid = event.player.uniqueId
+        val entityId = event.player.entityId
+        log.info { "Destroying player state for $uuid" }
 
-            var removed: PlayerSession? = null
-            var wasSuperseded = false
-            session.mutate { state ->
-                val superseded = state.superseded[uuid]?.takeIf { it.entityId == entityId }
-                if (superseded != null) {
-                    removed = superseded
-                    wasSuperseded = true
-                    return@mutate state.copy(superseded = state.superseded - uuid)
-                }
-                val current = state.players[uuid]
-                if (current == null || (current.entityId != null && current.entityId != entityId)) {
-                    // There is no session, or it belongs to a newer connection.
-                    return@mutate state
-                }
-                removed = current
-                state.copy(players = state.players - uuid)
+        var removed: PlayerSession? = null
+        var wasSuperseded = false
+        session.mutate { state ->
+            val superseded = state.superseded[uuid]?.takeIf { it.entityId == entityId }
+            if (superseded != null) {
+                removed = superseded
+                wasSuperseded = true
+                return@mutate state.copy(superseded = state.superseded - uuid)
             }
-
-            val prevState = removed
-            if (prevState == null) {
-                log.debug { "Player state did not exist - no clean up needed" }
-                return@traced
+            val current = state.players[uuid]
+            if (current == null || (current.entityId != null && current.entityId != entityId)) {
+                // There is no session, or it belongs to a newer connection.
+                return@mutate state
             }
-            if (wasSuperseded) {
-                // A newer connection of the player owns the current state, thus
-                // the state continues.
-                log.info { "Removed the state of a previous connection of $uuid" }
-                return@traced
-            }
-            eventBroadcaster.broadcast(
-                PlayerStateDestroyedEvent(
-                    playerData = prevState,
-                    playerUUID = uuid,
-                ),
-            )
+            removed = current
+            state.copy(players = state.players - uuid)
         }
+
+        val prevState = removed
+        if (prevState == null) {
+            log.debug { "Player state did not exist - no clean up needed" }
+            return@traced
+        }
+        if (wasSuperseded) {
+            // A newer connection of the player owns the current state, thus
+            // the state continues.
+            log.info { "Removed the state of a previous connection of $uuid" }
+            return@traced
+        }
+        eventBroadcaster.broadcast(
+            PlayerStateDestroyedEvent(
+                playerData = prevState,
+                playerUUID = uuid,
+            ),
+        )
+    }
 }

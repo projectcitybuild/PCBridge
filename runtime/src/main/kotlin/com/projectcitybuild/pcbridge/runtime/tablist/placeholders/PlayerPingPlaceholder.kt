@@ -1,9 +1,9 @@
 package com.projectcitybuild.pcbridge.runtime.tablist.placeholders
 
 import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
-import com.projectcitybuild.pcbridge.core.utils.Cancellable
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
+import com.projectcitybuild.pcbridge.core.utils.Cancellable
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.runtime.tablist.TabRenderer
 import com.projectcitybuild.pcbridge.runtime.tablist.UpdatableTabPlaceholder

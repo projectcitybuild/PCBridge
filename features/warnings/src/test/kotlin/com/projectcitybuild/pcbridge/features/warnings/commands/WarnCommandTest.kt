@@ -28,51 +28,48 @@ class WarnCommandTest {
     private val remoteConfig = mock(RemoteConfig::class.java)
 
     @Test
-    fun `uses online player's uuid in warning link`() =
-        runTest {
-            val player = mock(Player::class.java)
-            val id = UUID.randomUUID()
-            whenever(sender.hasPermission(any<String>())).thenReturn(true)
-            whenever(server.onlinePlayers).thenReturn(setOf(player))
-            whenever(player.name).thenReturn("Steve")
-            whenever(player.uniqueId).thenReturn(id)
-            whenever(remoteConfig.latest).thenReturn(
-                RemoteConfigVersion(1, RemoteConfigKeyValues(manageBaseUrl = "https://manage/")),
-            )
-            val dispatcher = dispatcher(CoroutineScopeCommandTaskExecutor(this))
+    fun `uses online player's uuid in warning link`() = runTest {
+        val player = mock(Player::class.java)
+        val id = UUID.randomUUID()
+        whenever(sender.hasPermission(any<String>())).thenReturn(true)
+        whenever(server.onlinePlayers).thenReturn(setOf(player))
+        whenever(player.name).thenReturn("Steve")
+        whenever(player.uniqueId).thenReturn(id)
+        whenever(remoteConfig.latest).thenReturn(
+            RemoteConfigVersion(1, RemoteConfigKeyValues(manageBaseUrl = "https://manage/")),
+        )
+        val dispatcher = dispatcher(CoroutineScopeCommandTaskExecutor(this))
 
-            dispatcher.execute("warn Steve", source())
-            runCurrent()
-            advanceUntilIdle()
+        dispatcher.execute("warn Steve", source())
+        runCurrent()
+        advanceUntilIdle()
 
-            val url = "https://manage/warnings/create?uuid=$id"
-            verify(sender).sendMessage(l10n.warnings.warningCreationInstructions)
-            verify(sender).sendMessage(l10n.warnings.warningCreationLink(url))
-        }
+        val url = "https://manage/warnings/create?uuid=$id"
+        verify(sender).sendMessage(l10n.warnings.warningCreationInstructions)
+        verify(sender).sendMessage(l10n.warnings.warningCreationLink(url))
+    }
 
     @Test
-    fun `uses supplied name when target is offline`() =
-        runTest {
-            whenever(sender.hasPermission(any<String>())).thenReturn(true)
-            whenever(server.onlinePlayers).thenReturn(emptySet())
-            whenever(remoteConfig.latest).thenReturn(RemoteConfigVersion(1, RemoteConfigKeyValues()))
-            val dispatcher = dispatcher(CoroutineScopeCommandTaskExecutor(this))
+    fun `uses supplied name when target is offline`() = runTest {
+        whenever(sender.hasPermission(any<String>())).thenReturn(true)
+        whenever(server.onlinePlayers).thenReturn(emptySet())
+        whenever(remoteConfig.latest).thenReturn(RemoteConfigVersion(1, RemoteConfigKeyValues()))
+        val dispatcher = dispatcher(CoroutineScopeCommandTaskExecutor(this))
 
-            dispatcher.execute("warn Offline", source())
-            runCurrent()
-            advanceUntilIdle()
+        dispatcher.execute("warn Offline", source())
+        runCurrent()
+        advanceUntilIdle()
 
-            val url = "http://localhost/manage/warnings/create?uuid=Offline"
-            verify(sender).sendMessage(l10n.warnings.warningCreationLink(url))
-        }
+        val url = "http://localhost/manage/warnings/create?uuid=Offline"
+        verify(sender).sendMessage(l10n.warnings.warningCreationLink(url))
+    }
 
     private fun dispatcher(executor: CoroutineScopeCommandTaskExecutor): CommandDispatcher<CommandSourceStack> {
         val command = WarnCommand(mock(Plugin::class.java), server, remoteConfig, executor)
         return CommandDispatcher<CommandSourceStack>().also { it.root.addChild(command.literal()) }
     }
 
-    private fun source(): CommandSourceStack =
-        mock(CommandSourceStack::class.java).also { source ->
-            whenever(source.sender).thenReturn(sender)
-        }
+    private fun source(): CommandSourceStack = mock(CommandSourceStack::class.java).also { source ->
+        whenever(source.sender).thenReturn(sender)
+    }
 }
