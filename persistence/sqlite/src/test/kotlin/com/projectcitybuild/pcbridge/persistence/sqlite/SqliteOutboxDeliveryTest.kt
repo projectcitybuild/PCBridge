@@ -69,6 +69,9 @@ class SqliteOutboxDeliveryTest {
         val event = event()
         session(at = start, deliver = { OutboxDelivery.Retryable("offline") }) { outbox ->
             assertEquals(ImmediateDeliveryResult.PENDING, outbox.submitImmediately(event))
+            // The worker can claim the event first. Then the submission returns
+            // before the worker records the attempt.
+            outbox.awaitAttempts(event, 1)
         }
 
         session(at = start.plusSeconds(60), deliver = { OutboxDelivery.PermanentFailure("rejected") }) { outbox ->
@@ -128,6 +131,13 @@ class SqliteOutboxDeliveryTest {
         expected: OutboxStatus,
     ) {
         while (findById(event.id)?.status != expected) delay(1.milliseconds)
+    }
+
+    private suspend fun ReliableEventOutbox.awaitAttempts(
+        event: OutboxEvent,
+        expected: Int,
+    ) {
+        while (findById(event.id)?.attempts != expected) delay(1.milliseconds)
     }
 
     private fun event() = OutboxEvent(
