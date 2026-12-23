@@ -108,6 +108,7 @@ class StringsEnTest {
         assertEquals(listOf("/tp accept", "/tp deny"), commands(strings.teleportation.teleportHereRequestReceived("Notch")))
         assertEquals(listOf("/mail list"), commands(strings.mail.newMailReceived("Notch")))
         assertEquals(listOf("/mail list"), commands(strings.mail.newAnnouncementReceived))
+        assertEquals(listOf("/mail list"), commands(strings.mail.newSystemMailReceived))
         assertEquals(listOf("/mail list"), commands(strings.mail.unreadMailOnJoin(2)))
         assertEquals(listOf("/worlds border fill confirm"), commands(strings.worlds.fillPreview(10, "world")))
     }

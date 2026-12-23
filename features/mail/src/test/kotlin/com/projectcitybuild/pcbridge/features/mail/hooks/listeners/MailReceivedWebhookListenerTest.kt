@@ -46,6 +46,14 @@ class MailReceivedWebhookListenerTest {
     }
 
     @Test
+    fun `tells only the recipient about system mail`() {
+        listener.onMailReceived(webhook(MailCategory.system, recipient))
+
+        verify(recipient).sendMessage(l10n.mail.newSystemMailReceived)
+        verify(otherPlayer, never()).sendMessage(any<Component>())
+    }
+
+    @Test
     fun `ignores recipients that are not online`() {
         listener.onMailReceived(
             WebhookReceivedEvent(

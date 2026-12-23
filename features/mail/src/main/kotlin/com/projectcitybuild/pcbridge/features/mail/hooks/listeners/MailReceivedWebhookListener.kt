@@ -25,7 +25,8 @@ class MailReceivedWebhookListener(
 
         val message = when (webhook.category) {
             MailCategory.announcement -> l10n.mail.newAnnouncementReceived
-            else -> l10n.mail.newMailReceived(webhook.senderName)
+            MailCategory.system -> l10n.mail.newSystemMailReceived
+            MailCategory.direct -> l10n.mail.newMailReceived(webhook.senderName)
         }
 
         webhook.playerUUIDs

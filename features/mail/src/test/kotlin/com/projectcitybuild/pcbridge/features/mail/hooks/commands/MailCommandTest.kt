@@ -68,6 +68,7 @@ class MailCommandTest {
         whenever(repository.inbox(playerId, null, MailListCommand.PAGE_SIZE)).thenReturn(
             V3PlayersMailIndex200Response(
                 listOf(
+                    inboxMail(id = 5, subject = "New badge", category = MailCategory.system, readAt = null),
                     inboxMail(id = 4, subject = "Server event", category = MailCategory.announcement, readAt = null),
                     inboxMail(id = 3, subject = "Hello", category = MailCategory.direct, readAt = "2026-12-20T11:00:00.000000Z"),
                 ),
@@ -79,10 +80,11 @@ class MailCommandTest {
 
         val message = sentMessage()
         val text = PlainTextComponentSerializer.plainText().serialize(message)
-        assertTrue(text.contains("Server event"), text)
+        assertTrue(text.contains("[System] New badge"), text)
+        assertTrue(text.contains("[Announcement] Server event"), text)
         assertTrue(text.contains("Hello"), text)
         assertEquals(
-            listOf("/mail read 4", "/mail read 3", "/mail list eyJpZCI6M30"),
+            listOf("/mail read 5", "/mail read 4", "/mail read 3", "/mail list eyJpZCI6M30"),
             clickCommands(message),
         )
     }

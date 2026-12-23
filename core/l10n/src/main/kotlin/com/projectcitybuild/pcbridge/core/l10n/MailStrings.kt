@@ -18,6 +18,7 @@ class MailStrings internal constructor() {
         receivedAt: String,
         isUnread: Boolean,
         isAnnouncement: Boolean,
+        isSystem: Boolean,
     ) = mm(
         "<status> <tag><${Hex.DYNAMIC}><subject></${Hex.DYNAMIC}> " +
             "<${Hex.SECONDARY}>from <${Hex.DYNAMIC}><sender></${Hex.DYNAMIC}> " +
@@ -32,7 +33,11 @@ class MailStrings internal constructor() {
         ),
         Placeholder.component(
             "tag",
-            if (isAnnouncement) mm("<${Hex.LINK}>[Announcement]</${Hex.LINK}> ") else Component.empty(),
+            when {
+                isAnnouncement -> mm("<${Hex.LINK}>[Announcement]</${Hex.LINK}> ")
+                isSystem -> mm("<${Hex.SECONDARY}>[System]</${Hex.SECONDARY}> ")
+                else -> Component.empty()
+            },
         ),
         Placeholder.component("subject", subject),
         Placeholder.unparsed("sender", sender),
@@ -75,6 +80,11 @@ class MailStrings internal constructor() {
 
     val newAnnouncementReceived get() = mm(
         "<${Hex.WARNING}>There is a new announcement</${Hex.WARNING}> <button>",
+        Placeholder.component("button", viewInboxButton),
+    )
+
+    val newSystemMailReceived get() = mm(
+        "<${Hex.WARNING}>You received a new system message</${Hex.WARNING}> <button>",
         Placeholder.component("button", viewInboxButton),
     )
 

@@ -80,6 +80,7 @@ class MailListCommand(
             receivedAt = mailDateFormatter.format(mail.receivedAt),
             isUnread = mail.readAt == null,
             isAnnouncement = mail.category == MailCategory.announcement,
+            isSystem = mail.category == MailCategory.system,
         ).clickEvent(ClickEvent.runCommand("/mail read ${mail.id}"))
         .hoverEvent(HoverEvent.showText(l10n.mail.inboxItemHover))
 
