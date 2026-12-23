@@ -2,9 +2,9 @@ package com.projectcitybuild.pcbridge.features.builds.hooks.commands
 
 import com.projectcitybuild.pcbridge.core.l10n.checkNotNullLocalized
 import com.projectcitybuild.pcbridge.core.l10n.l10n
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildData
 import com.projectcitybuild.pcbridge.features.builds.BuildsPermissions
 import com.projectcitybuild.pcbridge.features.builds.buildsTracer
+import com.projectcitybuild.pcbridge.features.builds.domain.data.Build
 import com.projectcitybuild.pcbridge.features.builds.domain.repositories.BuildRepository
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
@@ -64,7 +64,7 @@ class BuildCommand(
                     preloadDestinationChunk = true,
                 ),
         )
-        val owner = build.player?.alias
+        val owner = build.ownerName
 
         player.showTitle(
             Title.title(
@@ -88,4 +88,4 @@ class BuildCommand(
 }
 
 // TODO: reuse
-private fun MinecraftBuildData.toLocation(world: World) = Location(world, x, y, z, yaw.toFloat(), pitch.toFloat())
+private fun Build.toLocation(world: World) = Location(world, x, y, z, yaw, pitch)

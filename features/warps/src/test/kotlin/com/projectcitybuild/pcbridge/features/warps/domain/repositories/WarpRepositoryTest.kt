@@ -1,8 +1,11 @@
 package com.projectcitybuild.pcbridge.features.warps.domain.repositories
 
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameIndex200ResponseInner
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.WarpHttpService
 import com.projectcitybuild.pcbridge.core.testsupport.apiWarp
+import com.projectcitybuild.pcbridge.features.warps.domain.data.Warp
+import com.projectcitybuild.pcbridge.features.warps.domain.data.WarpName
+import com.projectcitybuild.pcbridge.features.warps.domain.data.toDomain
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -16,8 +19,8 @@ class WarpRepositoryTest {
     private val repository = WarpRepository(service).also {
         it.setNames(
             listOf(
-                MinecraftWarpNameIndex200ResponseInner(1, "Market"),
-                MinecraftWarpNameIndex200ResponseInner(2, "Spawn"),
+                WarpName(1, "Market"),
+                WarpName(2, "Spawn"),
             ),
         )
     }
@@ -34,7 +37,7 @@ class WarpRepositoryTest {
         assertEquals(listOf("Bazaar", "Spawn"), names())
         assertThrows<IllegalStateException> { repository.get("Market") }
         whenever(service.get(1)).thenReturn(bazaar)
-        assertEquals(bazaar, repository.get("bazaar"))
+        assertEquals(bazaar.toDomain(), repository.get("bazaar"))
     }
 
     @Test
@@ -46,6 +49,26 @@ class WarpRepositoryTest {
 
         repository.delete("Market")
         assertEquals(listOf("Spawn"), names())
+    }
+
+    @Test
+    fun `a warp has the position from the API`() = runTest {
+        whenever(service.get(1)).thenReturn(
+            apiWarp(id = 1, name = "Market", world = "nether", x = 1.5, y = 64.0, z = -2.5, pitch = "-12.5", yaw = "179.25"),
+        )
+
+        assertEquals(
+            Warp(id = 1, name = "Market", world = "nether", x = 1.5, y = 64.0, z = -2.5, pitch = -12.5f, yaw = 179.25f),
+            repository.get("Market"),
+        )
+    }
+
+    @Test
+    fun `a page of warps keeps its page numbers`() = runTest {
+        val market = apiWarp(id = 1, name = "Market")
+        whenever(service.all(page = 2, size = 5)).thenReturn(PaginatedList(listOf(market), 2, 5, 6, 6))
+
+        assertEquals(PaginatedList(listOf(market.toDomain()), 2, 5, 6, 6), repository.all(page = 2, size = 5))
     }
 
     private suspend fun names() = repository.names().map { it.name }

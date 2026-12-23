@@ -8,6 +8,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigKey
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
 import com.projectcitybuild.pcbridge.core.testsupport.apiWarp
 import com.projectcitybuild.pcbridge.features.warps.WarpsPermissions
+import com.projectcitybuild.pcbridge.features.warps.domain.data.toDomain
 import com.projectcitybuild.pcbridge.features.warps.domain.events.WarpCreateEvent
 import com.projectcitybuild.pcbridge.features.warps.domain.events.WarpDeleteEvent
 import com.projectcitybuild.pcbridge.features.warps.domain.repositories.WarpRepository
@@ -237,5 +238,5 @@ class WarpCommandHandlersTest {
         return location
     }
 
-    private fun warp(name: String) = apiWarp(id = 17, name = name)
+    private fun warp(name: String) = apiWarp(id = 17, name = name).toDomain()
 }

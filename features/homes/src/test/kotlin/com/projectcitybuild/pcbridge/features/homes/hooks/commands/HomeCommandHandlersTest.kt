@@ -3,8 +3,9 @@ package com.projectcitybuild.pcbridge.features.homes.hooks.commands
 import com.mojang.brigadier.CommandDispatcher
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.HomesMinecraftPlayerHomeLimit200Response
 import com.projectcitybuild.pcbridge.core.testsupport.apiHome
+import com.projectcitybuild.pcbridge.features.homes.domain.data.HomeLimit
+import com.projectcitybuild.pcbridge.features.homes.domain.data.toDomain
 import com.projectcitybuild.pcbridge.features.homes.domain.repositories.HomeRepository
 import com.projectcitybuild.pcbridge.features.homes.hooks.commands.homes.HomeCreateCommand
 import com.projectcitybuild.pcbridge.features.homes.hooks.commands.homes.HomeDeleteCommand
@@ -77,7 +78,7 @@ class HomeCommandHandlersTest {
         runTest {
             val executor = CoroutineScopeCommandTaskExecutor(this)
             whenever(repository.limit(player)).thenReturn(
-                HomesMinecraftPlayerHomeLimit200Response(max = 0, current = 0, sources = emptyMap()),
+                HomeLimit(max = 0, current = 0, sources = emptyMap()),
             )
 
             runCommand(this, homesCommand(executor), "homes limit")
@@ -90,7 +91,7 @@ class HomeCommandHandlersTest {
         runTest {
             val executor = CoroutineScopeCommandTaskExecutor(this)
             whenever(repository.limit(player)).thenReturn(
-                HomesMinecraftPlayerHomeLimit200Response(max = 5, current = 2, sources = mapOf("VIP" to 2)),
+                HomeLimit(max = 5, current = 2, sources = mapOf("VIP" to 2)),
             )
 
             runCommand(this, homesCommand(executor), "homes limit")
@@ -244,5 +245,5 @@ class HomeCommandHandlersTest {
         return location
     }
 
-    private fun home(name: String) = apiHome(name = name)
+    private fun home(name: String) = apiHome(name = name).toDomain()
 }

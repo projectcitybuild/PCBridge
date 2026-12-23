@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.features.warps.hooks.listeners
 
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameIndex200ResponseInner
+import com.projectcitybuild.pcbridge.features.warps.domain.data.WarpName
 import com.projectcitybuild.pcbridge.features.warps.domain.repositories.WarpRepository
 import com.projectcitybuild.pcbridge.features.warps.hooks.dialogs.WarpRenameDialog
 import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
@@ -142,7 +143,7 @@ class WarpWebhookListenerTest {
 
         listener.onWarpsUpdated(WebhookReceivedEvent(WebhookEvent.SyncWarps(names)))
 
-        verify(repository).setNames(names)
+        verify(repository).setNames(listOf(WarpName(1, "Market"), WarpName(2, "Spawn")))
     }
 
     @Test

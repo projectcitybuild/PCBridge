@@ -8,6 +8,7 @@ import com.projectcitybuild.pcbridge.core.testsupport.apiBuild
 import com.projectcitybuild.pcbridge.core.testsupport.apiBuildOwner
 import com.projectcitybuild.pcbridge.features.builds.BuildsPermissions
 import com.projectcitybuild.pcbridge.features.builds.domain.data.EditableBuildField
+import com.projectcitybuild.pcbridge.features.builds.domain.data.toDomain
 import com.projectcitybuild.pcbridge.features.builds.domain.repositories.BuildRepository
 import com.projectcitybuild.pcbridge.features.builds.hooks.commands.builds.BuildCreateCommand
 import com.projectcitybuild.pcbridge.features.builds.hooks.commands.builds.BuildDeleteCommand
@@ -283,5 +284,5 @@ class BuildCommandHandlersTest {
             pitch = "20.0",
             yaw = "30.0",
             player = apiBuildOwner(alias = "builder"),
-        )
+        ).toDomain()
 }

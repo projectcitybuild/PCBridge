@@ -1,10 +1,11 @@
 package com.projectcitybuild.pcbridge.features.warps.hooks.listeners
 
+import com.projectcitybuild.pcbridge.features.warps.domain.data.toDomain
 import com.projectcitybuild.pcbridge.features.warps.domain.repositories.WarpRepository
 import com.projectcitybuild.pcbridge.features.warps.warpsTracer
+import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
 import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
-import com.projectcitybuild.pcbridge.platform.webserver.data.WebhookEvent
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 
@@ -17,6 +18,6 @@ class WarpWebhookListener(
             val webhook = event.webhook
             if (webhook !is WebhookEvent.SyncWarps) return@tracedSync
 
-            warpRepository.setNames(webhook.warpNames)
+            warpRepository.setNames(webhook.warpNames.map { it.toDomain() })
         }
 }

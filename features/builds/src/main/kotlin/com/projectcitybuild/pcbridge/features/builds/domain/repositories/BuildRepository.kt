@@ -1,10 +1,11 @@
 package com.projectcitybuild.pcbridge.features.builds.domain.repositories
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.BuildHttpService
 import com.projectcitybuild.pcbridge.core.utils.Trie
+import com.projectcitybuild.pcbridge.features.builds.domain.data.Build
 import com.projectcitybuild.pcbridge.features.builds.domain.data.EditableBuildField
+import com.projectcitybuild.pcbridge.features.builds.domain.data.toDomain
 import org.bukkit.Location
 import org.bukkit.entity.Player
 
@@ -20,7 +21,7 @@ class BuildRepository(
                 initial.keys.forEach { insert(it) }
             }
 
-        fun put(build: MinecraftBuildData) {
+        fun put(build: Build) {
             map[build.name] = build.id
             names.insert(build.name)
         }
@@ -60,19 +61,19 @@ class BuildRepository(
             .associateBy({ it.name }, { it.id })
             .also { cache = IdMap(it) }
 
-    suspend fun all(page: Int = 1): PaginatedList<MinecraftBuildData> {
+    suspend fun all(page: Int = 1): PaginatedList<Build> {
         return buildHttpService.all(
             page = page,
             size = 10,
-        )
+        ).map { it.toDomain() }
     }
 
-    suspend fun get(name: String): MinecraftBuildData? {
+    suspend fun get(name: String): Build? {
         if (cache == null) {
             fetchIdMap()
         }
         val id = cache?.get(name) ?: return null
-        return buildHttpService.get(id = id)
+        return buildHttpService.get(id = id)?.toDomain()
     }
 
     suspend fun names(prefix: String = ""): List<String> {
@@ -87,7 +88,7 @@ class BuildRepository(
         world: String,
         location: Location,
         player: Player,
-    ): MinecraftBuildData {
+    ): Build {
         val build =
             buildHttpService.create(
                 playerUUID = player.uniqueId,
@@ -99,7 +100,7 @@ class BuildRepository(
                 z = location.z,
                 pitch = location.pitch,
                 yaw = location.yaw,
-            )
+            ).toDomain()
         cache?.put(build)
         return build
     }
@@ -109,7 +110,7 @@ class BuildRepository(
         world: String,
         location: Location,
         player: Player,
-    ): MinecraftBuildData {
+    ): Build {
         if (cache == null) {
             fetchIdMap()
         }
@@ -125,7 +126,7 @@ class BuildRepository(
             z = location.z,
             pitch = location.pitch,
             yaw = location.yaw,
-        )
+        ).toDomain()
     }
 
     suspend fun delete(
@@ -147,7 +148,7 @@ class BuildRepository(
     suspend fun vote(
         name: String,
         player: Player,
-    ): MinecraftBuildData {
+    ): Build {
         if (cache == null) {
             fetchIdMap()
         }
@@ -156,13 +157,13 @@ class BuildRepository(
         return buildHttpService.vote(
             id = id,
             playerUUID = player.uniqueId,
-        )
+        ).toDomain()
     }
 
     suspend fun unvote(
         name: String,
         player: Player,
-    ): MinecraftBuildData {
+    ): Build {
         if (cache == null) {
             fetchIdMap()
         }
@@ -171,7 +172,7 @@ class BuildRepository(
         return buildHttpService.unvote(
             id = id,
             playerUUID = player.uniqueId,
-        )
+        ).toDomain()
     }
 
     suspend fun set(
@@ -179,7 +180,7 @@ class BuildRepository(
         player: Player,
         field: EditableBuildField,
         value: String,
-    ): MinecraftBuildData {
+    ): Build {
         val build =
             buildHttpService.set(
                 id = id,
@@ -187,7 +188,7 @@ class BuildRepository(
                 name = if (field == EditableBuildField.NAME) value else null,
                 description = if (field == EditableBuildField.DESCRIPTION) value else null,
                 lore = if (field == EditableBuildField.LORE) value else null,
-            )
+            ).toDomain()
         if (field == EditableBuildField.NAME) {
             cache?.update(id, newName = build.name)
         }

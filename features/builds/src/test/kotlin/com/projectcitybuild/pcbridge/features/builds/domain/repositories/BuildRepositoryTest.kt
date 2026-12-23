@@ -3,7 +3,10 @@ package com.projectcitybuild.pcbridge.features.builds.domain.repositories
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildNameIndex200ResponseInner
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.BuildHttpService
 import com.projectcitybuild.pcbridge.core.testsupport.apiBuild
+import com.projectcitybuild.pcbridge.core.testsupport.apiBuildOwner
+import com.projectcitybuild.pcbridge.features.builds.domain.data.Build
 import com.projectcitybuild.pcbridge.features.builds.domain.data.EditableBuildField
+import com.projectcitybuild.pcbridge.features.builds.domain.data.toDomain
 import kotlinx.coroutines.test.runTest
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -33,7 +36,7 @@ class BuildRepositoryTest {
         repository.set(1, player, EditableBuildField.NAME, "Keep")
 
         assertEquals(setOf("Keep", "Castle"), repository.names().toSet())
-        assertEquals(keep, repository.get("Keep"))
+        assertEquals(keep.toDomain(), repository.get("Keep"))
         assertNull(repository.get("Tower"))
     }
 
@@ -46,7 +49,7 @@ class BuildRepositoryTest {
             service.set(id = 1, playerUUID = player.uniqueId, name = null, description = null, lore = "A legend"),
         ).thenReturn(updated)
 
-        assertEquals(updated, repository.set(1, player, EditableBuildField.LORE, "A legend"))
+        assertEquals(updated.toDomain(), repository.set(1, player, EditableBuildField.LORE, "A legend"))
         assertEquals(listOf("Tower"), repository.names())
     }
 
@@ -60,6 +63,45 @@ class BuildRepositoryTest {
 
         repository.delete("Tower", player)
         assertEquals(listOf("Castle"), repository.names())
+    }
+
+    @Test
+    fun `a build has the details from the API`() = runTest {
+        givenBuilds(1 to "Tower")
+        whenever(service.get(1)).thenReturn(
+            apiBuild(
+                id = 1,
+                name = "Tower",
+                description = "Tall",
+                lore = "Old",
+                votes = 3,
+                world = "nether",
+                x = 1.5,
+                y = 64.0,
+                z = -2.5,
+                pitch = "-12.5",
+                yaw = "179.25",
+                player = apiBuildOwner(alias = "builder"),
+            ),
+        )
+
+        assertEquals(
+            Build(
+                id = 1,
+                name = "Tower",
+                description = "Tall",
+                lore = "Old",
+                votes = 3,
+                ownerName = "builder",
+                world = "nether",
+                x = 1.5,
+                y = 64.0,
+                z = -2.5,
+                pitch = -12.5f,
+                yaw = 179.25f,
+            ),
+            repository.get("Tower"),
+        )
     }
 
     private suspend fun givenBuilds(vararg builds: Pair<Int, String>) {

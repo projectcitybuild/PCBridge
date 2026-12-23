@@ -3,6 +3,7 @@ package com.projectcitybuild.pcbridge.features.homes.domain.repositories
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerHomeNameIndex200ResponseInner
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.HomeHttpService
 import com.projectcitybuild.pcbridge.core.testsupport.apiHome
+import com.projectcitybuild.pcbridge.features.homes.domain.data.toDomain
 import kotlinx.coroutines.test.runTest
 import org.bukkit.Location
 import org.bukkit.World
@@ -49,7 +50,7 @@ class HomeRepositoryTest {
 
         repository.create("Castle", location(), owner)
 
-        assertEquals(castle, repository.get(owner.uniqueId, "castle"))
+        assertEquals(castle.toDomain(), repository.get(owner.uniqueId, "castle"))
         assertEquals(listOf("Cabin", "Castle"), names(owner))
     }
 

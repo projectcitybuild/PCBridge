@@ -2,8 +2,8 @@ package com.projectcitybuild.pcbridge.features.warps.hooks.commands
 
 import com.projectcitybuild.pcbridge.core.l10n.checkNotNullLocalized
 import com.projectcitybuild.pcbridge.core.l10n.l10n
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpData
 import com.projectcitybuild.pcbridge.features.warps.WarpsPermissions
+import com.projectcitybuild.pcbridge.features.warps.domain.data.Warp
 import com.projectcitybuild.pcbridge.features.warps.domain.repositories.WarpRepository
 import com.projectcitybuild.pcbridge.features.warps.warpsTracer
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
@@ -63,4 +63,4 @@ class WarpCommand(
     }
 }
 
-private fun MinecraftWarpData.toLocation(world: World) = Location(world, x, y, z, yaw.toFloat(), pitch.toFloat())
+private fun Warp.toLocation(world: World) = Location(world, x, y, z, yaw, pitch)
