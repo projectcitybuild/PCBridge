@@ -23,11 +23,26 @@ class InventoryCommand(
     private val taskExecutor: CommandTaskExecutor = PluginCommandTaskExecutor(plugin),
 ) : BrigadierCommand {
     override val builder = command("inventory") {
-        description = "Looks in the inventory of a player"
-        requiresPermission(ModeratePermissions.INVENTORY_VIEW)
+        description = "Opens inventories and ender chests"
+        // Each subcommand has its own permission
+        brigadier {
+            requires {
+                it.sender.hasPermission(ModeratePermissions.INVENTORY_VIEW.node) ||
+                    it.sender.hasPermission(ModeratePermissions.ENDERCHEST.node)
+            }
+        }
         literal("view") {
+            requiresPermission(ModeratePermissions.INVENTORY_VIEW)
             argument(Argument.onlinePlayer("player", server)) {
                 executesSuspending(taskExecutor, ::view)
+            }
+        }
+        literal("enderchest") {
+            requiresPermission(ModeratePermissions.ENDERCHEST)
+            executesSuspending(taskExecutor, ::openOwnEnderChest)
+            argument(Argument.onlinePlayer("player", server)) {
+                requires { it.sender.hasPermission(ModeratePermissions.ENDERCHEST_OTHERS.node) }
+                executesSuspending(taskExecutor, ::openEnderChest)
             }
         }
     }
@@ -41,5 +56,22 @@ class InventoryCommand(
             return@runCommandTracedSafely
         }
         inventoryViews.open(viewer, target)
+    }
+
+    private suspend fun openOwnEnderChest(context: PaperCommandContext) = context.runCommandTracedSafely(moderateTracer) {
+        val viewer = context.source.requirePlayer()
+        viewer.openInventory(viewer.enderChest)
+    }
+
+    private suspend fun openEnderChest(context: PaperCommandContext) = context.runCommandTracedSafely(moderateTracer) {
+        val viewer = context.source.requirePlayer()
+        val target = Argument.onlinePlayer("player", server).get(context)
+
+        // Their own ender chest is not restricted
+        if (target.uniqueId == viewer.uniqueId) {
+            viewer.openInventory(viewer.enderChest)
+            return@runCommandTracedSafely
+        }
+        inventoryViews.open(viewer, target, target.enderChest)
     }
 }

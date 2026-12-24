@@ -15,6 +15,12 @@ object ModeratePermissions {
     // Can look in the inventory of another player
     val INVENTORY_VIEW = PermissionNode("pcbridge.inventory.view")
 
-    // Can also move and remove the items in an inventory that they look in
+    // Can open their own ender chest from anywhere
+    val ENDERCHEST = PermissionNode("pcbridge.inventory.enderchest")
+
+    // Can also look in the ender chest of another player
+    val ENDERCHEST_OTHERS = PermissionNode("pcbridge.inventory.enderchest.others")
+
+    // Can also move and remove the items in the inventory or ender chest of another player
     val INVENTORY_MODIFY = PermissionNode("pcbridge.inventory.modify")
 }

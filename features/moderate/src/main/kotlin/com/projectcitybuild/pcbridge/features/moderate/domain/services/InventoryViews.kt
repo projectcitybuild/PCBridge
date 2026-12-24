@@ -12,10 +12,11 @@ import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.player.PlayerQuitEvent
+import org.bukkit.inventory.Inventory
 import java.util.UUID
 
 /**
- * Keeps the inventories of other players that are open.
+ * Keeps the inventories and ender chests of other players that are open.
  *
  * Only the views that this class opens are restricted, thus the inventories of
  * other plugins do not change.
@@ -33,9 +34,10 @@ class InventoryViews :
     fun open(
         viewer: Player,
         target: Player,
+        inventory: Inventory = target.inventory,
     ) {
         // Null when another plugin cancels the event
-        viewer.openInventory(target.inventory) ?: return
+        viewer.openInventory(inventory) ?: return
 
         // Set after the open, because the open closes the view before it
         views[viewer.uniqueId] = View(viewer, target.uniqueId)

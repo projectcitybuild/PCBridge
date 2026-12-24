@@ -37,4 +37,28 @@ class InventoryCommandTest {
 
         verifyNoInteractions(views)
     }
+
+    @Test
+    fun `the ender chest of another player needs its own permission`() {
+        val views = mock<InventoryViews>()
+        val command = InventoryCommand(
+            plugin = mock<Plugin>(),
+            server = mock<Server>(),
+            inventoryViews = views,
+            taskExecutor = mock(),
+        )
+        val dispatcher = CommandDispatcher<CommandSourceStack>()
+        dispatcher.root.addChild(command.literal())
+
+        val sender = mock<CommandSender>()
+        whenever(sender.hasPermission("pcbridge.inventory.enderchest")).thenReturn(true)
+        val source = mock<CommandSourceStack>()
+        whenever(source.sender).thenReturn(sender)
+
+        assertThrows<CommandSyntaxException> {
+            dispatcher.execute("inventory enderchest Steve", source)
+        }
+
+        verifyNoInteractions(views)
+    }
 }
