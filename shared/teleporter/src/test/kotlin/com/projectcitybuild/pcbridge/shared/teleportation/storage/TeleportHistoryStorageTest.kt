@@ -1,12 +1,12 @@
-package com.projectcitybuild.pcbridge.runtime.teleportation.storage
+package com.projectcitybuild.pcbridge.shared.teleportation.storage
 
 import com.google.gson.JsonElement
 import com.google.gson.reflect.TypeToken
 import com.projectcitybuild.pcbridge.core.filestorage.JsonFileStorage
 import com.projectcitybuild.pcbridge.platform.paper.serialization.SerializableLocation
 import com.projectcitybuild.pcbridge.runtime.state.store.Store
-import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
-import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportFailedException
+import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.shared.teleportation.exceptions.TeleportFailedException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.bukkit.Location

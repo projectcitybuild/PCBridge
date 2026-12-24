@@ -1,10 +1,10 @@
-package com.projectcitybuild.pcbridge.runtime.teleportation
+package com.projectcitybuild.pcbridge.shared.teleportation
 
 import com.projectcitybuild.pcbridge.core.observability.logging.log
-import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.SafeDestinationNotFoundException
-import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportDestinationRejectedException
-import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportFailedException
-import com.projectcitybuild.pcbridge.runtime.teleportation.storage.TeleportHistoryStorage
+import com.projectcitybuild.pcbridge.shared.teleportation.exceptions.SafeDestinationNotFoundException
+import com.projectcitybuild.pcbridge.shared.teleportation.exceptions.TeleportDestinationRejectedException
+import com.projectcitybuild.pcbridge.shared.teleportation.exceptions.TeleportFailedException
+import com.projectcitybuild.pcbridge.shared.teleportation.storage.TeleportHistoryStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext

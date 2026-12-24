@@ -16,7 +16,7 @@ import com.projectcitybuild.pcbridge.features.homes.hooks.commands.homes.HomeRen
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
 import com.projectcitybuild.pcbridge.platform.paper.commands.CoroutineScopeCommandTaskExecutor
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
-import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest

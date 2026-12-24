@@ -12,4 +12,5 @@ dependencies {
     implementation(project(":shared:cooldowns"))
     implementation(project(":shared:page-components"))
     implementation(project(":runtime"))
+    implementation(project(":shared:teleporter"))
 }

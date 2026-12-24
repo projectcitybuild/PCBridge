@@ -8,7 +8,7 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executes
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.requirePlayer
 import com.projectcitybuild.pcbridge.platform.paper.commands.requiresPermission
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
-import com.projectcitybuild.pcbridge.runtime.teleportation.teleportationTracer
+import com.projectcitybuild.pcbridge.shared.teleportation.teleportationTracer
 import org.bukkit.Server
 import org.bukkit.plugin.Plugin
 

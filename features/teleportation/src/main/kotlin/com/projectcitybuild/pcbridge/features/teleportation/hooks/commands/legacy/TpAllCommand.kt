@@ -8,7 +8,7 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.arguments.Argument
 import com.projectcitybuild.pcbridge.platform.paper.commands.command
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executesSuspending
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
-import com.projectcitybuild.pcbridge.runtime.teleportation.teleportationTracer
+import com.projectcitybuild.pcbridge.shared.teleportation.teleportationTracer
 import org.bukkit.Server
 import org.bukkit.plugin.Plugin
 

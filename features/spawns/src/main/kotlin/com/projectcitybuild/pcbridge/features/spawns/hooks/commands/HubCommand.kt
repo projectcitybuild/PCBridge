@@ -12,7 +12,7 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executes
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.requirePlayer
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
-import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
 import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.event.player.PlayerTeleportEvent

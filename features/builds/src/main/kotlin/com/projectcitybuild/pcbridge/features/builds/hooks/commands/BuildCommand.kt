@@ -16,7 +16,7 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executes
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.requirePlayer
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.suggestsSuspending
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
-import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.title.Title

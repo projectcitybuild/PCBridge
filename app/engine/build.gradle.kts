@@ -69,6 +69,7 @@ dependencies {
     // Runtime
     implementation(project(":shared:cooldowns"))
     implementation(project(":runtime"))
+    implementation(project(":shared:teleporter"))
 
     testImplementation(project(":core:support:tests"))
 

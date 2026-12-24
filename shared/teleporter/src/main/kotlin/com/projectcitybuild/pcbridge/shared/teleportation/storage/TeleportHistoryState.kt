@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.runtime.teleportation.storage
+package com.projectcitybuild.pcbridge.shared.teleportation.storage
 
 import com.projectcitybuild.pcbridge.platform.paper.serialization.SerializableLocation
 import com.projectcitybuild.pcbridge.runtime.state.store.featureStateKey

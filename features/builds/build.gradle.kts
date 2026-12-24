@@ -8,4 +8,5 @@ dependencies {
     implementation(project(":platform:paper"))
     implementation(project(":shared:page-components"))
     implementation(project(":runtime"))
+    implementation(project(":shared:teleporter"))
 }

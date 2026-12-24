@@ -5,9 +5,9 @@ import com.projectcitybuild.pcbridge.features.worlds.domain.data.WorldBorderLimi
 import com.projectcitybuild.pcbridge.features.worlds.domain.data.WorldBorderUpdatedEvent
 import com.projectcitybuild.pcbridge.features.worlds.domain.repositories.WorldBorderRepository
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
-import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
-import com.projectcitybuild.pcbridge.runtime.teleportation.SafeYLocationFinder
-import com.projectcitybuild.pcbridge.runtime.teleportation.storage.TeleportHistoryStorage
+import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.shared.teleportation.SafeYLocationFinder
+import com.projectcitybuild.pcbridge.shared.teleportation.storage.TeleportHistoryStorage
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin

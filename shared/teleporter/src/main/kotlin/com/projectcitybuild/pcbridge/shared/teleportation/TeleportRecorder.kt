@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.runtime.teleportation
+package com.projectcitybuild.pcbridge.shared.teleportation
 
 import org.bukkit.Location
 import org.bukkit.entity.Player

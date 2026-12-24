@@ -1,3 +1,3 @@
-package com.projectcitybuild.pcbridge.runtime.teleportation.exceptions
+package com.projectcitybuild.pcbridge.shared.teleportation.exceptions
 
 class TeleportDestinationRejectedException(message: String) : RuntimeException(message)

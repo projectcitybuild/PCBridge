@@ -7,8 +7,8 @@ import com.projectcitybuild.pcbridge.features.worlds.domain.data.WorldBorderUpda
 import com.projectcitybuild.pcbridge.features.worlds.domain.repositories.WorldBorderRepository
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.platform.paper.extensions.onlinePlayersInWorld
-import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
-import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportDestinationRejectedException
+import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.shared.teleportation.exceptions.TeleportDestinationRejectedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext

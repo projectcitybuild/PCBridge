@@ -86,11 +86,11 @@ import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.runtimeModule
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import com.projectcitybuild.pcbridge.runtime.state.store.Store
-import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
-import com.projectcitybuild.pcbridge.runtime.teleportation.SafeYLocationFinder
-import com.projectcitybuild.pcbridge.runtime.teleportation.storage.TeleportHistoryStorage
 import com.projectcitybuild.pcbridge.runtime.webhooks.WebServerDelegate
 import com.projectcitybuild.pcbridge.shared.cooldowns.Cooldown
+import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.shared.teleportation.SafeYLocationFinder
+import com.projectcitybuild.pcbridge.shared.teleportation.storage.TeleportHistoryStorage
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.Koin
 import org.koin.core.component.KoinComponent

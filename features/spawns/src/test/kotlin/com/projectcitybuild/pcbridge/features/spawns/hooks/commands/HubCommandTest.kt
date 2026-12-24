@@ -7,7 +7,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVer
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
 import com.projectcitybuild.pcbridge.platform.paper.commands.CoroutineScopeCommandTaskExecutor
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
-import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.advanceUntilIdle

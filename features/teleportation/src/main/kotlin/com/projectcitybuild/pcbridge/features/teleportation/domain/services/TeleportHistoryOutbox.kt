@@ -6,7 +6,7 @@ import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerTeleportIngestStoreRequestTeleportsInner
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerTeleportIngestStoreRequestTeleportsInnerFrom
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerTeleportIngestStoreRequestTeleportsInnerTo
-import com.projectcitybuild.pcbridge.runtime.teleportation.TeleportRecorder
+import com.projectcitybuild.pcbridge.shared.teleportation.TeleportRecorder
 import org.bukkit.Location
 import org.bukkit.entity.Player
 import java.time.Clock

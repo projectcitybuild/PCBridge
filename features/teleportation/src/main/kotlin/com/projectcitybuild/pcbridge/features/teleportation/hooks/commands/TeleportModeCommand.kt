@@ -11,7 +11,7 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.requireP
 import com.projectcitybuild.pcbridge.platform.paper.commands.requiresPermission
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
 import com.projectcitybuild.pcbridge.runtime.state.data.TeleportMode
-import com.projectcitybuild.pcbridge.runtime.teleportation.teleportationTracer
+import com.projectcitybuild.pcbridge.shared.teleportation.teleportationTracer
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 

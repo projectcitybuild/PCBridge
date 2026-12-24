@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.runtime.teleportation
+package com.projectcitybuild.pcbridge.shared.teleportation
 
 import com.projectcitybuild.pcbridge.core.observability.tracing.TracerFactory
 

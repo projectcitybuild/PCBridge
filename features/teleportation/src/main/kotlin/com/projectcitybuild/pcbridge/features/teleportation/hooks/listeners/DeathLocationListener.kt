@@ -1,8 +1,8 @@
 package com.projectcitybuild.pcbridge.features.teleportation.hooks.listeners
 
 import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
-import com.projectcitybuild.pcbridge.runtime.teleportation.storage.TeleportHistoryStorage
-import com.projectcitybuild.pcbridge.runtime.teleportation.teleportationTracer
+import com.projectcitybuild.pcbridge.shared.teleportation.storage.TeleportHistoryStorage
+import com.projectcitybuild.pcbridge.shared.teleportation.teleportationTracer
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
