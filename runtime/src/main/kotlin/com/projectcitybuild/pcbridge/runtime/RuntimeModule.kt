@@ -37,7 +37,6 @@ import com.projectcitybuild.pcbridge.runtime.tablist.TabResumeAction
 import com.projectcitybuild.pcbridge.runtime.tablist.listeners.TabListeners
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.MaxPlayerCountPlaceholder
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.OnlinePlayerCountPlaceholder
-import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.PlayerAFKPlaceholder
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.PlayerNamePlaceholder
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.PlayerPingPlaceholder
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.PlayerWorldPlaceholder
@@ -152,7 +151,6 @@ val runtimeModule =
         factoryOf(::TabResumeAction) bind OnlinePlayerResumeAction::class
         factoryOf(::MaxPlayerCountPlaceholder)
         factoryOf(::OnlinePlayerCountPlaceholder)
-        factoryOf(::PlayerAFKPlaceholder)
         factoryOf(::PlayerNamePlaceholder)
         factoryOf(::PlayerPingPlaceholder)
         factoryOf(::PlayerWorldPlaceholder)
@@ -172,7 +170,6 @@ val runtimeModule =
             tabSectionPlaceholder(get<MaxPlayerCountPlaceholder>(), priority = 200)
             tabSectionPlaceholder(get<PlayerWorldPlaceholder>(), priority = 300)
             tabPlayerPlaceholder(get<PlayerNamePlaceholder>(), priority = 100)
-            tabPlayerPlaceholder(get<PlayerAFKPlaceholder>(), priority = 200)
             tabPlayerPlaceholder(get<PlayerPingPlaceholder>(), priority = 300)
         }
     }

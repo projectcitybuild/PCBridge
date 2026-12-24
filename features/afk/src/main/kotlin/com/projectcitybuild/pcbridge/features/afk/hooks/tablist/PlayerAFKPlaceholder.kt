@@ -1,4 +1,4 @@
-package com.projectcitybuild.pcbridge.runtime.tablist.placeholders
+package com.projectcitybuild.pcbridge.features.afk.hooks.tablist
 
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
