@@ -11,4 +11,10 @@ object ModeratePermissions {
 
     // Can mute and unmute players
     val MUTE = PermissionNode("pcbridge.moderate.mute")
+
+    // Can look in the inventory of another player
+    val INVENTORY_VIEW = PermissionNode("pcbridge.inventory.view")
+
+    // Can also move and remove the items in an inventory that they look in
+    val INVENTORY_MODIFY = PermissionNode("pcbridge.inventory.modify")
 }

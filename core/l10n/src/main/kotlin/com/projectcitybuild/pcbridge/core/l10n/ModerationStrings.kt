@@ -15,6 +15,8 @@ class ModerationStrings internal constructor() {
         Placeholder.unparsed("reason", reason),
     )
 
+    val errorOwnInventory = mm("<${Hex.ERROR}>Open your own inventory with your inventory key</${Hex.ERROR}>")
+
     fun playerIsOnline(name: String) = mm(
         "<${Hex.SECONDARY}><${Hex.DYNAMIC}><name></${Hex.DYNAMIC}> is online now</${Hex.SECONDARY}>",
         Placeholder.unparsed("name", name),

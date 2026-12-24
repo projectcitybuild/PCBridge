@@ -53,9 +53,11 @@ export const permissionNodes = {
     manage: 'pcbridge.maintenance.manage',
   },
   moderate: {
+    inventoryModify: 'pcbridge.inventory.modify',
+    inventoryView: 'pcbridge.inventory.view',
     moderate: 'pcbridge.moderate',
-    seen: 'pcbridge.moderate.seen',
     mute: 'pcbridge.moderate.mute',
+    seen: 'pcbridge.moderate.seen',
   },
   nickname: {
     others: 'pcbridge.nickname.others',
