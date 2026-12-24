@@ -3,7 +3,7 @@ package com.projectcitybuild.pcbridge.features.spawns.hooks.listeners
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.features.spawns.domain.repositories.SpawnRepository
 import com.projectcitybuild.pcbridge.features.spawns.spawnsTracer
-import com.projectcitybuild.pcbridge.runtime.listeners.traced
+import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority

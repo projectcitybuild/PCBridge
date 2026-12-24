@@ -7,7 +7,7 @@ import com.projectcitybuild.pcbridge.features.mail.MailPermissions
 import com.projectcitybuild.pcbridge.features.mail.domain.repositories.MailRepository
 import com.projectcitybuild.pcbridge.features.mail.hooks.dialogs.SendMailDialog
 import com.projectcitybuild.pcbridge.features.mail.mailTracer
-import com.projectcitybuild.pcbridge.runtime.listeners.traced
+import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.permissions.hasPermission
 import io.papermc.paper.connection.PlayerGameConnection
 import io.papermc.paper.event.player.PlayerCustomClickEvent

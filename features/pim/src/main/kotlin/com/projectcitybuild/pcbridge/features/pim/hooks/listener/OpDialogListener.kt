@@ -7,7 +7,7 @@ import com.projectcitybuild.pcbridge.features.pim.PimPermissions
 import com.projectcitybuild.pcbridge.features.pim.domain.services.OpElevationService
 import com.projectcitybuild.pcbridge.features.pim.hooks.dialogs.ConfirmOpElevateDialog
 import com.projectcitybuild.pcbridge.features.pim.pimTracer
-import com.projectcitybuild.pcbridge.runtime.listeners.traced
+import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.permissions.hasPermission
 import io.papermc.paper.connection.PlayerGameConnection
 import io.papermc.paper.event.player.PlayerCustomClickEvent

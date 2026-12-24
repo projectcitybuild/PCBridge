@@ -3,15 +3,14 @@ package com.projectcitybuild.pcbridge.app.engine
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
+import com.projectcitybuild.pcbridge.platform.paper.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
-import com.projectcitybuild.pcbridge.runtime.discord.DiscordSend
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegrationRegistrar
 import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
-import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import com.projectcitybuild.pcbridge.runtime.lifecycle.StartReason
@@ -695,7 +694,6 @@ class PCBridgeApplicationTest {
         val featureRegistrar = mock<PaperFeatureRegistrar>()
         val integrationRegistrar = mock<PaperIntegrationRegistrar>()
         val reliableEventOutbox = mock<ReliableEventOutbox>()
-        val discordSend = mock<DiscordSend>()
         val httpServer = mock<HttpServer>()
         val timer = mock<SpigotTimer>()
         val sessionHandover = mock<SessionHandover>()
@@ -714,7 +712,6 @@ class PCBridgeApplicationTest {
             reliableEventOutbox = reliableEventOutbox,
             openPersistenceStore = openPersistenceStore,
             closePersistenceStore = closePersistenceStore,
-            discordSend = discordSend,
             httpServer = httpServer,
             timer = timer,
             stateHandovers = stateHandovers,

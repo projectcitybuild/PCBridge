@@ -4,7 +4,7 @@ import com.projectcitybuild.pcbridge.core.localconfig.LocalConfig
 import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import com.projectcitybuild.pcbridge.runtime.lifecycle.StartReason
-import com.projectcitybuild.pcbridge.runtime.scheduling.PeriodicRunner
+import com.projectcitybuild.pcbridge.shared.scheduling.PeriodicRunner
 import kotlin.time.Duration.Companion.seconds
 
 /**

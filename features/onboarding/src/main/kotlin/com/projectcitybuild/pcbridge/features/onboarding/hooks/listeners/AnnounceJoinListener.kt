@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.features.onboarding.hooks.listeners
 
 import com.projectcitybuild.pcbridge.features.onboarding.onboardingTracer
-import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
+import com.projectcitybuild.pcbridge.platform.paper.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage

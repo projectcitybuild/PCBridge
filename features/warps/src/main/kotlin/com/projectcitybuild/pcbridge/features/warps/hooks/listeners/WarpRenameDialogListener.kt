@@ -7,7 +7,7 @@ import com.projectcitybuild.pcbridge.features.warps.WarpsPermissions
 import com.projectcitybuild.pcbridge.features.warps.domain.repositories.WarpRepository
 import com.projectcitybuild.pcbridge.features.warps.hooks.dialogs.WarpRenameDialog
 import com.projectcitybuild.pcbridge.features.warps.warpsTracer
-import com.projectcitybuild.pcbridge.runtime.listeners.traced
+import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.permissions.hasPermission
 import io.papermc.paper.connection.PlayerGameConnection
 import io.papermc.paper.event.player.PlayerCustomClickEvent

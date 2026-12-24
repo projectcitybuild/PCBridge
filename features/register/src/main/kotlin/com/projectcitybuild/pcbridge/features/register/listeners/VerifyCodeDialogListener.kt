@@ -8,7 +8,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.RegisterHttpS
 import com.projectcitybuild.pcbridge.features.register.dialogs.VerifyRegistrationCodeDialog
 import com.projectcitybuild.pcbridge.features.register.registerTracer
 import com.projectcitybuild.pcbridge.features.sync.domain.actions.SyncPlayer
-import com.projectcitybuild.pcbridge.runtime.listeners.traced
+import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
 import io.papermc.paper.connection.PlayerGameConnection
 import io.papermc.paper.event.player.PlayerCustomClickEvent
 import net.kyori.adventure.dialog.DialogLike

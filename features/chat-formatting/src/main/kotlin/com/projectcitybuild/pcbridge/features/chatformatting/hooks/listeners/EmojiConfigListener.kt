@@ -3,7 +3,7 @@ package com.projectcitybuild.pcbridge.features.chatformatting.hooks.listeners
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.features.chatformatting.chatFormattingTracer
 import com.projectcitybuild.pcbridge.features.chatformatting.domain.repositories.EmojiRepository
-import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
+import com.projectcitybuild.pcbridge.platform.paper.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfigUpdatedEvent
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener

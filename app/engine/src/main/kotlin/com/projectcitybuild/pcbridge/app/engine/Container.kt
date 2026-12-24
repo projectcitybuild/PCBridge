@@ -20,7 +20,6 @@ import com.projectcitybuild.pcbridge.core.observability.tracing.OpenTelemetryPro
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxEventHandler
 import com.projectcitybuild.pcbridge.core.outbox.contracts.OutboxStore
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
-import com.projectcitybuild.pcbridge.core.pcbridgeapi.discord.DiscordHttp
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.RemoteConfigVersion
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.playerdb.PlayerDbHttp
@@ -71,29 +70,27 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
 import com.projectcitybuild.pcbridge.platform.paper.commands.PluginCommandTaskExecutor
 import com.projectcitybuild.pcbridge.platform.paper.coroutines.WorkInProgress
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
+import com.projectcitybuild.pcbridge.platform.paper.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.platform.paper.listeners.SpigotListenerRegistry
 import com.projectcitybuild.pcbridge.platform.paper.namespace.SpigotNamespace
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
 import com.projectcitybuild.pcbridge.platform.webserver.WebhookRoute
 import com.projectcitybuild.pcbridge.platform.webserver.data.HttpServerConfig
-import com.projectcitybuild.pcbridge.runtime.cooldowns.Cooldown
-import com.projectcitybuild.pcbridge.runtime.discord.DiscordSend
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
-import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.playerlookup.PlayerLookup
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.runtimeModule
-import com.projectcitybuild.pcbridge.runtime.scheduling.PeriodicRunner
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import com.projectcitybuild.pcbridge.runtime.state.store.Store
 import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
 import com.projectcitybuild.pcbridge.runtime.teleportation.SafeYLocationFinder
 import com.projectcitybuild.pcbridge.runtime.teleportation.storage.TeleportHistoryStorage
 import com.projectcitybuild.pcbridge.runtime.webhooks.WebServerDelegate
+import com.projectcitybuild.pcbridge.shared.cooldowns.Cooldown
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.Koin
 import org.koin.core.component.KoinComponent
@@ -108,7 +105,6 @@ import java.io.File
 import java.time.Clock
 import java.time.ZoneId
 import java.util.Locale
-import kotlin.time.Duration.Companion.seconds
 
 fun pluginModules(
     plugin: JavaPlugin,
@@ -142,7 +138,6 @@ private class ApplicationCompositionRoot(
         reliableEventOutbox = get(),
         openPersistenceStore = { get<SqliteDatabaseSchema>().open() },
         closePersistenceStore = { get<SqlitePersistenceStore>().close() },
-        discordSend = get(),
         httpServer = get(),
         timer = get(),
         stateHandovers = { koin.getAll<EngineStateHandover>() },
@@ -346,15 +341,6 @@ private fun Module.core(openTelemetryProvider: OpenTelemetryProvider) {
         )
     }
 
-    single {
-        DiscordSend(
-            localConfig = get(),
-            discordHttpService = get<DiscordHttp>().discord,
-            errorTracker = get(),
-            periodicRunner = PeriodicRunner(processInterval = 10.seconds),
-        )
-    }
-
     factory {
         PlayerLookup(
             server = get(),
@@ -407,15 +393,6 @@ private fun Module.http() {
         PCBHttp(
             authToken = localConfig.api.token,
             baseURL = localConfig.api.baseUrl,
-            logger = if (localConfig.api.logLevel.enabled) get() else null,
-            openTelemetry = get<OpenTelemetryProvider>().sdk,
-        )
-    } onClose { it?.close() }
-
-    single {
-        val localConfig = get<LocalConfig>().get()
-
-        DiscordHttp(
             logger = if (localConfig.api.logLevel.enabled) get() else null,
             openTelemetry = get<OpenTelemetryProvider>().sdk,
         )

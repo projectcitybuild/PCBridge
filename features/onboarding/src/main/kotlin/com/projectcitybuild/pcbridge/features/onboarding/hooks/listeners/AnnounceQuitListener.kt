@@ -2,7 +2,7 @@ package com.projectcitybuild.pcbridge.features.onboarding.hooks.listeners
 
 import com.projectcitybuild.pcbridge.core.datetime.services.LocalizedTime
 import com.projectcitybuild.pcbridge.features.onboarding.onboardingTracer
-import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
+import com.projectcitybuild.pcbridge.platform.paper.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import net.kyori.adventure.text.Component

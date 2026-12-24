@@ -5,5 +5,6 @@ plugins {
 dependencies {
     implementation(project(":core:permissions"))
     implementation(project(":platform:paper"))
+    implementation(project(":shared:page-components"))
     implementation(project(":runtime"))
 }

@@ -3,7 +3,7 @@ package com.projectcitybuild.pcbridge.features.announcements.listeners
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.features.announcements.actions.StartAnnouncementTimer
 import com.projectcitybuild.pcbridge.features.announcements.announcementsTracer
-import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
+import com.projectcitybuild.pcbridge.platform.paper.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfigUpdatedEvent
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority

@@ -9,12 +9,12 @@ import com.projectcitybuild.pcbridge.features.teleportation.domain.data.Teleport
 import com.projectcitybuild.pcbridge.features.teleportation.domain.repositories.TeleportModeRepository
 import com.projectcitybuild.pcbridge.features.teleportation.domain.validation.TeleportValidator
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
-import com.projectcitybuild.pcbridge.runtime.cooldowns.Cooldown
 import com.projectcitybuild.pcbridge.runtime.state.data.TeleportMode
 import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.SafeDestinationNotFoundException
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportFailedException
 import com.projectcitybuild.pcbridge.runtime.teleportation.storage.TeleportHistoryStorage
+import com.projectcitybuild.pcbridge.shared.cooldowns.Cooldown
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher

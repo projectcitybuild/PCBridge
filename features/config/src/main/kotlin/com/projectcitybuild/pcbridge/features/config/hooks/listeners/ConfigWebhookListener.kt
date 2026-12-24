@@ -2,7 +2,7 @@ package com.projectcitybuild.pcbridge.features.config.hooks.listeners
 
 import com.projectcitybuild.pcbridge.features.config.configTracer
 import com.projectcitybuild.pcbridge.features.config.hooks.webhooks.SyncRemoteConfig
-import com.projectcitybuild.pcbridge.runtime.listeners.traced
+import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
 import org.bukkit.event.EventHandler

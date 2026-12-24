@@ -4,6 +4,7 @@ plugins {
 
 dependencies {
     implementation(project(":core:local-config"))
+    implementation(project(":platform:paper"))
     implementation(project(":runtime"))
 
     implementation(libs.jda) {

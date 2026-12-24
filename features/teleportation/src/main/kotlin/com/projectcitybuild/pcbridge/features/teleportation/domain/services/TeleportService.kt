@@ -12,13 +12,13 @@ import com.projectcitybuild.pcbridge.features.teleportation.domain.repositories.
 import com.projectcitybuild.pcbridge.features.teleportation.domain.validation.TeleportValidationError
 import com.projectcitybuild.pcbridge.features.teleportation.domain.validation.TeleportValidator
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
-import com.projectcitybuild.pcbridge.runtime.cooldowns.Cooldown
 import com.projectcitybuild.pcbridge.runtime.state.data.TeleportMode
 import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.SafeDestinationNotFoundException
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportFailedException
 import com.projectcitybuild.pcbridge.runtime.teleportation.isTeleportHazard
 import com.projectcitybuild.pcbridge.runtime.teleportation.storage.TeleportHistoryStorage
+import com.projectcitybuild.pcbridge.shared.cooldowns.Cooldown
 import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
 import org.bukkit.FluidCollisionMode

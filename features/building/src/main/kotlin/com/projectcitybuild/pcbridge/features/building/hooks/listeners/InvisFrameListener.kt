@@ -2,8 +2,8 @@ package com.projectcitybuild.pcbridge.features.building.hooks.listeners
 
 import com.projectcitybuild.pcbridge.features.building.buildingTracer
 import com.projectcitybuild.pcbridge.features.building.domain.data.InvisFrameKey
+import com.projectcitybuild.pcbridge.platform.paper.listeners.tracedSync
 import com.projectcitybuild.pcbridge.platform.paper.namespace.SpigotNamespace
-import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
 import io.papermc.paper.event.player.PlayerItemFrameChangeEvent
 import io.papermc.paper.persistence.PersistentDataViewHolder
 import org.bukkit.block.Container

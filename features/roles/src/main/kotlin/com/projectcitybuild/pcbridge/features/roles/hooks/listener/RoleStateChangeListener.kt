@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.features.roles.hooks.listener
 
 import com.projectcitybuild.pcbridge.features.roles.rolesTracer
-import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
+import com.projectcitybuild.pcbridge.platform.paper.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.permissions.Permissions
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerRole
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent

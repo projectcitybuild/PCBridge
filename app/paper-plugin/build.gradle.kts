@@ -180,9 +180,7 @@ plugwright {
                         "token": "REPLACE_WITH_A_RANDOM_SECRET"
                       },
                       "teleportation_enabled": true,
-                      "discord": {
-                        "content_alert_webhook": ""
-                      }
+                      "discord": {}
                     }
                     """.trimIndent(),
                 )

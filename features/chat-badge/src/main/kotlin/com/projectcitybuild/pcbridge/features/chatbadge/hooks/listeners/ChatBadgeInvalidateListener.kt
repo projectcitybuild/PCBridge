@@ -3,7 +3,7 @@ package com.projectcitybuild.pcbridge.features.chatbadge.hooks.listeners
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.features.chatbadge.chatBadgeTracer
 import com.projectcitybuild.pcbridge.features.chatbadge.domain.repositories.ChatBadgeRepository
-import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
+import com.projectcitybuild.pcbridge.platform.paper.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfigUpdatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent

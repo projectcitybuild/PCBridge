@@ -4,15 +4,14 @@ import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
 import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
+import com.projectcitybuild.pcbridge.platform.paper.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
 import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
-import com.projectcitybuild.pcbridge.runtime.discord.DiscordSend
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegrationRegistrar
 import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
-import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownReason
 import com.projectcitybuild.pcbridge.runtime.lifecycle.StartReason
@@ -69,7 +68,6 @@ class PCBridgeApplication(
     private val reliableEventOutbox: ReliableEventOutbox,
     private val openPersistenceStore: suspend () -> Unit,
     private val closePersistenceStore: () -> Unit,
-    private val discordSend: DiscordSend,
     private val httpServer: HttpServer,
     private val timer: SpigotTimer,
     private val stateHandovers: () -> List<EngineStateHandover> = { emptyList() },
@@ -356,7 +354,6 @@ class PCBridgeApplication(
         failures: MutableList<Throwable>,
         budget: StopBudget,
     ) {
-        attemptCleanupStep(failures, budget.nextTimeout()) { discordSend.shutdown() }
         attemptCleanupStep(failures, budget.nextTimeout()) { timer.shutdownAndJoin() }
     }
 

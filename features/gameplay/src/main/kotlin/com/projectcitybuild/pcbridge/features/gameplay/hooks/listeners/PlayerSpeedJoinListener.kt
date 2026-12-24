@@ -3,8 +3,8 @@ package com.projectcitybuild.pcbridge.features.gameplay.hooks.listeners
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.features.gameplay.domain.services.PlayerSpeedService
 import com.projectcitybuild.pcbridge.features.gameplay.gameplayTracer
+import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.lifecycle.MissedJoinAction
-import com.projectcitybuild.pcbridge.runtime.listeners.traced
 import kotlinx.coroutines.CancellationException
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler

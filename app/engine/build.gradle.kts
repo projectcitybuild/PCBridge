@@ -67,6 +67,7 @@ dependencies {
     implementation(project(":platform:paper"))
 
     // Runtime
+    implementation(project(":shared:cooldowns"))
     implementation(project(":runtime"))
 
     testImplementation(project(":core:support:tests"))

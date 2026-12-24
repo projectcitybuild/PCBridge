@@ -10,7 +10,7 @@ import com.projectcitybuild.pcbridge.features.bans.domain.actions.CreateUuidBan
 import com.projectcitybuild.pcbridge.features.bans.domain.utilities.toMiniMessage
 import com.projectcitybuild.pcbridge.features.bans.hooks.dialogs.CreateBanDialog
 import com.projectcitybuild.pcbridge.platform.paper.extensions.onlinePlayer
-import com.projectcitybuild.pcbridge.runtime.listeners.traced
+import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.permissions.hasPermission
 import io.papermc.paper.connection.PlayerGameConnection
 import io.papermc.paper.event.player.PlayerCustomClickEvent

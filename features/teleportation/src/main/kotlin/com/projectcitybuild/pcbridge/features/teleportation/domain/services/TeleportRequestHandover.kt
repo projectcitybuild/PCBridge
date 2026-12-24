@@ -3,7 +3,7 @@ package com.projectcitybuild.pcbridge.features.teleportation.domain.services
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportRequest
-import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
+import com.projectcitybuild.pcbridge.platform.paper.lifecycle.EngineStateHandover
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString

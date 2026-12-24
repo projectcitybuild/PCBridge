@@ -13,7 +13,7 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.command
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executesSuspending
 import com.projectcitybuild.pcbridge.platform.paper.commands.requiresPermission
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
-import com.projectcitybuild.pcbridge.runtime.pagination.PageComponentBuilder
+import com.projectcitybuild.pcbridge.shared.pagination.PageComponentBuilder
 import org.bukkit.plugin.Plugin
 import kotlin.math.ceil
 

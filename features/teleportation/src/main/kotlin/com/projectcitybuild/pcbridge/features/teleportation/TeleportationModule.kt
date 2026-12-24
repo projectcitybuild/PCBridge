@@ -30,8 +30,8 @@ import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.Telep
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportToCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.listeners.DeathLocationListener
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.listeners.TeleportRequestListener
+import com.projectcitybuild.pcbridge.platform.paper.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
-import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.runtime.teleportation.TeleportRecorder
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf

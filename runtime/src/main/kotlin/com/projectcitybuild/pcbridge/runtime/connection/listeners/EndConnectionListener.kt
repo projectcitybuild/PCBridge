@@ -1,10 +1,10 @@
 package com.projectcitybuild.pcbridge.runtime.connection.listeners
 
 import com.projectcitybuild.pcbridge.core.observability.errors.ErrorTracker
+import com.projectcitybuild.pcbridge.platform.paper.listeners.runListenerSafely
+import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionLifecycleService
 import com.projectcitybuild.pcbridge.runtime.connection.connectionTracer
-import com.projectcitybuild.pcbridge.runtime.listeners.runListenerSafely
-import com.projectcitybuild.pcbridge.runtime.listeners.traced
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener

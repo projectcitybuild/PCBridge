@@ -1,8 +1,8 @@
 package com.projectcitybuild.pcbridge.features.discordbridge
 
+import com.projectcitybuild.pcbridge.platform.paper.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.runtime.chat.ChatForwarder
 import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
-import com.projectcitybuild.pcbridge.runtime.lifecycle.EngineStateHandover
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.bind
 import org.koin.dsl.binds

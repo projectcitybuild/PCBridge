@@ -4,7 +4,7 @@ import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParserError
 import com.projectcitybuild.pcbridge.core.l10n.LocalizedComponentException
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.observability.logging.logSync
-import com.projectcitybuild.pcbridge.runtime.cooldowns.CooldownException
+import com.projectcitybuild.pcbridge.shared.cooldowns.CooldownException
 import kotlinx.coroutines.CancellationException
 import org.bukkit.command.CommandSender
 

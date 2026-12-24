@@ -5,7 +5,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MailCat
 import com.projectcitybuild.pcbridge.features.mail.MailPermissions
 import com.projectcitybuild.pcbridge.features.mail.hooks.webhooks.PlayerMailReceived
 import com.projectcitybuild.pcbridge.features.mail.mailTracer
-import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
+import com.projectcitybuild.pcbridge.platform.paper.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
 import org.bukkit.Server
 import org.bukkit.event.EventHandler

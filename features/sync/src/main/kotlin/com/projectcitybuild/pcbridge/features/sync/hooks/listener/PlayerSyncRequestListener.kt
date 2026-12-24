@@ -3,7 +3,7 @@ package com.projectcitybuild.pcbridge.features.sync.hooks.listener
 import com.projectcitybuild.pcbridge.features.sync.domain.actions.SyncPlayer
 import com.projectcitybuild.pcbridge.features.sync.hooks.webhooks.PlayerSyncRequested
 import com.projectcitybuild.pcbridge.features.sync.syncTracer
-import com.projectcitybuild.pcbridge.runtime.listeners.traced
+import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener

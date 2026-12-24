@@ -60,7 +60,6 @@ data class LocalConfigKeyValues(
 
     @Serializable
     data class Discord(
-        val contentAlertWebhook: String = "",
         val botToken: String = "",
         val channels: Channels = Channels(),
         val console: Console = Console(),
@@ -106,9 +105,7 @@ fun LocalConfigKeyValues.Companion.default() = LocalConfigKeyValues(
         sentryDsn = "",
         traceSampleRate = 1.0,
     ),
-    discord = LocalConfigKeyValues.Discord(
-        contentAlertWebhook = "",
-    ),
+    discord = LocalConfigKeyValues.Discord(),
     votifier = LocalConfigKeyValues.Votifier.default(),
 )
 

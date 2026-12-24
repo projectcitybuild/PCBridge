@@ -8,8 +8,8 @@ import com.projectcitybuild.pcbridge.features.bans.domain.utilities.toMiniMessag
 import com.projectcitybuild.pcbridge.features.bans.hooks.webhooks.IPBanRequested
 import com.projectcitybuild.pcbridge.features.bans.hooks.webhooks.UUIDBanRequested
 import com.projectcitybuild.pcbridge.platform.paper.extensions.onlinePlayer
+import com.projectcitybuild.pcbridge.platform.paper.listeners.tracedSync
 import com.projectcitybuild.pcbridge.platform.paper.utilities.SpigotSanitizer
-import com.projectcitybuild.pcbridge.runtime.listeners.tracedSync
 import com.projectcitybuild.pcbridge.runtime.webhooks.events.WebhookReceivedEvent
 import org.bukkit.Server
 import org.bukkit.event.EventHandler

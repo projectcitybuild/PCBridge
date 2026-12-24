@@ -3,8 +3,8 @@ package com.projectcitybuild.pcbridge.features.nickname.hooks.listeners
 import com.projectcitybuild.pcbridge.features.nickname.domain.repositories.NicknameRepository
 import com.projectcitybuild.pcbridge.features.nickname.domain.services.NicknameDisplay
 import com.projectcitybuild.pcbridge.features.nickname.nicknameTracer
+import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.lifecycle.LateAuthorizationAction
-import com.projectcitybuild.pcbridge.runtime.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
 import org.bukkit.Server
 import org.bukkit.entity.Player

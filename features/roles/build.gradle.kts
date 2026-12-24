@@ -3,5 +3,6 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":platform:paper"))
     implementation(project(":runtime"))
 }

@@ -7,6 +7,7 @@ repositories {
 }
 
 dependencies {
+    implementation(project(":shared:cooldowns"))
     implementation(project(":core:local-config"))
     api(project(":core:pcbridge-api"))
     implementation(project(":core:observability"))

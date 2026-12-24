@@ -14,6 +14,7 @@ dependencies {
 
     implementation(libs.mccoroutine.api)
     implementation(libs.mccoroutine.core)
+    implementation(libs.opentelemetry.kotlin)
 
     testImplementation(project(":core:support:tests"))
 }
