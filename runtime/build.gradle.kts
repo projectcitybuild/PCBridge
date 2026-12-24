@@ -6,6 +6,16 @@ repositories {
     mavenCentral()
 }
 
+/**
+ * Put code in `runtime` only if it is one of these:
+ *
+ * - A hook that features implement or register.
+ * - A part of the player session lifecycle.
+ * - A service that many features use, and that is a part of these two.
+ *
+ * If code has one user, put it in the module of that user. If more than one
+ * module uses it, and it is not a part of the list above, put it in `shared:*`.
+ */
 dependencies {
     implementation(project(":shared:cooldowns"))
     implementation(project(":core:local-config"))
