@@ -6,6 +6,8 @@ object GameplayPermissions {
     val BURN = PermissionNode("pcbridge.gameplay.burn")
     val EXTINGUISH = PermissionNode("pcbridge.gameplay.extinguish")
     val FEED = PermissionNode("pcbridge.gameplay.feed")
+    val GOD = PermissionNode("pcbridge.gameplay.god")
+    val GOD_OTHERS = PermissionNode("pcbridge.gameplay.god.others")
     val GAMEMODE = PermissionNode("pcbridge.gameplay.gamemode")
     val HEAL = PermissionNode("pcbridge.gameplay.heal")
     val ICE = PermissionNode("pcbridge.gameplay.freeze")

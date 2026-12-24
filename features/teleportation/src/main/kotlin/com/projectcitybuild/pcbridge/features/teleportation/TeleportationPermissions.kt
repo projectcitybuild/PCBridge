@@ -21,6 +21,12 @@ object TeleportationPermissions {
     // Can teleport to coordinates
     val POSITION = PermissionNode("pcbridge.teleport.position")
 
+    // Can teleport to the surface above them
+    val TOP = PermissionNode("pcbridge.teleport.top")
+
+    // Can teleport to the block that they look at
+    val JUMP = PermissionNode("pcbridge.teleport.jump")
+
     // Can return to the previous location
     val BACK = PermissionNode("pcbridge.teleport.back")
 

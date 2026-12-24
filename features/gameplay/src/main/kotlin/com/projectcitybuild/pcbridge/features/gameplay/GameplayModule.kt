@@ -12,6 +12,7 @@ import com.projectcitybuild.pcbridge.features.gameplay.hooks.commands.DieCommand
 import com.projectcitybuild.pcbridge.features.gameplay.hooks.commands.ExtinguishCommand
 import com.projectcitybuild.pcbridge.features.gameplay.hooks.commands.FeedCommand
 import com.projectcitybuild.pcbridge.features.gameplay.hooks.commands.GameModeCommand
+import com.projectcitybuild.pcbridge.features.gameplay.hooks.commands.GodCommand
 import com.projectcitybuild.pcbridge.features.gameplay.hooks.commands.HealCommand
 import com.projectcitybuild.pcbridge.features.gameplay.hooks.commands.IceCommand
 import com.projectcitybuild.pcbridge.features.gameplay.hooks.commands.KillCommand
@@ -37,6 +38,7 @@ val gameplayModule =
                 get<ExtinguishCommand>(),
                 get<FeedCommand>(),
                 get<GameModeCommand>(),
+                get<GodCommand>(),
                 get<HealCommand>(),
                 get<IceCommand>(),
                 get<KillCommand>(),
@@ -59,6 +61,7 @@ val gameplayModule =
         factoryOf(::ExtinguishCommand)
         factoryOf(::FeedCommand)
         factoryOf(::GameModeCommand)
+        factoryOf(::GodCommand)
         factoryOf(::HealCommand)
         factoryOf(::IceCommand)
         factoryOf(::KillCommand)

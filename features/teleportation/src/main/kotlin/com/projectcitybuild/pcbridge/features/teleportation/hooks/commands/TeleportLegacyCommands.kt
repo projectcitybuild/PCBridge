@@ -2,7 +2,9 @@ package com.projectcitybuild.pcbridge.features.teleportation.hooks.commands
 
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportService
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.legacy.BackCommand
+import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.legacy.JumpCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.legacy.RtpCommand
+import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.legacy.TopCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.legacy.TpAcceptCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.legacy.TpAllCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.legacy.TpCancelCommand
@@ -37,6 +39,8 @@ class TeleportLegacyCommands(
             add(TpoHereCommand(plugin, server, teleportService))
             add(TpAllCommand(plugin, server, teleportService))
             add(TpPosCommand(plugin, teleportService))
+            add(TopCommand(plugin, teleportService))
+            add(JumpCommand(plugin, teleportService))
         }
         add(BackCommand(plugin, server, teleportService))
         add(RtpCommand(plugin, teleportService))

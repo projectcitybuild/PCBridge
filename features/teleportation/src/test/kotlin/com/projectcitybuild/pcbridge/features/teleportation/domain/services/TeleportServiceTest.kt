@@ -23,9 +23,12 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import net.kyori.adventure.text.Component
+import org.bukkit.FluidCollisionMode
 import org.bukkit.Location
+import org.bukkit.Material
 import org.bukkit.Server
 import org.bukkit.World
+import org.bukkit.block.Block
 import org.bukkit.command.ConsoleCommandSender
 import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause
@@ -77,6 +80,78 @@ class TeleportServiceTest {
             findRandomLocation = findRandomLocation,
             teleportModes = teleportModes,
         )
+
+    @Test
+    fun `top and jump require their own permissions`() = runBlocking {
+        val player = player("Steve")
+
+        application.top(player)
+        application.jump(player)
+
+        verify(player, times(2)).sendMessage(l10n.teleportation.errorTeleportPermission)
+        verifyNoInteractions(playerTeleporter)
+    }
+
+    @Test
+    fun `top moves to the safe surface of the current column`() = runBlocking {
+        val player = player("Steve", TeleportationPermissions.TOP)
+        val location = Location(world, 1.2, 20.0, 3.7)
+        whenever(player.location).thenReturn(location)
+
+        application.top(player)
+
+        verify(playerTeleporter).move(
+            eq(player),
+            eq(location),
+            eq(TeleportCause.COMMAND),
+            eq(
+                PlayerTeleporter.TeleportOptions(
+                    adjustYForSafety = true,
+                    snapToBlockCenter = true,
+                    playSound = false,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `jump moves on top of the block in sight`() = runBlocking {
+        val player = player("Steve", TeleportationPermissions.JUMP)
+        whenever(player.location).thenReturn(Location(world, 0.0, 64.0, 0.0, 90f, 10f))
+        val block = targetBlock(Material.STONE)
+        whenever(player.getTargetBlockExact(256, FluidCollisionMode.ALWAYS)).thenReturn(block)
+
+        application.jump(player)
+
+        verify(playerTeleporter).move(
+            eq(player),
+            eq(Location(world, 10.5, 71.0, -3.5, 90f, 10f)),
+            eq(TeleportCause.COMMAND),
+            eq(PlayerTeleporter.TeleportOptions(raiseAboveTerrain = true, playSound = false)),
+        )
+    }
+
+    @Test
+    fun `jump refuses a hazardous block or no block`() = runBlocking {
+        val player = player("Steve", TeleportationPermissions.JUMP)
+        val lava = targetBlock(Material.LAVA)
+        whenever(player.getTargetBlockExact(256, FluidCollisionMode.ALWAYS)).thenReturn(lava, null)
+
+        application.jump(player)
+        application.jump(player)
+
+        verify(player).sendMessage(l10n.teleportation.errorCouldNotFindSafeLocation)
+        verify(player).sendMessage(l10n.teleportation.errorNoBlockInSight)
+        verifyNoInteractions(playerTeleporter)
+    }
+
+    private fun targetBlock(type: Material) = mock<Block>().also {
+        whenever(it.type).thenReturn(type)
+        whenever(it.world).thenReturn(world)
+        whenever(it.x).thenReturn(10)
+        whenever(it.y).thenReturn(70)
+        whenever(it.z).thenReturn(-4)
+    }
 
     @Test
     fun `random teleport requires its permission before searching`() = runBlocking {

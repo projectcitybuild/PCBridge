@@ -45,6 +45,8 @@ class GameplayCommandPermissionsTest {
                 "walkspeed 2 Alex",
             )
             assertRequires(GameplayPermissions.GAMEMODE, GameModeCommand(plugin, server, executor), "gamemode creative")
+            assertRequires(GameplayPermissions.GOD, GodCommand(plugin, server, executor), "god")
+            assertRequires(GameplayPermissions.GOD_OTHERS, GodCommand(plugin, server, executor), "god Alex")
             assertRequires(GameplayPermissions.HEAL, HealCommand(plugin, server, executor), "heal Alex")
             assertRequires(GameplayPermissions.ICE, IceCommand(plugin, server, executor), "ice Alex")
             assertRequires(GameplayPermissions.KILL, KillCommand(plugin, server, executor), "kill Alex")

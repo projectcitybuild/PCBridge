@@ -9,6 +9,8 @@ import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder
 import kotlin.time.Duration
 
 class TeleportationStrings internal constructor() {
+    val errorNoBlockInSight = mm("<${Hex.ERROR}>There is no block in sight</${Hex.ERROR}>")
+
     val errorCouldNotFindSafeLocation = mm("<${Hex.ERROR}>Failed to find a safe location</${Hex.ERROR}>")
 
     val errorTeleportPermission = mm("<${Hex.ERROR}>You do not have permission to use this teleport option</${Hex.ERROR}>")

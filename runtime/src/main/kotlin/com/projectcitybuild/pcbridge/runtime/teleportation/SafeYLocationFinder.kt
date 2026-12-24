@@ -119,6 +119,9 @@ internal enum class LandingType {
     HAZARD,
 }
 
+/** True if a player must not be in the block or stand on it. */
+fun Block.isTeleportHazard(): Boolean = landingTypeOf(this) == LandingType.HAZARD
+
 internal fun landingTypeOf(block: Block): LandingType = when {
     block.type in hazardousMaterials -> LandingType.HAZARD
     block.isPassable -> LandingType.CLEAR

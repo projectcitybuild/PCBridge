@@ -7,6 +7,7 @@ class GameplayStrings internal constructor() {
     val extinguishCommandDescription = "Extinguishes a player"
     val feedCommandDescription = "Restores a player's hunger"
     val gameModeCommandDescription = "Changes a player's game mode"
+    val godCommandDescription = "Toggles whether a player can take damage"
     val healCommandDescription = "Restores a player's health"
     val iceCommandDescription = "Freezes a player for a duration"
     val killCommandDescription = "Kills a player"
@@ -68,6 +69,16 @@ class GameplayStrings internal constructor() {
             "<${Hex.DYNAMIC}><game-mode></${Hex.DYNAMIC}></${Hex.SUCCESS}>",
         Placeholder.unparsed("name", name),
         Placeholder.unparsed("game-mode", gameMode),
+    )
+
+    fun playerGodModeEnabled(name: String) = mm(
+        "<${Hex.SUCCESS}>God mode is on for <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}></${Hex.SUCCESS}>",
+        Placeholder.unparsed("name", name),
+    )
+
+    fun playerGodModeDisabled(name: String) = mm(
+        "<${Hex.SUCCESS}>God mode is off for <${Hex.DYNAMIC}><name></${Hex.DYNAMIC}></${Hex.SUCCESS}>",
+        Placeholder.unparsed("name", name),
     )
 
     fun playerHealed(name: String) = mm(

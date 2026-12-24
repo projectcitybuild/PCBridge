@@ -17,9 +17,11 @@ import com.projectcitybuild.pcbridge.runtime.state.data.TeleportMode
 import com.projectcitybuild.pcbridge.runtime.teleportation.PlayerTeleporter
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.SafeDestinationNotFoundException
 import com.projectcitybuild.pcbridge.runtime.teleportation.exceptions.TeleportFailedException
+import com.projectcitybuild.pcbridge.runtime.teleportation.isTeleportHazard
 import com.projectcitybuild.pcbridge.runtime.teleportation.storage.TeleportHistoryStorage
 import kotlinx.coroutines.withContext
 import net.kyori.adventure.text.Component
+import org.bukkit.FluidCollisionMode
 import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.command.CommandSender
@@ -34,6 +36,8 @@ import kotlin.math.hypot
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toKotlinDuration
+
+private const val MAX_JUMP_DISTANCE = 256
 
 class TeleportService(
     private val plugin: JavaPlugin,
@@ -452,6 +456,56 @@ class TeleportService(
                 },
             )
         }
+    }
+
+    suspend fun top(player: Player) {
+        if (!validate(player, validator.top(player))) {
+            return
+        }
+        val options = PlayerTeleporter.TeleportOptions(
+            adjustYForSafety = true,
+            snapToBlockCenter = true,
+        )
+        if (move(player, player.location, recipient = null, silent = true, options = options)) {
+            reportLocation(player)
+        }
+    }
+
+    suspend fun jump(player: Player) {
+        if (!validate(player, validator.jump(player))) {
+            return
+        }
+        // Includes fluids, so that the player does not land under lava or water
+        val block = player.getTargetBlockExact(MAX_JUMP_DISTANCE, FluidCollisionMode.ALWAYS)
+        if (block == null) {
+            player.sendMessage(l10n.teleportation.errorNoBlockInSight)
+            return
+        }
+        if (block.isTeleportHazard()) {
+            player.sendMessage(l10n.teleportation.errorCouldNotFindSafeLocation)
+            return
+        }
+        val current = player.location
+        val destination = Location(
+            block.world,
+            block.x + 0.5,
+            block.y + 1.0,
+            block.z + 0.5,
+            current.yaw,
+            current.pitch,
+        )
+        val options = PlayerTeleporter.TeleportOptions(raiseAboveTerrain = true)
+        if (move(player, destination, recipient = null, silent = true, options = options)) {
+            reportLocation(player)
+        }
+    }
+
+    private fun reportLocation(player: Player) {
+        // The destination can be adjusted, thus read where the player is now
+        val location = player.location
+        player.sendMessage(
+            l10n.teleportation.teleportedToCoordinate(location.blockX, location.blockY, location.blockZ),
+        )
     }
 
     suspend fun random(player: Player) {

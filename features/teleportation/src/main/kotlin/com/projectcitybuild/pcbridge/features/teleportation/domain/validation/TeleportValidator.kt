@@ -158,6 +158,23 @@ class TeleportValidator {
         return valid()
     }
 
+    fun top(player: Player) = self(player, TeleportationPermissions.TOP)
+
+    fun jump(player: Player) = self(player, TeleportationPermissions.JUMP)
+
+    private fun self(
+        player: Player,
+        required: PermissionNode,
+    ): ValidationResult<Unit> {
+        permission(player, required)?.let {
+            return invalid(it)
+        }
+        if (!player.isOnline) {
+            return invalid(TeleportValidationError.TargetOffline)
+        }
+        return valid()
+    }
+
     fun random(player: Player): ValidationResult<Unit> {
         permission(player, TeleportationPermissions.RANDOM)?.let {
             return invalid(it)
