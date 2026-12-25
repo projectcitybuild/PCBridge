@@ -19,14 +19,10 @@ jobs:
       - name: Install Java
         uses: ./.github/actions/setup-java
 
-      - name: Check the code style
-        run: ./gradlew ktlintCheck --parallel
-
-      - name: Audit localization consistency
-        run: ./gradlew :core:l10n:auditL10n
-
-      - name: Run tests
-        run: ./gradlew test --parallel
+      # One command, so that Gradle configures the project one time. With --continue, a
+      # failure of one check does not hide the results of the other checks.
+      - name: Check the code style, audit localization and run tests
+        run: ./gradlew ktlintCheck :core:l10n:auditL10n test --continue
 
       - name: Upload test results to Codecov
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
