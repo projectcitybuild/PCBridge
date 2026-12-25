@@ -16,6 +16,8 @@ val stringsEnSources = layout.projectDirectory
 
 tasks.named<Test>("test") {
     systemProperty("stringsEnSources", stringsEnSources.absolutePath)
+    // The test reads these files. Without this input, the build cache can give an old result.
+    inputs.dir(stringsEnSources)
 }
 
 val testSourceSet = sourceSets.named("test")
