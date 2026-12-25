@@ -8,6 +8,13 @@ object ParticleSlots {
     val TRAIL = trail("trail", "Walking trail")
     val FLIGHT_TRAIL = trail("flight_trail", "Flying trail")
     val ELYTRA_TRAIL = trail("elytra_trail", "Elytra trail")
+    val ARROW = CosmeticSlot("arrow", "Arrow effect") {
+        ArrowStyle(
+            particle = it.group("particle").particles(maxCount = 8, maxSpread = 1.0, maxSpeed = 0.5),
+            shape = it.choice("shape", arrowShapes),
+            impact = it.group("impact").particles(maxCount = 40, maxSpread = 1.0, maxSpeed = 1.0),
+        )
+    }
     val AURA = CosmeticSlot("aura", "Aura") {
         AuraStyle(particle = it.group("particle").auraParticle(), shape = it.choice("shape", shapes))
     }
@@ -19,8 +26,9 @@ object ParticleSlots {
         )
     }
 
-    val all = listOf(TRAIL, FLIGHT_TRAIL, ELYTRA_TRAIL, AURA, TELEPORT)
+    val all = listOf(TRAIL, FLIGHT_TRAIL, ELYTRA_TRAIL, ARROW, AURA, TELEPORT)
 
+    private val arrowShapes get() = ArrowShape.entries.associateBy { it.name.lowercase() }
     private val shapes get() = AuraShape.entries.associateBy { it.name.lowercase() }
 
     private fun trail(

@@ -8,8 +8,11 @@ import org.bukkit.entity.Player
  * Sends particles, but not more than a limit for each viewer in each frame. Thus
  * a crowd cannot cause lag for the players in it: the work increases with the
  * number of players, and not with the number of pairs of players.
+ *
+ * @param maxPackets The limit for each viewer in each frame.
  */
 class ParticleEmitter(
+    private val maxPackets: Int = LIMIT,
     private val show: (ParticleStyle, Location, List<Player>) -> Unit = { style, location, viewers -> style.show(location, viewers) },
 ) {
     private val sent = mutableMapOf<Int, Int>()
@@ -18,8 +21,8 @@ class ParticleEmitter(
     fun startFrame(load: CosmeticLoad) {
         sent.clear()
         limit = when (load) {
-            CosmeticLoad.FULL -> LIMIT
-            CosmeticLoad.REDUCED -> LIMIT / 3
+            CosmeticLoad.FULL -> maxPackets
+            CosmeticLoad.REDUCED -> maxPackets / 3
             CosmeticLoad.PAUSED -> 0
         }
     }
@@ -49,7 +52,7 @@ class ParticleEmitter(
     }
 
     internal companion object {
-        /** Packets for each viewer in each frame. */
+        /** The usual number of packets for each viewer in each frame. */
         const val LIMIT = 30
 
         /** The client does not show particles that are farther away. */

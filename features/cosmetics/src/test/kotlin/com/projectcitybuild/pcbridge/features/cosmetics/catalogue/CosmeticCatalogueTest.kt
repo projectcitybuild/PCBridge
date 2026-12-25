@@ -43,7 +43,7 @@ class CosmeticCatalogueTest {
 
         val shown = shownOf(*imported.map { CosmeticDefinition(it.id, it.name, 1, it.settings) }.toTypedArray())
 
-        assertEquals(127, shown.size)
+        assertEquals(132, shown.size)
         assertEquals(imported.map { it.id }, shown)
     }
 

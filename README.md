@@ -296,7 +296,7 @@ All the code is in `features/cosmetics`:
 | `catalogue` | Gets the cosmetics from PCB and reads their settings |
 | `loadout` | What players own and wear, and `/loadout` |
 | `effects/text` | Name colors, tab list names, chat icons and their colors, join and leave messages |
-| `effects/particles` | Trails, auras and teleport effects |
+| `effects/particles` | Trails, arrow effects, auras and teleport effects |
 | `effects/wearables` | Hats |
 | `effects/pets` | Pets |
 | `photomode` | `/photo` |

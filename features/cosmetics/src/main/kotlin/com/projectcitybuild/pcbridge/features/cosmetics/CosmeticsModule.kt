@@ -15,8 +15,10 @@ import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.CosmeticDefini
 import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.hooks.events.CosmeticsChangedHandler
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.domain.ParticleEmitter
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.domain.ParticleSlots
+import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.hooks.ArrowTrails
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.hooks.MovementParticles
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.hooks.TeleportEffects
+import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.hooks.listeners.ArrowLaunchListener
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.pets.domain.PetSlots
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.pets.hooks.PetFollower
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.domain.TextSlots
@@ -80,6 +82,7 @@ val cosmeticsModule =
                 get<MomentCommand>(),
             )
             listeners(
+                get<ArrowLaunchListener>(),
                 get<CosmeticEntityListener>(),
                 get<LoadoutDialogListener>(),
                 get<LoadoutLeaveListener>(),
@@ -178,6 +181,8 @@ private fun Module.textEffects() {
 
 private fun Module.particleEffects() {
     single { MovementParticles(loadouts = get(), emitter = ParticleEmitter()) } bind CosmeticTickHandler::class
+    single { ArrowTrails(loadouts = get(), audience = get()) } bind CosmeticTickHandler::class
+    factoryOf(::ArrowLaunchListener)
     single { TeleportEffects(loadouts = get(), audience = get()) } bind TeleportObserver::class
 }
 
