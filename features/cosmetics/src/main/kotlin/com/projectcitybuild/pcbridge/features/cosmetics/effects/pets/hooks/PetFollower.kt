@@ -5,11 +5,11 @@ import com.projectcitybuild.pcbridge.features.cosmetics.effects.pets.domain.PetS
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.pets.domain.PetStyle
 import com.projectcitybuild.pcbridge.features.cosmetics.entities.CosmeticEntities
 import com.projectcitybuild.pcbridge.features.cosmetics.entities.CosmeticFollowers
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.Loadouts
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticFrame
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticTickHandler
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.FramePlayer
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.Movement
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.Wardrobe
 import org.bukkit.Location
 import org.bukkit.entity.Ageable
 import org.bukkit.entity.Breedable
@@ -21,7 +21,7 @@ import kotlin.math.floor
  * class.
  */
 class PetFollower(
-    private val wardrobe: Wardrobe,
+    private val loadouts: Loadouts,
     entities: CosmeticEntities,
 ) : CosmeticTickHandler {
     private val followers = CosmeticFollowers<PetStyle, Mob>(entities, typeOf = { it.type }) { style, mob ->
@@ -41,7 +41,7 @@ class PetFollower(
         frame = frame,
         // A pet cannot follow a player who uses an elytra.
         styleOf = { owner ->
-            wardrobe.worn(owner.player.uniqueId, PetSlots.PET)?.takeIf { owner.movement != Movement.GLIDING }
+            loadouts.worn(owner.player.uniqueId, PetSlots.PET)?.takeIf { owner.movement != Movement.GLIDING }
         },
         positionOf = ::nextLocation,
     )
@@ -51,7 +51,7 @@ class PetFollower(
         pet: Mob?,
     ): Location {
         val at = owner.location
-        val flies = wardrobe.worn(owner.player.uniqueId, PetSlots.PET)?.flies == true
+        val flies = loadouts.worn(owner.player.uniqueId, PetSlots.PET)?.flies == true
         val groundY = { x: Double, z: Double -> if (flies) at.y + HOVER_HEIGHT else groundY(at, x, z) }
 
         val next = if (pet == null) {

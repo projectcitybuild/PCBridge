@@ -3,6 +3,7 @@ package com.projectcitybuild.pcbridge.features.cosmetics.effects.text.domain
 import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.CosmeticSettingsReader
 import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.CosmeticSlot
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.TextColor
 
 object TextSlots {
     val NAME_COLOR = CosmeticSlot("name_color", "Name color", preview = { it.apply(Component.text(SAMPLE_NAME)) }) {
@@ -15,19 +16,16 @@ object TextSlots {
             suffix = it.optionalText("suffix", maxLength = 8),
         )
     }
-    val TITLE = CosmeticSlot<Component>("title", "Chat title", preview = { it }) {
-        it.colorStyle().apply(Component.text("[${it.text("text", maxLength = 24)}]"))
-    }
     val CHAT_ICON = CosmeticSlot<Component>("chat_icon", "Chat icon", preview = { it }) {
         it.colorStyle().apply(Component.text(it.text("icon", maxLength = 4)))
     }
-    val CHAT_COLOR = CosmeticSlot("chat_color", "Chat color", preview = { it.apply(Component.text(SAMPLE_MESSAGE)) }) {
-        it.colorStyle()
+    val CHAT_ICON_COLOR = CosmeticSlot("chat_icon_color", "Chat icon color", preview = { Component.text(SAMPLE_ICON, it) }) {
+        TextColor.color(it.color("color"))
     }
     val JOIN_MESSAGE = connectionMessage("join_message", "Join message")
     val LEAVE_MESSAGE = connectionMessage("leave_message", "Leave message")
 
-    val all = listOf(NAME_COLOR, TAB_NAME, TITLE, CHAT_ICON, CHAT_COLOR, JOIN_MESSAGE, LEAVE_MESSAGE)
+    val all = listOf(NAME_COLOR, TAB_NAME, CHAT_ICON, CHAT_ICON_COLOR, JOIN_MESSAGE, LEAVE_MESSAGE)
 
     private fun connectionMessage(
         name: String,
@@ -45,4 +43,4 @@ object TextSlots {
 }
 
 private const val SAMPLE_NAME = "Your name"
-private const val SAMPLE_MESSAGE = "Hello from Project City Build!"
+private const val SAMPLE_ICON = "★"

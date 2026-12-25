@@ -3,7 +3,7 @@ import { expectPluginCommandDenied, grantPermission, runPluginCommand } from './
 import { permissionNodes } from './helpers/permission-nodes.generated.js';
 
 test('players without permission cannot use cosmetics', async ({ player }) => {
-  await expectPluginCommandDenied(player, 'wardrobe');
+  await expectPluginCommandDenied(player, 'loadout');
   await expectPluginCommandDenied(player, 'photo pose standing');
   await expectPluginCommandDenied(player, 'moment start party');
 });

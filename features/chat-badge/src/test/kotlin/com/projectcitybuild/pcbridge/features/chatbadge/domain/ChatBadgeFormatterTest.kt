@@ -1,10 +1,10 @@
 package com.projectcitybuild.pcbridge.features.chatbadge.domain
 
+import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerBadge
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class ChatBadgeFormatterTest {
@@ -12,8 +12,11 @@ class ChatBadgeFormatterTest {
     private val plainTextSerializer = PlainTextComponentSerializer.plainText()
 
     @Test
-    fun `returns no component when the player has no badges`() {
-        assertNull(formatter.format(emptyList(), "<yellow>★</yellow>"))
+    fun `the hover text tells that the player has no badges`() {
+        val icon = formatter.format(emptyList(), "<yellow>★</yellow>")
+
+        assertEquals("★", plainTextSerializer.serialize(icon))
+        assertEquals(l10n.chatBadge.noBadges, icon.hoverEvent()?.value())
     }
 
     @Test
@@ -26,9 +29,8 @@ class ChatBadgeFormatterTest {
 
         val result = formatter.format(badges, "<yellow>★</yellow>")
 
-        val component = requireNotNull(result)
-        assertEquals("★", plainTextSerializer.serialize(component))
-        val hoverText = requireNotNull(component.hoverEvent()).value() as Component
+        assertEquals("★", plainTextSerializer.serialize(result))
+        val hoverText = requireNotNull(result.hoverEvent()).value() as Component
         assertEquals(
             listOf("◆ Builder", "✦ Helper"),
             plainTextSerializer.serialize(hoverText).lines().takeLast(2),

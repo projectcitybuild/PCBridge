@@ -35,5 +35,5 @@ val chatBadgeModule =
             Cache.Builder<UUID, ChatBadgeRepository.CachedComponent>().build()
         }
 
-        factoryOf(::ChatBadgeDecorator)
+        factory { ChatBadgeDecorator(chatBadgeRepository = get(), iconStylers = { getAll() }) }
     }

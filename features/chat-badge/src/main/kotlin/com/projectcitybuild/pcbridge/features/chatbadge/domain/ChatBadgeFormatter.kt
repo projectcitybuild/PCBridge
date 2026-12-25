@@ -10,10 +10,11 @@ class ChatBadgeFormatter {
     fun format(
         badges: List<PlayerBadge>,
         icon: String,
-    ): Component? {
-        if (badges.isEmpty()) {
-            return null
-        }
+    ): Component = MiniMessage.miniMessage()
+        .deserialize(icon)
+        .hoverEvent(HoverEvent.showText(if (badges.isEmpty()) l10n.chatBadge.noBadges else describe(badges)))
+
+    private fun describe(badges: List<PlayerBadge>): Component {
         val formattedBadge =
             Component.text().append(
                 l10n.chatBadge.chatBadgeHeader
@@ -31,8 +32,6 @@ class ChatBadgeFormatter {
                 }
             }
         }
-        return MiniMessage.miniMessage()
-            .deserialize(icon)
-            .hoverEvent(HoverEvent.showText(formattedBadge))
+        return formattedBadge.build()
     }
 }

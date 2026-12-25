@@ -7,6 +7,8 @@ class ChatBadgeStrings internal constructor() {
 
     val chatBadgeDivider = Component.text("---", secondaryColor)
 
+    val noBadges = Component.text("This player has no badges", secondaryColor)
+
     /**
      * @param placement 1 for first place, or null if the trophy is not for a placement
      */

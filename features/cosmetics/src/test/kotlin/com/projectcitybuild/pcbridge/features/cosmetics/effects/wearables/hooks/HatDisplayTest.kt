@@ -2,12 +2,12 @@ package com.projectcitybuild.pcbridge.features.cosmetics.effects.wearables.hooks
 
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.wearables.domain.HatStyle
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.wearables.domain.WearableSlots
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.Loadouts
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticFrame
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticLoad
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.FramePlayer
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.Movement
 import com.projectcitybuild.pcbridge.features.cosmetics.visibility.CosmeticAudience
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.Wardrobe
 import org.bukkit.Location
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -29,15 +29,15 @@ class HatDisplayTest {
     private val hatItem = mock<ItemStack>()
     private val helmet = mock<ItemStack>()
     private val inventory = mock<PlayerInventory>()
-    private val wardrobe = mock<Wardrobe>()
+    private val loadouts = mock<Loadouts>()
     private val audience = mock<CosmeticAudience>()
-    private val hats = HatDisplay(wardrobe) { hatItem }
+    private val hats = HatDisplay(loadouts) { hatItem }
     private val wearer = player(1).also { whenever(it.inventory).thenReturn(inventory) }
     private val viewer = player(2)
     private val seen = mutableListOf<ItemStack?>()
 
     init {
-        whenever(wardrobe.worn(any(), eq(WearableSlots.HAT))).thenReturn(HatStyle(Material.CAKE))
+        whenever(loadouts.worn(any(), eq(WearableSlots.HAT))).thenReturn(HatStyle(Material.CAKE))
         whenever(viewer.sendEquipmentChange(any(), any<EquipmentSlot>(), anyOrNull())).thenAnswer { seen.add(it.getArgument(2)) }
         viewers(wearer, viewer)
     }

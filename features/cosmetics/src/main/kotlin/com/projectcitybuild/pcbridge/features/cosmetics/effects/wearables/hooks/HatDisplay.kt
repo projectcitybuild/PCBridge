@@ -2,11 +2,11 @@ package com.projectcitybuild.pcbridge.features.cosmetics.effects.wearables.hooks
 
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.wearables.domain.HatStyle
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.wearables.domain.WearableSlots
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.Loadouts
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticFrame
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticTickHandler
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.FramePlayer
 import com.projectcitybuild.pcbridge.features.cosmetics.visibility.ViewerSet
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.Wardrobe
 import org.bukkit.entity.Player
 import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.ItemStack
@@ -20,7 +20,7 @@ import org.bukkit.inventory.ItemStack
  * - A real helmet has priority, because other players must see the armor.
  */
 class HatDisplay(
-    private val wardrobe: Wardrobe,
+    private val loadouts: Loadouts,
     private val makeItem: (HatStyle) -> ItemStack = { ItemStack(it.item) },
 ) : CosmeticTickHandler {
     private class ShownHat(
@@ -52,7 +52,7 @@ class HatDisplay(
     private fun update(framePlayer: FramePlayer) {
         val wearer = framePlayer.player
         val hasHelmet = wearer.inventory.helmet?.isEmpty == false
-        val style = wardrobe.worn(wearer.uniqueId, WearableSlots.HAT)?.takeUnless { hasHelmet }
+        val style = loadouts.worn(wearer.uniqueId, WearableSlots.HAT)?.takeUnless { hasHelmet }
 
         val previous = shown[wearer.entityId]
         if (previous != null && previous.style !== style) {

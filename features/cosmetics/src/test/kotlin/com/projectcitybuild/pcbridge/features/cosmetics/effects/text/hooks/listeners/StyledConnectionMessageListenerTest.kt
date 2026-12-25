@@ -2,7 +2,7 @@ package com.projectcitybuild.pcbridge.features.cosmetics.effects.text.hooks.list
 
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.domain.ConnectionMessageStyle
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.domain.TextSlots
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.Wardrobe
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.Loadouts
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.entity.Player
@@ -17,12 +17,12 @@ import org.mockito.kotlin.whenever
 import java.util.UUID
 
 class StyledConnectionMessageListenerTest {
-    private val wardrobe = mock<Wardrobe>()
-    private val listener = StyledConnectionMessageListener(wardrobe)
+    private val loadouts = mock<Loadouts>()
+    private val listener = StyledConnectionMessageListener(loadouts)
     private val player = mock<Player>().also {
         whenever(it.uniqueId).thenReturn(UUID.randomUUID())
         whenever(it.name).thenReturn("<red>Alex")
-        whenever(wardrobe.worn(any(), eq(TextSlots.JOIN_MESSAGE)))
+        whenever(loadouts.worn(any(), eq(TextSlots.JOIN_MESSAGE)))
             .thenReturn(ConnectionMessageStyle(before = "", after = " has landed", color = 0x6BFF95, nameColor = 0x64D8FF))
     }
 

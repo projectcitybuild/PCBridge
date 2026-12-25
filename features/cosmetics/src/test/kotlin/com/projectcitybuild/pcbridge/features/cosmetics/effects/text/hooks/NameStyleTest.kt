@@ -4,11 +4,11 @@ import com.projectcitybuild.pcbridge.core.testsupport.MutableClock
 import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.CosmeticCatalogue
 import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.cosmeticDefinition
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.domain.TextSlots
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.Loadouts
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticFrame
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticLoad
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.FramePlayer
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.Movement
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.Wardrobe
 import com.projectcitybuild.pcbridge.runtime.playername.DisplayNameRenderer
 import com.projectcitybuild.pcbridge.runtime.state.data.Loadout
 import com.projectcitybuild.pcbridge.runtime.state.data.OwnedCosmetic
@@ -44,10 +44,10 @@ class NameStyleTest {
         )
         runBlocking { it.update(definitions) }
     }
-    private val wardrobe = Wardrobe(catalogue, session, { _, _ -> }, clock)
-    private val styler = CosmeticNameStyler(wardrobe)
+    private val loadouts = Loadouts(catalogue, session, { _, _ -> }, clock)
+    private val styler = CosmeticNameStyler(loadouts)
     private val updater = NameStyleUpdater(
-        wardrobe = wardrobe,
+        loadouts = loadouts,
         session = session,
         renderer = DisplayNameRenderer(mock(), stylers = { listOf(styler) }),
         launch = { work -> runBlocking { work() } },

@@ -12,7 +12,7 @@ import net.kyori.adventure.text.Component
  * @param S The data that is necessary to show a cosmetic, for example the
  * particle of a trail.
  * @param name PCB has the same names.
- * @param displayName The name in the wardrobe menu.
+ * @param displayName The name in the loadout menu.
  * @param preview Shows how a text style looks. Null if a text cannot show it.
  * @param read Makes the style. It must refuse settings that cannot be shown,
  * because an error at a later time stops the effects of all players.

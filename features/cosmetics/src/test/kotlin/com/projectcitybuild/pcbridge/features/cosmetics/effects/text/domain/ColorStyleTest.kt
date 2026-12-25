@@ -35,7 +35,7 @@ class ColorStyleTest {
     }
 
     @Test
-    fun `a link in a message continues to work, and a color in it stays`() {
+    fun `a link in the text continues to work, and a color in it stays`() {
         val link = Component.text("pcbmc.co").clickEvent(ClickEvent.openUrl("https://pcbmc.co"))
         val message = Component.text("See ").append(link).append(Component.text("!", NamedTextColor.RED))
 
@@ -48,7 +48,7 @@ class ColorStyleTest {
     }
 
     @Test
-    fun `a long message does not become a large packet`() {
+    fun `a long text does not become a large packet`() {
         val styled = gradient.apply(Component.text("a".repeat(256)))
 
         assertEquals("a".repeat(256), styled.plain())

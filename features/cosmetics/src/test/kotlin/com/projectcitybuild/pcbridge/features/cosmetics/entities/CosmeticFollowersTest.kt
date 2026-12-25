@@ -35,7 +35,7 @@ class CosmeticFollowersTest {
         whenever(it.trackedBy).thenReturn(emptySet())
     }
     private val entities = CosmeticEntities(mock(), mock(), { Dispatchers.Unconfined })
-    private val followers = CosmeticFollowers<String, Cat>(entities, Cat::class.java) { _, _ -> }
+    private val followers = CosmeticFollowers<String, Cat>(entities, typeOf = { Cat::class.java }) { _, _ -> }
     private val audience = CosmeticAudience(mock<CosmeticSettings>())
     private var style: String? = "tabby"
 

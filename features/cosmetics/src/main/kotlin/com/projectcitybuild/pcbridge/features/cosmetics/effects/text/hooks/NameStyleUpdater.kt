@@ -3,9 +3,9 @@ package com.projectcitybuild.pcbridge.features.cosmetics.effects.text.hooks
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.domain.ColorStyle
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.domain.TabNameStyle
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.domain.TextSlots
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.Loadouts
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticFrame
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticTickHandler
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.Wardrobe
 import com.projectcitybuild.pcbridge.runtime.playername.DisplayNameRenderer
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import org.bukkit.entity.Player
@@ -18,7 +18,7 @@ import org.bukkit.entity.Player
  * not listen to each event.
  */
 class NameStyleUpdater(
-    private val wardrobe: Wardrobe,
+    private val loadouts: Loadouts,
     private val session: SessionStore,
     private val renderer: DisplayNameRenderer,
     private val launch: (suspend () -> Unit) -> Unit,
@@ -46,8 +46,8 @@ class NameStyleUpdater(
     }
 
     private fun stylesOf(player: Player) = Shown(
-        nameColor = wardrobe.worn(player.uniqueId, TextSlots.NAME_COLOR),
-        tabName = wardrobe.worn(player.uniqueId, TextSlots.TAB_NAME),
+        nameColor = loadouts.worn(player.uniqueId, TextSlots.NAME_COLOR),
+        tabName = loadouts.worn(player.uniqueId, TextSlots.TAB_NAME),
     )
 
     private companion object {

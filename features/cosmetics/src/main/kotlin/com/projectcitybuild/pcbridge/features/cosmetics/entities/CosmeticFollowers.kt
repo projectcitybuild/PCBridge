@@ -13,8 +13,7 @@ import org.bukkit.entity.Entity
  */
 class CosmeticFollowers<S : Any, E : Entity>(
     private val entities: CosmeticEntities,
-    private val type: Class<E>? = null,
-    private val typeOf: (S) -> Class<out E> = { checkNotNull(type) { "The type of the entity is necessary" } },
+    private val typeOf: (S) -> Class<out E>,
     private val configure: (S, E) -> Unit,
 ) {
     private class Follower<S : Any, E : Entity>(

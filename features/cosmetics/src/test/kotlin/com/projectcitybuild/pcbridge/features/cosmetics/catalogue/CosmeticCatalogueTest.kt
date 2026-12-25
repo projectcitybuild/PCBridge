@@ -43,7 +43,7 @@ class CosmeticCatalogueTest {
 
         val shown = shownOf(*imported.map { CosmeticDefinition(it.id, it.name, 1, it.settings) }.toTypedArray())
 
-        assertEquals(98, shown.size)
+        assertEquals(127, shown.size)
         assertEquals(imported.map { it.id }, shown)
     }
 
@@ -65,8 +65,8 @@ class CosmeticCatalogueTest {
             cosmeticDefinition("trail.too_many", particle("cloud", "9")),
             cosmeticDefinition("trail.fraction", particle("cloud", "1.5")),
             cosmeticDefinition("trail.needs_block", particle("block", "1")),
-            cosmeticDefinition("title.code", """{"text": "§kOwner", "colors": ["#FFFFFF"]}"""),
-            cosmeticDefinition("chat_color.none", """{"colors": []}"""),
+            cosmeticDefinition("chat_icon.code", """{"icon": "§kA", "colors": ["#FFFFFF"]}"""),
+            cosmeticDefinition("name_color.none", """{"colors": []}"""),
         )
 
         assertEquals(listOf("pet.cat", "trail.most"), shown)

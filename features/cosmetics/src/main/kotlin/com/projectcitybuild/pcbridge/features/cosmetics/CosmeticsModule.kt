@@ -21,15 +21,22 @@ import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.hooks.
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.pets.domain.PetSlots
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.pets.hooks.PetFollower
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.domain.TextSlots
+import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.hooks.CosmeticChatIconStyler
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.hooks.CosmeticNameStyler
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.hooks.NameStyleUpdater
-import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.hooks.decorators.ChatColorDecorator
-import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.hooks.decorators.ChatTitleDecorator
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.hooks.listeners.StyledConnectionMessageListener
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.wearables.domain.WearableSlots
-import com.projectcitybuild.pcbridge.features.cosmetics.effects.wearables.hooks.BackItemDisplay
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.wearables.hooks.HatDisplay
 import com.projectcitybuild.pcbridge.features.cosmetics.entities.CosmeticEntities
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.LoadoutRecorder
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.Loadouts
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.domain.services.LoadoutOutbox
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.domain.services.LoadoutOutboxHandler
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.hooks.commands.LoadoutCommand
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.hooks.dialogs.LoadoutDialog
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.hooks.listeners.CosmeticEntityListener
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.hooks.listeners.LoadoutDialogListener
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.hooks.listeners.LoadoutLeaveListener
 import com.projectcitybuild.pcbridge.features.cosmetics.moments.domain.FireworkShow
 import com.projectcitybuild.pcbridge.features.cosmetics.moments.domain.Moment
 import com.projectcitybuild.pcbridge.features.cosmetics.moments.domain.MomentDirector
@@ -46,16 +53,8 @@ import com.projectcitybuild.pcbridge.features.cosmetics.settings.CosmeticSetting
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticTickHandler
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticTicker
 import com.projectcitybuild.pcbridge.features.cosmetics.visibility.CosmeticAudience
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.LoadoutRecorder
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.Wardrobe
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.domain.services.LoadoutOutbox
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.domain.services.LoadoutOutboxHandler
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.hooks.commands.WardrobeCommand
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.hooks.dialogs.WardrobeDialog
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.hooks.listeners.CosmeticEntityListener
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.hooks.listeners.WardrobeDialogListener
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.hooks.listeners.WardrobeLeaveListener
 import com.projectcitybuild.pcbridge.platform.webserver.WebhookRoute
+import com.projectcitybuild.pcbridge.runtime.chat.ChatIconStyler
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
 import com.projectcitybuild.pcbridge.runtime.playername.PlayerNameStyler
@@ -77,25 +76,21 @@ val cosmeticsModule =
     module {
         paperFeature("cosmetics") {
             commands(
-                get<WardrobeCommand>(),
+                get<LoadoutCommand>(),
                 get<PhotoCommand>(),
                 get<MomentCommand>(),
             )
             listeners(
                 get<CosmeticsWebhookListener>(),
                 get<CosmeticEntityListener>(),
-                get<WardrobeDialogListener>(),
-                get<WardrobeLeaveListener>(),
+                get<LoadoutDialogListener>(),
+                get<LoadoutLeaveListener>(),
                 get<StyledConnectionMessageListener>(),
             )
-            // Before the role and the badge, thus it is adjacent to the name
-            chatSenderDecorator(get<ChatTitleDecorator>(), priority = 50)
-            // After the emoji and the links, thus all the text has the color
-            chatMessageDecorator(get<ChatColorDecorator>(), priority = 300)
         }
 
         catalogue()
-        wardrobe()
+        loadout()
         effectSystems()
         textEffects()
         particleEffects()
@@ -130,21 +125,21 @@ private fun MinecraftCosmeticData.toDefinition() = CosmeticDefinition(
     settings = Gson().toJsonTree(settings) as? JsonObject ?: JsonObject(),
 )
 
-private fun Module.wardrobe() {
+private fun Module.loadout() {
     single<LoadoutRecorder> { LoadoutOutbox(outbox = get()) }
-    single { Wardrobe(catalogue = get(), session = get(), recorder = get()) }
+    single { Loadouts(catalogue = get(), session = get(), recorder = get()) }
     single {
         val http = get<PCBHttp>()
         LoadoutOutboxHandler(
             send = { playerUUID, cosmeticIds, changedAt -> http.loadouts.save(playerUUID, cosmeticIds, changedAt) },
-            // The wardrobe needs the outbox, and the outbox needs this handler
-            onRecorded = { playerUUID, changedAt -> get<Wardrobe>().onRecorded(playerUUID, changedAt) },
+            // `Loadouts` needs the outbox, and the outbox needs this handler
+            onRecorded = { playerUUID, changedAt -> get<Loadouts>().onRecorded(playerUUID, changedAt) },
         )
     } bind OutboxEventHandler::class
-    factoryOf(::WardrobeDialog)
-    factory { WardrobeCommand(plugin = get<JavaPlugin>(), dialog = get()) }
-    factoryOf(::WardrobeDialogListener)
-    factoryOf(::WardrobeLeaveListener)
+    factoryOf(::LoadoutDialog)
+    factory { LoadoutCommand(plugin = get<JavaPlugin>(), dialog = get()) }
+    factoryOf(::LoadoutDialogListener)
+    factoryOf(::LoadoutLeaveListener)
 }
 
 private fun Module.effectSystems() {
@@ -171,32 +166,30 @@ private fun Module.effectSystems() {
 }
 
 private fun Module.textEffects() {
+    singleOf(::CosmeticChatIconStyler) bind ChatIconStyler::class
     singleOf(::CosmeticNameStyler) bind PlayerNameStyler::class
     single {
         NameStyleUpdater(
-            wardrobe = get(),
+            loadouts = get(),
             session = get(),
             renderer = get(),
             launch = { work -> get<JavaPlugin>().launch { work() } },
         )
     } bind CosmeticTickHandler::class
-    factoryOf(::ChatTitleDecorator)
-    factoryOf(::ChatColorDecorator)
     factoryOf(::StyledConnectionMessageListener)
 }
 
 private fun Module.particleEffects() {
-    single { MovementParticles(wardrobe = get(), emitter = ParticleEmitter()) } bind CosmeticTickHandler::class
-    single { TeleportEffects(wardrobe = get(), audience = get()) } bind TeleportObserver::class
+    single { MovementParticles(loadouts = get(), emitter = ParticleEmitter()) } bind CosmeticTickHandler::class
+    single { TeleportEffects(loadouts = get(), audience = get()) } bind TeleportObserver::class
 }
 
 private fun Module.wearables() {
-    single { HatDisplay(wardrobe = get()) } bind CosmeticTickHandler::class
-    single { BackItemDisplay(wardrobe = get(), entities = get()) } bind CosmeticTickHandler::class
+    single { HatDisplay(loadouts = get()) } bind CosmeticTickHandler::class
 }
 
 private fun Module.pets() {
-    single { PetFollower(wardrobe = get(), entities = get()) } bind CosmeticTickHandler::class
+    single { PetFollower(loadouts = get(), entities = get()) } bind CosmeticTickHandler::class
 }
 
 private fun Module.photoMode() {

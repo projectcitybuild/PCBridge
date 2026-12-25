@@ -296,21 +296,21 @@ All the code is in `features/cosmetics`:
 | Package | Contents |
 | --- | --- |
 | `catalogue` | Gets the cosmetics from PCB and reads their settings |
-| `wardrobe` | What players own and wear, and `/wardrobe` |
-| `effects/text` | Name colors, tab list names, chat titles, icons and colors, join and leave messages |
+| `loadout` | What players own and wear, and `/loadout` |
+| `effects/text` | Name colors, tab list names, chat icons and their colors, join and leave messages |
 | `effects/particles` | Trails, auras and teleport effects |
-| `effects/wearables` | Hats and back items |
+| `effects/wearables` | Hats |
 | `effects/pets` | Pets |
 | `photomode` | `/photo` |
 | `moments` | `/moment`, which staff use to start an event for all players |
 | `entities`, `sessions`, `settings`, `ticking`, `visibility` | The systems that the effects use |
 
-Players need these permissions. A player without `pcbridge.wardrobe` cannot put
+Players need these permissions. A player without `pcbridge.loadout` cannot put
 on a cosmetic, but a cosmetic that they wear already stays visible.
 
 | Permission | Command |
 | --- | --- |
-| `pcbridge.wardrobe` | `/wardrobe` |
+| `pcbridge.loadout` | `/loadout` |
 | `pcbridge.photo` | `/photo` |
 | `pcbridge.moment.manage` | `/moment`, for staff |
 

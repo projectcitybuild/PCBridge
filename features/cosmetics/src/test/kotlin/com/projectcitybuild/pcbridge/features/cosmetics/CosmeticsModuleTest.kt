@@ -9,8 +9,8 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.LoadoutHttpService
 import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.CosmeticCatalogue
 import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.cosmeticDefinition
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.EquipResult
-import com.projectcitybuild.pcbridge.features.cosmetics.wardrobe.Wardrobe
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.EquipResult
+import com.projectcitybuild.pcbridge.features.cosmetics.loadout.Loadouts
 import com.projectcitybuild.pcbridge.runtime.state.data.OwnedCosmetic
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
@@ -32,11 +32,11 @@ import java.util.logging.Logger
 
 class CosmeticsModuleTest {
     /**
-     * The wardrobe, the outbox and the handler refer to each other. No other test
+     * `Loadouts`, the outbox and the handler refer to each other. No other test
      * makes them together.
      */
     @Test
-    fun `a loadout goes from the wardrobe through the outbox to PCB`() = runTest {
+    fun `a loadout goes from the player through the outbox to PCB`() = runTest {
         val loadouts = mock<LoadoutHttpService>()
         val http = mock<PCBHttp>()
         whenever(http.loadouts).thenReturn(loadouts)
@@ -62,7 +62,7 @@ class CosmeticsModuleTest {
         val synced = PlayerSyncedState.Valid(cosmetics = listOf(OwnedCosmetic("pet.cat")))
         koin.get<SessionStore>().mutate { it.copy(players = mapOf(player to PlayerSession(synced, LocalDateTime.MIN))) }
 
-        assertEquals(EquipResult.EQUIPPED, koin.get<Wardrobe>().equip(player, "pet.cat"))
+        assertEquals(EquipResult.EQUIPPED, koin.get<Loadouts>().equip(player, "pet.cat"))
 
         val event = argumentCaptor<OutboxEvent>()
         verify(store).enqueue(event.capture())
