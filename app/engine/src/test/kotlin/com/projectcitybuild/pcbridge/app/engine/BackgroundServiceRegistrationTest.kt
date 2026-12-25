@@ -27,6 +27,9 @@ class BackgroundServiceRegistrationTest {
             setOf(
                 "AfkIdleChecker",
                 "AnnouncementBackgroundService",
+                "CosmeticCatalogueLoader",
+                "CosmeticEntities",
+                "CosmeticTicker",
                 "DiscordBridgeLifecycle",
                 "MaintenanceReminder",
                 "MissedWebhookRecovery",

@@ -26,6 +26,8 @@ import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.PlayerDataRefreshAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.permissions.Permissions
+import com.projectcitybuild.pcbridge.runtime.playername.DisplayNameRenderer
+import com.projectcitybuild.pcbridge.runtime.playername.PlayerNameStyler
 import com.projectcitybuild.pcbridge.runtime.serverlist.decorators.ServerListingDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.serverlist.listeners.ServerListPingListener
 import com.projectcitybuild.pcbridge.runtime.state.handover.SessionHandover
@@ -151,7 +153,8 @@ val runtimeModule =
         factoryOf(::TabResumeAction) bind OnlinePlayerResumeAction::class
         factoryOf(::MaxPlayerCountPlaceholder)
         factoryOf(::OnlinePlayerCountPlaceholder)
-        factoryOf(::PlayerNamePlaceholder)
+        single { DisplayNameRenderer(tabRenderer = get(), stylers = { getAll<PlayerNameStyler>() }) }
+        factory { PlayerNamePlaceholder(stylers = { getAll<PlayerNameStyler>() }) }
         factoryOf(::PlayerPingPlaceholder)
         factoryOf(::PlayerWorldPlaceholder)
 

@@ -1,6 +1,7 @@
 package com.projectcitybuild.pcbridge.shared.teleportation
 
 import com.projectcitybuild.pcbridge.core.observability.logging.log
+import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.shared.teleportation.exceptions.SafeDestinationNotFoundException
 import com.projectcitybuild.pcbridge.shared.teleportation.exceptions.TeleportDestinationRejectedException
 import com.projectcitybuild.pcbridge.shared.teleportation.exceptions.TeleportFailedException
@@ -20,6 +21,7 @@ class PlayerTeleporter(
     private val teleportRecorder: TeleportRecorder,
     private val server: Server,
     private val minecraftDispatcher: CoroutineContext,
+    private val observers: List<TeleportObserver> = emptyList(),
 ) {
     data class TeleportOptions(
         val preloadDestinationChunk: Boolean = true,
@@ -98,6 +100,7 @@ class PlayerTeleporter(
                     volume,
                     pitch,
                 )
+                notifyObservers(player, from = previousLocation, to = finalLocation)
             }
 
             if (options.recordHistory) {
@@ -110,6 +113,19 @@ class PlayerTeleporter(
         }
         if (options.recordHistory) {
             recordTeleport(player, from = previousLocation, to = finalLocation)
+        }
+    }
+
+    // As in recordTeleport, a failure must not fail the teleport.
+    private fun notifyObservers(
+        player: Player,
+        from: Location,
+        to: Location,
+    ) = observers.forEach { observer ->
+        try {
+            observer.onTeleported(player, from.clone(), to.clone())
+        } catch (failure: Exception) {
+            logSync.error(failure) { "Could not show a teleport of ${player.uniqueId}" }
         }
     }
 

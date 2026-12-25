@@ -11,6 +11,7 @@ import com.projectcitybuild.pcbridge.runtime.lifecycle.StartReason
 import com.projectcitybuild.pcbridge.runtime.lifecycle.StartStage
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
+import com.projectcitybuild.pcbridge.runtime.state.data.latestLoadout
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import kotlinx.coroutines.CancellationException
@@ -103,6 +104,7 @@ class MissedWebhookRecovery(
             player = received.player?.copy(lastSeenAt = current?.player?.lastSeenAt),
             // This server controls the OP elevation. Its data can be newer.
             opElevation = current?.opElevation,
+            loadout = latestLoadout(current?.loadout, received.loadout),
         )
         if (next == current) return
 

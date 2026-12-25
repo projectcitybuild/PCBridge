@@ -1,11 +1,14 @@
 package com.projectcitybuild.pcbridge.runtime.state.handover
 
+import com.projectcitybuild.pcbridge.runtime.state.data.Loadout
 import com.projectcitybuild.pcbridge.runtime.state.data.OpElevation
+import com.projectcitybuild.pcbridge.runtime.state.data.OwnedCosmetic
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerBadge
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerProfile
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerRole
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
+import com.projectcitybuild.pcbridge.runtime.state.data.PurchasedPermission
 import com.projectcitybuild.pcbridge.runtime.state.data.TeleportMode
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -66,12 +69,18 @@ internal data class SyncedRecord(
     val roles: List<RoleRecord> = emptyList(),
     val badges: List<BadgeRecord> = emptyList(),
     val opElevation: OpElevationRecord? = null,
+    val purchasedPermissions: List<ExpiringRecord> = emptyList(),
+    val cosmetics: List<ExpiringRecord> = emptyList(),
+    val loadout: LoadoutRecord? = null,
 ) {
     fun toState() = PlayerSyncedState.Valid(
         player = player?.toDomain(),
         roles = roles.map { it.toDomain() },
         badges = badges.map { it.toDomain() },
         opElevation = opElevation?.toDomain(),
+        purchasedPermissions = purchasedPermissions.map { PurchasedPermission(it.id, it.expiry) },
+        cosmetics = cosmetics.map { OwnedCosmetic(it.id, it.expiry) },
+        loadout = loadout?.toDomain(),
     )
 
     companion object {
@@ -80,6 +89,9 @@ internal data class SyncedRecord(
             roles = state.roles.map(RoleRecord::from),
             badges = state.badges.map(BadgeRecord::from),
             opElevation = state.opElevation?.let(OpElevationRecord::from),
+            purchasedPermissions = state.purchasedPermissions.map { ExpiringRecord(it.node, it.expiresAt?.toString()) },
+            cosmetics = state.cosmetics.map { ExpiringRecord(it.id, it.expiresAt?.toString()) },
+            loadout = state.loadout?.let(LoadoutRecord::from),
         )
     }
 }
@@ -189,6 +201,36 @@ internal data class OpElevationRecord(
             reason = elevation.reason,
             startedAt = elevation.startedAt.toString(),
             endsAt = elevation.endsAt.toString(),
+        )
+    }
+}
+
+/**
+ * Something that the player owns until a specified time.
+ */
+@Serializable
+internal data class ExpiringRecord(
+    val id: String,
+    val expiresAt: String? = null,
+) {
+    val expiry: Instant?
+        get() = expiresAt?.let(Instant::parse)
+}
+
+@Serializable
+internal data class LoadoutRecord(
+    val cosmeticIds: List<String>,
+    val changedAt: String,
+) {
+    fun toDomain() = Loadout(
+        cosmeticIds = cosmeticIds,
+        changedAt = Instant.parse(changedAt),
+    )
+
+    companion object {
+        fun from(loadout: Loadout) = LoadoutRecord(
+            cosmeticIds = loadout.cosmeticIds,
+            changedAt = loadout.changedAt.toString(),
         )
     }
 }

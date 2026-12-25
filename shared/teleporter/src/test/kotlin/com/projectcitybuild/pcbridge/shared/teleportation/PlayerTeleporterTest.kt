@@ -26,6 +26,8 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
 class PlayerTeleporterTest {
+    private val observed = mutableListOf<Pair<Location, Location>>()
+
     @Test
     fun `loads the destination chunk before resolving safe y and teleporting`() = runBlocking {
         val fixture = fixture()
@@ -228,6 +230,24 @@ class PlayerTeleporterTest {
         }
     }
 
+    @Test
+    fun `other players do not get an effect for a teleport without a sound`() = runBlocking {
+        val fixture = fixture()
+        val from = fixture.player.location
+        whenever(fixture.player.teleportAsync(any<Location>(), any<TeleportCause>()))
+            .thenReturn(CompletableFuture.completedFuture(true))
+
+        listOf(false, true).forEach { playSound ->
+            fixture.teleporter.move(
+                fixture.player,
+                fixture.destination,
+                options = PlayerTeleporter.TeleportOptions(preloadDestinationChunk = false, playSound = playSound),
+            )
+            // An observer that fails does not stop the teleport or the other observers.
+            assertEquals(if (playSound) listOf(from to from) else emptyList(), observed)
+        }
+    }
+
     private fun fixture(): Fixture {
         val world = mock<World>()
         val server = mock<Server>()
@@ -246,6 +266,10 @@ class PlayerTeleporterTest {
             recorder,
             server,
             Dispatchers.Unconfined,
+            observers = listOf(
+                TeleportObserver { _, _, _ -> error("Broken observer") },
+                TeleportObserver { _, from, to -> observed.add(from to to) },
+            ),
         )
         return Fixture(world, player, destination, safeYLocationFinder, recorder, teleporter)
     }

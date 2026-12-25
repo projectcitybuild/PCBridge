@@ -16,12 +16,15 @@ import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionMid
 import com.projectcitybuild.pcbridge.runtime.connection.middleware.ConnectionResult
 import com.projectcitybuild.pcbridge.runtime.lifecycle.MissedJoinAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
+import com.projectcitybuild.pcbridge.runtime.state.data.Loadout
 import com.projectcitybuild.pcbridge.runtime.state.data.OpElevation
+import com.projectcitybuild.pcbridge.runtime.state.data.OwnedCosmetic
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerBadge
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerProfile
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerRole
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
+import com.projectcitybuild.pcbridge.runtime.state.data.PurchasedPermission
 import com.projectcitybuild.pcbridge.runtime.state.data.TeleportMode
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateCreatedEvent
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
@@ -119,6 +122,9 @@ class SessionHandoverTest {
                 startedAt = Instant.parse("2026-11-28T00:00:00Z"),
                 endsAt = Instant.parse("2026-11-28T01:00:00Z"),
             ),
+            purchasedPermissions = listOf(PurchasedPermission("pcbridge.build.nightvision")),
+            cosmetics = listOf(OwnedCosmetic("trail.flame", expiresAt = Instant.parse("2026-12-28T00:00:00Z"))),
+            loadout = Loadout(listOf("trail.flame"), changedAt = Instant.parse("2026-11-28T00:00:00.123Z")),
         ),
         connectedAt = LocalDateTime.parse("2026-11-28T00:00:00"),
         afkStartedAt = Instant.parse("2026-11-28T00:00:30Z"),
@@ -337,7 +343,13 @@ class SessionHandoverTest {
         val synced = validSession.syncedValue!!
         assertEquals(
             validSession.copy(
-                synced = synced.copy(player = synced.player!!.copy(teleportMode = TeleportMode.REQUEST)),
+                // A version 3 engine did not know the other values.
+                synced = PlayerSyncedState.Valid(
+                    player = synced.player!!.copy(teleportMode = TeleportMode.REQUEST),
+                    roles = synced.roles,
+                    badges = synced.badges,
+                    opElevation = synced.opElevation,
+                ),
                 entityId = 42,
             ),
             newStore.state.players[uuid],
@@ -376,7 +388,10 @@ class SessionHandoverTest {
                         "opElevation":{
                             "id":5,"playerId":7,"reason":"Testing",
                             "startedAt":"2026-11-28T00:00:00Z","endsAt":"2026-11-28T01:00:00Z"
-                        }
+                        },
+                        "purchasedPermissions":[{"id":"pcbridge.build.nightvision"}],
+                        "cosmetics":[{"id":"trail.flame","expiresAt":"2026-12-28T00:00:00Z"}],
+                        "loadout":{"cosmeticIds":["trail.flame"],"changedAt":"2026-11-28T00:00:00.123Z"}
                     },
                     "entityId":42
                 }]}

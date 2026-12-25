@@ -1502,6 +1502,65 @@
                 }
             }
         },
+        "\/v3\/players\/{uuid}\/loadout": {
+            "put": {
+                "operationId": "minecraftPlayerLoadout.update",
+                "tags": [
+                    "MinecraftPlayerLoadout"
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "required": true,
+                        "description": "The uuid ID",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application\/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "cosmetic_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "pattern": "^[a-z][a-z0-9_]{0,29}\\.[a-z0-9][a-z0-9_]{0,59}$"
+                                        },
+                                        "maxItems": 50,
+                                        "uniqueItems": true
+                                    },
+                                    "changed_at": {
+                                        "type": "string",
+                                        "format": "date-time"
+                                    }
+                                },
+                                "required": [
+                                    "cosmetic_ids",
+                                    "changed_at"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                    }
+                }
+            }
+        },
         "\/v3\/players\/{uuid}\/bans": {
             "get": {
                 "operationId": "minecraftPlayerBan.index",
@@ -4601,6 +4660,27 @@
                 },
                 "security": []
             }
+        },
+        "\/v3\/server\/cosmetics": {
+            "get": {
+                "operationId": "server.minecraftCosmetic",
+                "summary": "Lists every cosmetic that a player can own, which includes retired ones",
+                "tags": [
+                    "MinecraftCosmetic"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`MinecraftCosmeticsData`",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "$ref": "#\/components\/schemas\/MinecraftCosmeticsData"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -5849,6 +5929,25 @@
                 ],
                 "title": "MinecraftConnectionBansData"
             },
+            "MinecraftConnectionCosmeticData": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "expires_at"
+                ],
+                "title": "MinecraftConnectionCosmeticData"
+            },
             "MinecraftConnectionMilestoneData": {
                 "type": "object",
                 "properties": {
@@ -5864,6 +5963,25 @@
                     "unicode_icon"
                 ],
                 "title": "MinecraftConnectionMilestoneData"
+            },
+            "MinecraftConnectionLoadoutData": {
+                "type": "object",
+                "properties": {
+                    "cosmetic_ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "changed_at": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "cosmetic_ids",
+                    "changed_at"
+                ],
+                "title": "MinecraftConnectionLoadoutData"
             },
             "MinecraftConnectionPermissionGroupData": {
                 "type": "object",
@@ -5942,6 +6060,12 @@
                             "$ref": "#\/components\/schemas\/MinecraftConnectionPermissionNodeData"
                         }
                     },
+                    "cosmetics": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#\/components\/schemas\/MinecraftConnectionCosmeticData"
+                        }
+                    },
                     "account": {
                         "anyOf": [
                             {
@@ -5954,6 +6078,16 @@
                     },
                     "player": {
                         "$ref": "#\/components\/schemas\/MinecraftPlayer"
+                    },
+                    "loadout": {
+                        "anyOf": [
+                            {
+                                "$ref": "#\/components\/schemas\/MinecraftConnectionLoadoutData"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "elevation": {
                         "anyOf": [
@@ -5976,8 +6110,10 @@
                     "milestones",
                     "permission_groups",
                     "permission_nodes",
+                    "cosmetics",
                     "account",
                     "player",
+                    "loadout",
                     "elevation",
                     "social"
                 ],
@@ -7621,6 +7757,43 @@
                     "embeds"
                 ],
                 "title": "UpsertReviewDiscussionMessageRequest"
+            },
+            "MinecraftCosmeticsData": {
+                "type": "object",
+                "properties": {
+                    "cosmetics": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#\/components\/schemas\/MinecraftCosmeticData"
+                        }
+                    }
+                },
+                "required": [
+                    "cosmetics"
+                ],
+                "title": "MinecraftCosmeticsData"
+            },
+            "MinecraftCosmeticData": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "schema_version": {
+                        "type": "integer"
+                    },
+                    "settings": {}
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "schema_version",
+                    "settings"
+                ],
+                "title": "MinecraftCosmeticData"
             }
         },
         "responses": {

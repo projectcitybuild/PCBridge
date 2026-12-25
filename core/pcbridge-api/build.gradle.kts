@@ -127,7 +127,7 @@ openApiGenerate {
         mapOf(
             "models" to "",
             // The tags of the endpoints to generate. PCBRequest has all other endpoints.
-            "apis" to "MinecraftPlayerTeleport,MinecraftPlayerTeleportIngest",
+            "apis" to "MinecraftCosmetic,MinecraftPlayerLoadout,MinecraftPlayerTeleport,MinecraftPlayerTeleportIngest",
             "apiDocs" to "false",
             "apiTests" to "false",
             // Each generated API imports this file

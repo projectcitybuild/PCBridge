@@ -1,1 +1,20 @@
-{}
+{
+    "components": {
+        "schemas": {
+            "MinecraftConnectionPlayerData": {
+                "required": [
+                    "roles",
+                    "badges",
+                    "trophies",
+                    "milestones",
+                    "permission_groups",
+                    "permission_nodes",
+                    "account",
+                    "player",
+                    "elevation",
+                    "social"
+                ]
+            }
+        }
+    }
+}

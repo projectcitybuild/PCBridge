@@ -6,8 +6,10 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.BuildHttpServ
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.CommandExecutionAuditHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ConfigHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ConnectionHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.CosmeticHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.HomeHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ItemTextAuditHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.LoadoutHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.MailHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.MinecraftPlayerNicknameChangeHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.OpElevateHttpService
@@ -82,6 +84,12 @@ class PCBHttp(
 
     val alerts
         get() = ServerAlertHttpService(client)
+
+    val cosmetics
+        get() = CosmeticHttpService(client, responseParser)
+
+    val loadouts
+        get() = LoadoutHttpService(client, responseParser)
 
     val teleports
         get() = TeleportHttpService(client, responseParser)

@@ -3,7 +3,6 @@ package com.projectcitybuild.pcbridge.features.nickname.hooks.commands
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.features.nickname.NicknamePermissions
 import com.projectcitybuild.pcbridge.features.nickname.domain.repositories.NicknameRepository
-import com.projectcitybuild.pcbridge.features.nickname.domain.services.NicknameDisplay
 import com.projectcitybuild.pcbridge.features.nickname.nicknameTracer
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
@@ -14,6 +13,7 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.command
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executesSuspending
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.requirePlayer
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
+import com.projectcitybuild.pcbridge.runtime.playername.DisplayNameRenderer
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Server
 import org.bukkit.entity.Player
@@ -27,7 +27,7 @@ class NickCommand(
     plugin: Plugin,
     private val server: Server,
     private val nicknames: NicknameRepository,
-    private val display: NicknameDisplay,
+    private val display: DisplayNameRenderer,
     private val taskExecutor: CommandTaskExecutor = PluginCommandTaskExecutor(plugin),
 ) : BrigadierCommand {
     private val nicknameArg = Argument.word("nickname")
@@ -81,7 +81,7 @@ class NickCommand(
         }
 
         nicknames.set(target.uniqueId, nickname)
-        display.apply(target, nickname)
+        display.render(target, nickname)
 
         val message = if (nickname == null) {
             l10n.nickname.cleared(target.name)

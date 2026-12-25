@@ -4,8 +4,8 @@ import com.mojang.brigadier.CommandDispatcher
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.features.nickname.NicknamePermissions
 import com.projectcitybuild.pcbridge.features.nickname.domain.repositories.NicknameRepository
-import com.projectcitybuild.pcbridge.features.nickname.domain.services.NicknameDisplay
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
+import com.projectcitybuild.pcbridge.runtime.playername.DisplayNameRenderer
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import kotlinx.coroutines.runBlocking
 import net.kyori.adventure.text.Component
@@ -33,7 +33,7 @@ class NickCommandTest {
         whenever(it.getPlayerExact("Jeb")).thenReturn(other)
     }
     private val nicknames = mock<NicknameRepository>()
-    private val display = mock<NicknameDisplay>()
+    private val display = mock<DisplayNameRenderer>()
     private val command = NickCommand(
         plugin = mock(),
         server = server,
@@ -57,7 +57,7 @@ class NickCommandTest {
         dispatcher.execute("nick Builder", source)
 
         verify(nicknames).set(player.uniqueId, "Builder")
-        verify(display).apply(player, "Builder")
+        verify(display).render(player, "Builder")
     }
 
     @Test
@@ -65,7 +65,7 @@ class NickCommandTest {
         dispatcher.execute("nick off", source)
 
         verify(nicknames).set(player.uniqueId, null)
-        verify(display).apply(player, null)
+        verify(display).render(player, null)
     }
 
     @Test
@@ -84,7 +84,7 @@ class NickCommandTest {
 
         dispatcher.execute("nick Builder", source)
 
-        verify(display, never()).apply(any(), anyOrNull())
+        verify(display, never()).render(any(), anyOrNull())
         verify(player).sendMessage(l10n.errors.commandUnexpectedError)
     }
 

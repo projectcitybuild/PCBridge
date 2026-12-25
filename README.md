@@ -284,6 +284,61 @@ Do not start work in a listener for `PluginEnableEvent`: this event does not
 occur in a hot reload. Use it only for work that must occur only when the server
 starts.
 
+#### Cosmetics
+
+Players buy cosmetics in PCB. PCB defines how each cosmetic looks, and which
+cosmetics a player owns. PCBridge has the code that shows them. An ID is, for
+example, `trail.flame`. The first part is the slot, and a player can wear one
+cosmetic in each slot.
+
+All the code is in `features/cosmetics`:
+
+| Package | Contents |
+| --- | --- |
+| `catalogue` | Gets the cosmetics from PCB and reads their settings |
+| `wardrobe` | What players own and wear, and `/wardrobe` |
+| `effects/text` | Name colors, tab list names, chat titles, icons and colors, join and leave messages |
+| `effects/particles` | Trails, auras and teleport effects |
+| `effects/wearables` | Hats and back items |
+| `effects/pets` | Pets |
+| `photomode` | `/photo` |
+| `moments` | `/moment`, which staff use to start an event for all players |
+| `entities`, `sessions`, `settings`, `ticking`, `visibility` | The systems that the effects use |
+
+Players need these permissions. A player without `pcbridge.wardrobe` cannot put
+on a cosmetic, but a cosmetic that they wear already stays visible.
+
+| Permission | Command |
+| --- | --- |
+| `pcbridge.wardrobe` | `/wardrobe` |
+| `pcbridge.photo` | `/photo` |
+| `pcbridge.moment.manage` | `/moment`, for staff |
+
+The server gets the cosmetics when it starts, when PCB sends the
+`events/cosmetics/sync` webhook, and every 15 minutes. It saves them in
+`cache/cosmetics.json` for when PCB is not available, and tries again each minute
+until PCB answers. If this version cannot show
+a cosmetic, it writes a warning and ignores only that cosmetic.
+
+To add a cosmetic to a slot, add it in PCB. No change is necessary here.
+
+To add a slot, or a setting to a slot:
+
+- Make a `CosmeticSlot`, for example in `ParticleSlots`, and add it to `all`. It
+  must refuse each value that can cause lag or an error.
+- Release this change before you add the slot or the setting to `CosmeticSlot` in
+  pcb-web.
+- For an effect that moves, implement `CosmeticTickHandler` and bind it. Do not
+  start a timer. The handler gets the server load and the players who can see
+  each player.
+- Send effects only to the viewers in `FramePlayer.viewers` or from
+  `CosmeticAudience`. If not, an effect can show where a vanished player is.
+- Make entities only with `CosmeticEntities` or `CosmeticFollowers`. They remove
+  the entities in a hot reload, and `CosmeticEntityListener` makes sure that
+  players cannot get items from them.
+
+Players can also buy permissions. `features/perks` gives them to the player.
+
 #### Webhooks from PCB
 
 If a feature receives a webhook, implement `WebhookRoute` (in

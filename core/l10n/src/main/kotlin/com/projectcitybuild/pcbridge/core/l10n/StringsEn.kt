@@ -37,4 +37,7 @@ class StringsEn {
     val worlds = WorldsStrings()
     val whois = WhoisStrings()
     val afk = AfkStrings()
+    val wardrobe = WardrobeStrings()
+    val photo = PhotoStrings()
+    val moments = MomentsStrings()
 }

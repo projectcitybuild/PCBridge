@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.features.nickname.hooks.listeners
 
 import com.projectcitybuild.pcbridge.features.nickname.domain.repositories.NicknameRepository
-import com.projectcitybuild.pcbridge.features.nickname.domain.services.NicknameDisplay
+import com.projectcitybuild.pcbridge.runtime.playername.DisplayNameRenderer
 import kotlinx.coroutines.runBlocking
 import org.bukkit.entity.Player
 import org.junit.jupiter.api.Test
@@ -18,7 +18,7 @@ class NicknameListenerTest {
         whenever(it.uniqueId).thenReturn(UUID.randomUUID())
     }
     private val nicknames = mock<NicknameRepository>()
-    private val display = mock<NicknameDisplay>()
+    private val display = mock<DisplayNameRenderer>()
     private val listener = NicknameListener(mock(), nicknames, display)
 
     @Test
@@ -27,13 +27,13 @@ class NicknameListenerTest {
 
         listener.onLateAuthorization(player)
 
-        verify(display).apply(player, "Builder")
+        verify(display).render(player, "Builder")
     }
 
     @Test
     fun `keeps the display name of a player without a saved nickname`() = runBlocking<Unit> {
         listener.onLateAuthorization(player)
 
-        verify(display, never()).apply(any(), anyOrNull())
+        verify(display, never()).render(any(), anyOrNull())
     }
 }

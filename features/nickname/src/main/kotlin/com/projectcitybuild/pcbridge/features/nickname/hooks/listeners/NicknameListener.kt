@@ -1,10 +1,10 @@
 package com.projectcitybuild.pcbridge.features.nickname.hooks.listeners
 
 import com.projectcitybuild.pcbridge.features.nickname.domain.repositories.NicknameRepository
-import com.projectcitybuild.pcbridge.features.nickname.domain.services.NicknameDisplay
 import com.projectcitybuild.pcbridge.features.nickname.nicknameTracer
 import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
 import com.projectcitybuild.pcbridge.runtime.lifecycle.LateAuthorizationAction
+import com.projectcitybuild.pcbridge.runtime.playername.DisplayNameRenderer
 import com.projectcitybuild.pcbridge.runtime.state.events.PlayerStateUpdatedEvent
 import org.bukkit.Server
 import org.bukkit.entity.Player
@@ -16,7 +16,7 @@ import org.bukkit.event.player.PlayerJoinEvent
 class NicknameListener(
     private val server: Server,
     private val nicknames: NicknameRepository,
-    private val display: NicknameDisplay,
+    private val display: DisplayNameRenderer,
 ) : Listener,
     LateAuthorizationAction {
     // Early, thus the other join listeners see the nickname
@@ -34,7 +34,7 @@ class NicknameListener(
         if (previous == current.nickname) return@traced
 
         val player = server.getPlayer(event.playerUUID) ?: return@traced
-        display.apply(player, current.nickname)
+        display.render(player, current.nickname)
     }
 
     /**
@@ -43,6 +43,6 @@ class NicknameListener(
      */
     private suspend fun applySaved(player: Player) {
         val nickname = nicknames.cached(player.uniqueId) ?: return
-        display.apply(player, nickname)
+        display.render(player, nickname)
     }
 }

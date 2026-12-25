@@ -20,6 +20,7 @@ class WebhookRegistrationTest {
                 "events/ban/ip",
                 "events/ban/uuid",
                 "events/config",
+                "events/cosmetics/sync",
                 "events/mail/received",
                 "events/player/sync",
                 "events/warps/sync",

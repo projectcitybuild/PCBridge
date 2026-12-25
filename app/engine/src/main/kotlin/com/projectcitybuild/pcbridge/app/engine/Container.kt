@@ -34,6 +34,7 @@ import com.projectcitybuild.pcbridge.features.builds.buildsModule
 import com.projectcitybuild.pcbridge.features.chatbadge.chatBadgeModule
 import com.projectcitybuild.pcbridge.features.chatformatting.chatFormattingModule
 import com.projectcitybuild.pcbridge.features.config.configModule
+import com.projectcitybuild.pcbridge.features.cosmetics.cosmeticsModule
 import com.projectcitybuild.pcbridge.features.discordbridge.discordBridgeModule
 import com.projectcitybuild.pcbridge.features.gameplay.gameplayModule
 import com.projectcitybuild.pcbridge.features.homes.homesModule
@@ -43,6 +44,7 @@ import com.projectcitybuild.pcbridge.features.moderate.moderateModule
 import com.projectcitybuild.pcbridge.features.nickname.nicknameModule
 import com.projectcitybuild.pcbridge.features.onboarding.onboardingModule
 import com.projectcitybuild.pcbridge.features.outbox.outboxModule
+import com.projectcitybuild.pcbridge.features.perks.perksModule
 import com.projectcitybuild.pcbridge.features.pim.pimModule
 import com.projectcitybuild.pcbridge.features.register.registerModule
 import com.projectcitybuild.pcbridge.features.roles.rolesModule
@@ -90,6 +92,7 @@ import com.projectcitybuild.pcbridge.runtime.webhooks.WebServerDelegate
 import com.projectcitybuild.pcbridge.shared.cooldowns.Cooldown
 import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
 import com.projectcitybuild.pcbridge.shared.teleportation.SafeYLocationFinder
+import com.projectcitybuild.pcbridge.shared.teleportation.TeleportObserver
 import com.projectcitybuild.pcbridge.shared.teleportation.storage.TeleportHistoryStorage
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.Koin
@@ -194,6 +197,7 @@ private val featureModules =
         auditModule,
         chatFormattingModule,
         configModule,
+        cosmeticsModule,
         discordBridgeModule,
         gameplayModule,
         homesModule,
@@ -203,6 +207,7 @@ private val featureModules =
         nicknameModule,
         onboardingModule,
         outboxModule,
+        perksModule,
         pimModule,
         registerModule,
         rolesModule,
@@ -356,6 +361,7 @@ private fun Module.core(openTelemetryProvider: OpenTelemetryProvider) {
             teleportRecorder = get(),
             server = get(),
             minecraftDispatcher = get<JavaPlugin>().minecraftDispatcher,
+            observers = getAll<TeleportObserver>(),
         )
     }
     factoryOf(::TeleportHistoryStorage)

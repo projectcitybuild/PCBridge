@@ -8,6 +8,7 @@ import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
 import com.projectcitybuild.pcbridge.runtime.lifecycle.PlayerDataRefreshAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.StartReason
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
+import com.projectcitybuild.pcbridge.runtime.state.data.Loadout
 import com.projectcitybuild.pcbridge.runtime.state.data.OpElevation
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
@@ -116,6 +117,22 @@ class MissedWebhookRecoveryTest {
         assertEquals(uuid, awaitRefresh())
         assertEquals(newer, session.state.players[uuid])
         verify(eventBroadcaster, never()).broadcast(any())
+    }
+
+    @Test
+    fun `a loadout that PCB does not have yet stays`() = runBlocking {
+        val initial = sessionWith("Member")
+        val loadout = Loadout(listOf("trail.flame"), changedAt = Instant.parse("2026-11-28T00:00:00Z"))
+        val player = joinedPlayer(initial.copy(synced = initial.syncedValue!!.copy(loadout = loadout)))
+        whenever(server.onlinePlayers).thenReturn(listOf(player))
+        whenever(connectionRepository.auth(any(), anyOrNull())).thenReturn(authorization("Trusted"))
+
+        recovery.start(StartReason.ENGINE_SWAP)
+
+        assertEquals(player.uniqueId, awaitRefresh())
+        val updated = session.state.players.getValue(player.uniqueId).syncedValue!!
+        assertEquals(listOf("Trusted"), updated.roles.map { it.name })
+        assertEquals(loadout, updated.loadout)
     }
 
     @Test

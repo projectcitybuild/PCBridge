@@ -47,6 +47,10 @@ data class PlayerSession(
                         roles = data.roles.map { it.toDomain() },
                         badges = data.allBadges(),
                         opElevation = data.elevation?.toDomain(),
+                        purchasedPermissions = data.permissionNodes.map { it.toDomain() },
+                        // An older version of PCB does not send these.
+                        cosmetics = data.cosmetics.orEmpty().map { it.toDomain() },
+                        loadout = data.loadout?.toDomain(),
                     )
                 },
         )
@@ -63,6 +67,9 @@ sealed class PlayerSyncedState {
         val roles: List<PlayerRole> = emptyList(),
         val badges: List<PlayerBadge> = emptyList(),
         val opElevation: OpElevation? = null,
+        val purchasedPermissions: List<PurchasedPermission> = emptyList(),
+        val cosmetics: List<OwnedCosmetic> = emptyList(),
+        val loadout: Loadout? = null,
     ) : PlayerSyncedState() {
         // Show only the ID, because a log must not contain personal data.
         override fun toString() = "Valid(playerId=${player?.id})"

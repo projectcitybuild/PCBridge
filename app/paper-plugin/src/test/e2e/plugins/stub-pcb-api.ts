@@ -27,6 +27,7 @@ const responses: Record<string, unknown> = {
     updated_at: null,
     deleted_at: null,
   },
+  'GET /v3/server/cosmetics': { cosmetics: [] },
   'POST /v3/server/stats': {},
   'POST /v3/server/stats/kills': {},
   'POST /v3/server/stats/world-times': {},
