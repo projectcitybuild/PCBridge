@@ -35,3 +35,12 @@ export async function expectPluginCommandDenied(player: PlayerWrapper, command: 
 export async function prepareFloor(server: TestServer, x: number, z: number) {
   await server.execute(`fill ${x - 2} 79 ${z - 2} ${x + 2} 79 ${z + 2} stone`);
 }
+
+/** The player must rejoin after this, because the server gets their cosmetics when they connect. */
+export async function wearCosmetics(uuid: string, cosmeticIds: string[]) {
+  const response = await fetch(`http://127.0.0.1:18080/test/cosmetics/${uuid}`, {
+    method: 'PUT',
+    body: JSON.stringify(cosmeticIds),
+  });
+  if (!response.ok) throw new Error(`The stub API answered ${response.status}`);
+}

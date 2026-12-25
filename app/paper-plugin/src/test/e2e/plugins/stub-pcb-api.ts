@@ -27,8 +27,9 @@ const responses: Record<string, unknown> = {
     updated_at: null,
     deleted_at: null,
   },
-  'GET /v3/server/cosmetics': { cosmetics: [] },
-  'POST /v3/server/events/poll': { events: [] },
+  'GET /v3/server/cosmetics': {
+    cosmetics: [{ id: 'pet.cat', name: 'Kitten', schema_version: 1, settings: { mob: 'cat' } }],
+  },
   'POST /v3/server/stats': {},
   'POST /v3/server/stats/kills': {},
   'POST /v3/server/stats/world-times': {},
@@ -46,6 +47,9 @@ const teleportModes = new Map<string, string>();
 const speeds = new Map<string, { fly_speed: number; walk_speed: number }>();
 const speedsOf = (uuid: string) => speeds.get(uuid) ?? { fly_speed: 1, walk_speed: 1 };
 
+// The cosmetics that each player owns and wears. Only the tests change them.
+const cosmetics = new Map<string, string[]>();
+
 type Teleport = { id: string; player_uuid: string; teleported_at: string };
 
 // The newest teleport is first.
@@ -53,6 +57,7 @@ const teleports: Teleport[] = [];
 
 // The API sends more fields, but the plugin does not read them.
 function authorize(uuid: string) {
+  const worn = cosmetics.get(uuid) ?? [];
   return {
     bans: null,
     player: {
@@ -69,13 +74,30 @@ function authorize(uuid: string) {
       milestones: [],
       permission_groups: [],
       permission_nodes: [],
+      cosmetics: worn.map(id => ({ id, expires_at: null })),
+      loadout: { cosmetic_ids: worn, changed_at: '2026-01-01T00:00:00.000Z' },
     },
   };
 }
 
+// The server starts before this API, thus it did not get the cosmetics. This
+// event tells it to get them now, and not after a minute.
+let events = [{ id: 1, type: 'cosmetics_changed', key: null, mail: null }];
+
 function responseTo(route: string, requestBody: string): unknown {
   if (route === 'POST /v3/server/connection/authorize' || route === 'POST /v3/server/players/state') {
     return authorize(JSON.parse(requestBody).uuid);
+  }
+  if (route === 'POST /v3/server/events/poll') {
+    const acknowledged: number[] = JSON.parse(requestBody).acknowledged_ids;
+    events = events.filter(event => !acknowledged.includes(event.id));
+    return { events };
+  }
+  // This is not in the PCB API. See `wearCosmetics` in the test helpers.
+  const wearer = route.match(/^PUT \/test\/cosmetics\/([^/]+)$/)?.[1];
+  if (wearer) {
+    cosmetics.set(wearer, JSON.parse(requestBody));
+    return {};
   }
   const updatedPlayer = route.match(/^PATCH \/v3\/players\/([^/]+)$/)?.[1];
   if (updatedPlayer) {

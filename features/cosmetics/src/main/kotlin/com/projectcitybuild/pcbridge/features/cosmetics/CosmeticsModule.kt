@@ -21,6 +21,7 @@ import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.hooks.
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.hooks.listeners.ArrowLaunchListener
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.pets.domain.PetSlots
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.pets.hooks.PetFollower
+import com.projectcitybuild.pcbridge.features.cosmetics.effects.pets.hooks.listeners.PetInteractListener
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.domain.TextSlots
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.hooks.CosmeticChatIconStyler
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.hooks.CosmeticNameStyler
@@ -86,6 +87,7 @@ val cosmeticsModule =
                 get<CosmeticEntityListener>(),
                 get<LoadoutDialogListener>(),
                 get<LoadoutLeaveListener>(),
+                get<PetInteractListener>(),
                 get<StyledConnectionMessageListener>(),
             )
         }
@@ -191,7 +193,8 @@ private fun Module.wearables() {
 }
 
 private fun Module.pets() {
-    single { PetFollower(loadouts = get(), entities = get()) } bind CosmeticTickHandler::class
+    single { PetFollower(loadouts = get(), audience = get(), entities = get()) } bind CosmeticTickHandler::class
+    factoryOf(::PetInteractListener)
 }
 
 private fun Module.photoMode() {

@@ -48,6 +48,9 @@ export const permissionNodes = {
   homes: {
     use: 'pcbridge.homes.use',
   },
+  loadout: {
+    use: 'pcbridge.loadout',
+  },
   mail: {
     use: 'pcbridge.mail.use',
   },
@@ -63,12 +66,18 @@ export const permissionNodes = {
     mute: 'pcbridge.moderate.mute',
     seen: 'pcbridge.moderate.seen',
   },
+  moments: {
+    manage: 'pcbridge.moment.manage',
+  },
   nickname: {
     others: 'pcbridge.nickname.others',
     use: 'pcbridge.nickname',
   },
   outbox: {
     manage: 'pcbridge.outbox.manage',
+  },
+  photoMode: {
+    use: 'pcbridge.photo',
   },
   pim: {
     op: 'pcbridge.pim.op',

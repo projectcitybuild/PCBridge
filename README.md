@@ -298,7 +298,7 @@ All the code is in `features/cosmetics`:
 | `effects/text` | Name colors, tab list names, chat icons and their colors, join and leave messages |
 | `effects/particles` | Trails, arrow effects, auras and teleport effects |
 | `effects/wearables` | Hats |
-| `effects/pets` | Pets |
+| `effects/pets` | Pets, which rest when their owner rests, and which players can stroke with a right click |
 | `photomode` | `/photo` |
 | `moments` | `/moment`, which staff use to start an event for all players |
 | `entities`, `sessions`, `settings`, `ticking`, `visibility` | The systems that the effects use |
