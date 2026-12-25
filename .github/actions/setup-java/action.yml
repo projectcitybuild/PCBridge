@@ -1,6 +1,6 @@
 name: setup-java
 
-description: Installs Java and Gradle, then restores the Gradle dependencies from cache
+description: Installs Java, then restores the Gradle dependencies and the Gradle build cache
 
 runs:
   using: "composite"
@@ -10,4 +10,7 @@ runs:
       with:
         java-version: '21'
         distribution: 'temurin'
-        cache: gradle
+
+    # Only runs on the default branch save the cache. Other branches read that cache.
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
