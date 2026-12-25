@@ -63,6 +63,8 @@ function authorize(uuid: string) {
       },
       roles: [],
       badges: [],
+      trophies: [],
+      milestones: [],
       permission_groups: [],
       permission_nodes: [],
     },

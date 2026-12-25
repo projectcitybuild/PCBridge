@@ -4,9 +4,11 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Account
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.GameIPBan
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftBuildData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionMilestoneData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionPlayerData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionRoleData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionSocialData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionTrophyData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftHomeData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayer
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerBanData
@@ -96,12 +98,16 @@ fun apiRole(
 fun apiPlayerData(
     roles: List<MinecraftConnectionRoleData> = emptyList(),
     badges: List<MinecraftConnectionBadgeData> = emptyList(),
+    trophies: List<MinecraftConnectionTrophyData> = emptyList(),
+    milestones: List<MinecraftConnectionMilestoneData> = emptyList(),
     account: Account? = null,
     player: MinecraftPlayer = apiPlayer(),
     elevation: PlayerOpElevation? = null,
 ) = MinecraftConnectionPlayerData(
     roles = roles,
     badges = badges,
+    trophies = trophies,
+    milestones = milestones,
     account = account,
     player = player,
     elevation = elevation,

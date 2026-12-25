@@ -1,6 +1,8 @@
 package com.projectcitybuild.pcbridge.runtime.state.data
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionBadgeData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionMilestoneData
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftConnectionTrophyData
 import com.projectcitybuild.pcbridge.core.testsupport.apiPlayer
 import com.projectcitybuild.pcbridge.core.testsupport.apiPlayerData
 import com.projectcitybuild.pcbridge.core.testsupport.apiRole
@@ -46,6 +48,35 @@ class PlayerSessionTest {
                 connectedAt = connectedAt,
             ),
             session,
+        )
+    }
+
+    @Test
+    fun `trophies and milestones are badges`() {
+        val session = PlayerSession.fromPlayerData(
+            data = apiPlayerData(
+                badges = listOf(MinecraftConnectionBadgeData(displayName = "Veteran", unicodeIcon = "*")),
+                trophies = listOf(
+                    MinecraftConnectionTrophyData(eventTitle = "Build Contest", placement = 1),
+                    MinecraftConnectionTrophyData(eventTitle = "Big Race", placement = 12),
+                    MinecraftConnectionTrophyData(eventTitle = "Marathon", placement = 22),
+                    MinecraftConnectionTrophyData(eventTitle = "Charity Stream", placement = null),
+                ),
+                milestones = listOf(MinecraftConnectionMilestoneData(displayName = "5 years", unicodeIcon = "+")),
+            ),
+            connectedAt = connectedAt,
+        )
+
+        assertEquals(
+            listOf(
+                PlayerBadge("Veteran", "*"),
+                PlayerBadge("Build Contest (1st place)", "★"),
+                PlayerBadge("Big Race (12th place)", "★"),
+                PlayerBadge("Marathon (22nd place)", "★"),
+                PlayerBadge("Charity Stream", "★"),
+                PlayerBadge("5 years", "+"),
+            ),
+            session.syncedValue?.badges,
         )
     }
 

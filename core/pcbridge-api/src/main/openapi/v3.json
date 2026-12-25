@@ -5851,6 +5851,22 @@
                 ],
                 "title": "MinecraftConnectionBansData"
             },
+            "MinecraftConnectionMilestoneData": {
+                "type": "object",
+                "properties": {
+                    "display_name": {
+                        "type": "string"
+                    },
+                    "unicode_icon": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "display_name",
+                    "unicode_icon"
+                ],
+                "title": "MinecraftConnectionMilestoneData"
+            },
             "MinecraftConnectionPermissionGroupData": {
                 "type": "object",
                 "properties": {
@@ -5904,6 +5920,18 @@
                             "$ref": "#\/components\/schemas\/MinecraftConnectionBadgeData"
                         }
                     },
+                    "trophies": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#\/components\/schemas\/MinecraftConnectionTrophyData"
+                        }
+                    },
+                    "milestones": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#\/components\/schemas\/MinecraftConnectionMilestoneData"
+                        }
+                    },
                     "permission_groups": {
                         "type": "array",
                         "items": {
@@ -5946,6 +5974,8 @@
                 "required": [
                     "roles",
                     "badges",
+                    "trophies",
+                    "milestones",
                     "permission_groups",
                     "permission_nodes",
                     "account",
@@ -6024,6 +6054,25 @@
                     "incoming_friend_requests"
                 ],
                 "title": "MinecraftConnectionSocialData"
+            },
+            "MinecraftConnectionTrophyData": {
+                "type": "object",
+                "properties": {
+                    "event_title": {
+                        "type": "string"
+                    },
+                    "placement": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "event_title",
+                    "placement"
+                ],
+                "title": "MinecraftConnectionTrophyData"
             },
             "MinecraftHomeData": {
                 "type": "object",

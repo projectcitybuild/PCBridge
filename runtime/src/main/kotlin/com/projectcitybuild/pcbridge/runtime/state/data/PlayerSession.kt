@@ -45,7 +45,7 @@ data class PlayerSession(
                     PlayerSyncedState.Valid(
                         player = data.player.toDomain(),
                         roles = data.roles.map { it.toDomain() },
-                        badges = data.badges.map { it.toDomain() },
+                        badges = data.allBadges(),
                         opElevation = data.elevation?.toDomain(),
                     )
                 },
