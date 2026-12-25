@@ -9,7 +9,7 @@ object ParticleSlots {
     val FLIGHT_TRAIL = trail("flight_trail", "Flying trail")
     val ELYTRA_TRAIL = trail("elytra_trail", "Elytra trail")
     val AURA = CosmeticSlot("aura", "Aura") {
-        AuraStyle(particle = it.group("particle").particle(), shape = it.choice("shape", shapes))
+        AuraStyle(particle = it.group("particle").auraParticle(), shape = it.choice("shape", shapes))
     }
     val TELEPORT = CosmeticSlot("teleport", "Teleport effect") {
         TeleportStyle(
@@ -38,6 +38,15 @@ object ParticleSlots {
         count = integer("count", 1..maxCount),
         spread = number("spread", 0.0..maxSpread),
         speed = number("speed", 0.0..maxSpeed),
+    )
+
+    /**
+     * The speed also selects the color of notes. Without speed, all notes are green.
+     */
+    private fun CosmeticSettingsReader.auraParticle() = particle().copy(
+        count = 1,
+        spread = 0.0,
+        speed = if (has("speed")) number("speed", 0.0..1.0) else 0.0,
     )
 
     /**

@@ -3,6 +3,7 @@ package com.projectcitybuild.pcbridge.features.cosmetics.catalogue
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.reflect.TypeToken
+import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.domain.AuraStyle
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.domain.ParticleSlots
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.pets.domain.PetSlots
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.text.domain.TextSlots
@@ -69,6 +70,19 @@ class CosmeticCatalogueTest {
         )
 
         assertEquals(listOf("pet.cat", "trail.most"), shown)
+    }
+
+    // The client selects the color of a note from its speed. Without speed, all notes are green.
+    @Test
+    fun `an aura uses the speed of its particle`() = runTest {
+        shownOf(
+            cosmeticDefinition("aura.colors", """{"particle": {"type": "note", "speed": 1}, "shape": "orbit"}"""),
+            cosmeticDefinition("aura.green", """{"particle": {"type": "note"}, "shape": "orbit"}"""),
+        )
+
+        val speeds = catalogue.current.all.associate { it.id to (it.style as AuraStyle).particle.speed }
+
+        assertEquals(mapOf("aura.colors" to 1.0, "aura.green" to 0.0), speeds)
     }
 
     // The effects compare the styles by identity. If not, all pets would appear again after each update.
