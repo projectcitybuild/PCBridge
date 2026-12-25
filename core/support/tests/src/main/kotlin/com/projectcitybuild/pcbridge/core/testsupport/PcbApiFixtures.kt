@@ -27,7 +27,6 @@ fun apiAccount(
     username: String? = "account",
 ) = Account(
     id = id,
-    email = "player@example.com",
     lastLoginAt = null,
     createdAt = null,
     updatedAt = null,

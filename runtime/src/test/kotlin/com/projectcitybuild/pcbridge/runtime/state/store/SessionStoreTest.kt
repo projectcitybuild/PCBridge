@@ -1,6 +1,6 @@
 package com.projectcitybuild.pcbridge.runtime.state.store
 
-import com.projectcitybuild.pcbridge.core.testsupport.apiAccount
+import com.projectcitybuild.pcbridge.core.testsupport.apiPlayer
 import com.projectcitybuild.pcbridge.core.testsupport.apiPlayerData
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.Session
@@ -12,9 +12,9 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 class SessionStoreTest {
-    private val account = apiAccount()
+    private val nickname = "Secret Nickname"
     private val playerSession = PlayerSession.fromPlayerData(
-        data = apiPlayerData(account = account),
+        data = apiPlayerData(player = apiPlayer().copy(nickname = nickname)),
         connectedAt = LocalDateTime.parse("2026-01-01T00:00:00"),
     )
 
@@ -58,9 +58,9 @@ class SessionStoreTest {
     }
 
     @Test
-    fun `text of a session does not contain the email address`() {
+    fun `text of a session does not contain the nickname of a player`() {
         val state = Session(players = mapOf(UUID.randomUUID() to playerSession))
 
-        assertFalse(account.email in state.toString(), state.toString())
+        assertFalse(nickname in state.toString(), state.toString())
     }
 }

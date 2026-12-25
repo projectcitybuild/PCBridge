@@ -4615,9 +4615,6 @@
                     "id": {
                         "type": "integer"
                     },
-                    "email": {
-                        "type": "string"
-                    },
                     "last_login_at": {
                         "type": [
                             "string",
@@ -4657,7 +4654,6 @@
                 },
                 "required": [
                     "id",
-                    "email",
                     "last_login_at",
                     "created_at",
                     "updated_at",
