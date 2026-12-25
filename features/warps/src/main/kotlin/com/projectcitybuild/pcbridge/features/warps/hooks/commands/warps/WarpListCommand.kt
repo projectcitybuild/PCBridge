@@ -12,9 +12,9 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.arguments.Argument
 import com.projectcitybuild.pcbridge.platform.paper.commands.command
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executesSuspending
 import com.projectcitybuild.pcbridge.platform.paper.commands.requiresPermission
+import com.projectcitybuild.pcbridge.platform.paper.pagination.PageComponentBuilder
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
-import com.projectcitybuild.pcbridge.shared.pagination.PageComponentBuilder
 import org.bukkit.plugin.Plugin
 
 class WarpListCommand(
@@ -54,7 +54,9 @@ class WarpListCommand(
         val message =
             PageComponentBuilder().buildWithComponents(
                 title = l10n.warps.warpsListTitle,
-                paginated = warps,
+                items = warps.data,
+                pageNumber = warps.currentPage,
+                totalPages = warps.totalPages,
                 pageCommand = { index -> "/warps list $index" },
                 itemClickCommand = { "/warp ${it.name}" },
                 itemHover = { l10n.lists.teleportTo(it.name) },

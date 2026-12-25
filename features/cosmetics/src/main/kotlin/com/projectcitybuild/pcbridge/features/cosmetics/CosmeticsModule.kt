@@ -55,12 +55,12 @@ import com.projectcitybuild.pcbridge.features.cosmetics.settings.CosmeticSetting
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticTickHandler
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticTicker
 import com.projectcitybuild.pcbridge.features.cosmetics.visibility.CosmeticAudience
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.TeleportObserver
 import com.projectcitybuild.pcbridge.runtime.chat.ChatIconStyler
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
 import com.projectcitybuild.pcbridge.runtime.playername.PlayerNameStyler
 import com.projectcitybuild.pcbridge.runtime.serverevents.ServerEventHandler
-import com.projectcitybuild.pcbridge.shared.teleportation.TeleportObserver
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.factoryOf

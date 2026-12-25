@@ -6,16 +6,16 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
 import com.projectcitybuild.pcbridge.features.teleportation.TeleportationPermissions
 import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportHistoryEnd
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportHistoryService
+import com.projectcitybuild.pcbridge.features.teleportation.teleportationTracer
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
 import com.projectcitybuild.pcbridge.platform.paper.commands.PaperCommandContext
 import com.projectcitybuild.pcbridge.platform.paper.commands.arguments.Argument
 import com.projectcitybuild.pcbridge.platform.paper.commands.command
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executesSuspending
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.requirePlayer
+import com.projectcitybuild.pcbridge.platform.paper.pagination.PageComponentBuilder
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
-import com.projectcitybuild.pcbridge.shared.pagination.PageComponentBuilder
-import com.projectcitybuild.pcbridge.shared.teleportation.teleportationTracer
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.event.HoverEvent
@@ -62,7 +62,9 @@ class TeleportHistoryCommand(
         player.sendMessage(
             PageComponentBuilder().buildWithComponents(
                 title = l10n.teleportation.teleportHistoryTitle,
-                paginated = teleports,
+                items = teleports.data,
+                pageNumber = teleports.currentPage,
+                totalPages = teleports.totalPages,
                 pageCommand = { index -> "/tp history $index" },
                 itemDecorator = { teleport ->
                     l10n.teleportation.teleportHistoryItem(

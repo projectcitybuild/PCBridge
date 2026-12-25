@@ -3,6 +3,7 @@ package com.projectcitybuild.pcbridge.features.teleportation.hooks.commands
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.features.teleportation.TeleportationPermissions
 import com.projectcitybuild.pcbridge.features.teleportation.domain.repositories.TeleportModeRepository
+import com.projectcitybuild.pcbridge.features.teleportation.teleportationTracer
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
 import com.projectcitybuild.pcbridge.platform.paper.commands.arguments.Argument
 import com.projectcitybuild.pcbridge.platform.paper.commands.command
@@ -11,7 +12,6 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.requireP
 import com.projectcitybuild.pcbridge.platform.paper.commands.requiresPermission
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
 import com.projectcitybuild.pcbridge.runtime.state.data.TeleportMode
-import com.projectcitybuild.pcbridge.shared.teleportation.teleportationTracer
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 

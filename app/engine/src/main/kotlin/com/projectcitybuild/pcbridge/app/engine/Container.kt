@@ -70,12 +70,17 @@ import com.projectcitybuild.pcbridge.persistence.sqlite.SqliteLocalBanStore
 import com.projectcitybuild.pcbridge.persistence.sqlite.SqliteOutboxStore
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
 import com.projectcitybuild.pcbridge.platform.paper.commands.PluginCommandTaskExecutor
+import com.projectcitybuild.pcbridge.platform.paper.cooldowns.Cooldown
 import com.projectcitybuild.pcbridge.platform.paper.coroutines.WorkInProgress
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.platform.paper.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.platform.paper.listeners.SpigotListenerRegistry
 import com.projectcitybuild.pcbridge.platform.paper.namespace.SpigotNamespace
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.SafeYLocationFinder
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.TeleportObserver
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.TeleportRecorder
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
@@ -85,11 +90,6 @@ import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.runtimeModule
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import com.projectcitybuild.pcbridge.runtime.state.store.Store
-import com.projectcitybuild.pcbridge.shared.cooldowns.Cooldown
-import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
-import com.projectcitybuild.pcbridge.shared.teleportation.SafeYLocationFinder
-import com.projectcitybuild.pcbridge.shared.teleportation.TeleportObserver
-import com.projectcitybuild.pcbridge.shared.teleportation.storage.TeleportHistoryStorage
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.Koin
 import org.koin.core.component.KoinComponent
@@ -351,14 +351,12 @@ private fun Module.core(openTelemetryProvider: OpenTelemetryProvider) {
     factory {
         PlayerTeleporter(
             safeYLocationFinder = get(),
-            teleportHistoryStorage = get(),
-            teleportRecorder = get(),
+            recorders = getAll<TeleportRecorder>(),
             server = get(),
             minecraftDispatcher = get<JavaPlugin>().minecraftDispatcher,
             observers = getAll<TeleportObserver>(),
         )
     }
-    factoryOf(::TeleportHistoryStorage)
     factoryOf(::SafeYLocationFinder)
     singleOf(::Cooldown) bind EngineStateHandover::class
 }

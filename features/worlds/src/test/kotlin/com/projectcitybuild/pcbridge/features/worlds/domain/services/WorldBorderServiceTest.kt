@@ -5,9 +5,8 @@ import com.projectcitybuild.pcbridge.features.worlds.domain.data.WorldBorderLimi
 import com.projectcitybuild.pcbridge.features.worlds.domain.data.WorldBorderUpdatedEvent
 import com.projectcitybuild.pcbridge.features.worlds.domain.repositories.WorldBorderRepository
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
-import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
-import com.projectcitybuild.pcbridge.shared.teleportation.SafeYLocationFinder
-import com.projectcitybuild.pcbridge.shared.teleportation.storage.TeleportHistoryStorage
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.SafeYLocationFinder
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -329,8 +328,7 @@ class WorldBorderServiceTest {
             .thenAnswer { call -> call.getArgument<Double>(2) }
         val playerTeleporter = PlayerTeleporter(
             safeYLocationFinder,
-            mock(TeleportHistoryStorage::class.java),
-            { _, _, _ -> },
+            emptyList(),
             server,
             Dispatchers.Unconfined,
         )
@@ -384,8 +382,7 @@ class WorldBorderServiceTest {
         whenever(world.getChunkAtAsyncUrgently(any<Location>())).thenReturn(pendingChunkLoad)
         val playerTeleporter = PlayerTeleporter(
             mock(SafeYLocationFinder::class.java),
-            mock(TeleportHistoryStorage::class.java),
-            { _, _, _ -> },
+            emptyList(),
             server,
             Dispatchers.Unconfined,
         )

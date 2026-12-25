@@ -12,6 +12,7 @@ import com.projectcitybuild.pcbridge.features.teleportation.domain.services.Tele
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportRequestHandover
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportRequestService
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportService
+import com.projectcitybuild.pcbridge.features.teleportation.domain.storage.TeleportHistoryStorage
 import com.projectcitybuild.pcbridge.features.teleportation.domain.validation.TeleportValidator
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportAcceptCommand
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.TeleportAllCommand
@@ -31,8 +32,8 @@ import com.projectcitybuild.pcbridge.features.teleportation.hooks.commands.Telep
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.listeners.DeathLocationListener
 import com.projectcitybuild.pcbridge.features.teleportation.hooks.listeners.TeleportRequestListener
 import com.projectcitybuild.pcbridge.platform.paper.lifecycle.EngineStateHandover
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.TeleportRecorder
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
-import com.projectcitybuild.pcbridge.shared.teleportation.TeleportRecorder
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
@@ -93,9 +94,10 @@ val teleportationModule =
                 playerTeleporter = get(),
             )
         }
-        single<TeleportRecorder> {
+        factoryOf(::TeleportHistoryStorage) bind TeleportRecorder::class
+        single {
             TeleportHistoryOutbox(outbox = get())
-        }
+        } bind TeleportRecorder::class
         single {
             TeleportHistoryOutboxHandler(
                 send = get<PCBHttp>().teleports::record,

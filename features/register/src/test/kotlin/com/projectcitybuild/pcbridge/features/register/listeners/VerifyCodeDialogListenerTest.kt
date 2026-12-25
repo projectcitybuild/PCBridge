@@ -4,7 +4,7 @@ import com.projectcitybuild.pcbridge.core.http.parsing.ResponseParserError
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.RegisterHttpService
 import com.projectcitybuild.pcbridge.features.register.dialogs.VerifyRegistrationCodeDialog
-import com.projectcitybuild.pcbridge.features.sync.domain.actions.SyncPlayer
+import com.projectcitybuild.pcbridge.runtime.connection.SyncPlayer
 import io.klogging.Level
 import io.klogging.config.loggingConfiguration
 import io.klogging.events.LogEvent

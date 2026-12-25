@@ -5,7 +5,7 @@ import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.domain
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.domain.TeleportStyle
 import com.projectcitybuild.pcbridge.features.cosmetics.loadout.Loadouts
 import com.projectcitybuild.pcbridge.features.cosmetics.visibility.CosmeticAudience
-import com.projectcitybuild.pcbridge.shared.teleportation.TeleportObserver
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.TeleportObserver
 import org.bukkit.Location
 import org.bukkit.SoundCategory
 import org.bukkit.entity.Player

@@ -4,7 +4,7 @@ import com.projectcitybuild.pcbridge.core.observability.logging.log
 import com.projectcitybuild.pcbridge.features.spawns.domain.repositories.SpawnRepository
 import com.projectcitybuild.pcbridge.features.spawns.spawnsTracer
 import com.projectcitybuild.pcbridge.platform.paper.listeners.traced
-import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.PlayerTeleporter
 import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener

@@ -3,7 +3,7 @@ package com.projectcitybuild.pcbridge.features.sync.hooks.events
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftServerEventData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerEventType
 import com.projectcitybuild.pcbridge.core.support.java.uuidFromUnsanitizedString
-import com.projectcitybuild.pcbridge.features.sync.domain.actions.SyncPlayer
+import com.projectcitybuild.pcbridge.runtime.connection.SyncPlayer
 import com.projectcitybuild.pcbridge.runtime.serverevents.ServerEventHandler
 
 /**

@@ -9,5 +9,4 @@ dependencies {
     implementation(project(":core:utils"))
     implementation(project(":platform:paper"))
     implementation(project(":runtime"))
-    implementation(project(":shared:teleporter"))
 }

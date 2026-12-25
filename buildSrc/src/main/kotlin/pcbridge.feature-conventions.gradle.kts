@@ -4,8 +4,7 @@
  *
  * Applied via `plugins { id("pcbridge.feature-conventions") }` in each
  * feature's build.gradle.kts. Project-specific dependencies (which
- * `core:*`/`platform:*`/`runtime:*`/`integrations:*`/`features:*` modules a
- * given feature needs) are declared explicitly in that feature's own
+ * `core:*`/`platform:*`/`runtime` modules a given feature needs) are declared explicitly in that feature's own
  * `dependencies {}` block, not here.
  */
 plugins {

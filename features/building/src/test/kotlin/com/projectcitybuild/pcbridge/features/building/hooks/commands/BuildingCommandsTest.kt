@@ -5,9 +5,9 @@ import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.permissions.PermissionNode
 import com.projectcitybuild.pcbridge.features.building.BuildingPermissions
 import com.projectcitybuild.pcbridge.features.building.domain.data.InvisFrameKey
-import com.projectcitybuild.pcbridge.features.building.domain.data.ItemRenamedEvent
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
 import com.projectcitybuild.pcbridge.platform.paper.commands.CoroutineScopeCommandTaskExecutor
+import com.projectcitybuild.pcbridge.platform.paper.events.ItemRenamedEvent
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.platform.paper.namespace.SpigotNamespace
 import io.papermc.paper.command.brigadier.CommandSourceStack

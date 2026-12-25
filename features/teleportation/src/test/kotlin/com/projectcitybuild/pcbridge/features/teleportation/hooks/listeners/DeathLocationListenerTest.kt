@@ -1,6 +1,6 @@
 package com.projectcitybuild.pcbridge.features.teleportation.hooks.listeners
 
-import com.projectcitybuild.pcbridge.shared.teleportation.storage.TeleportHistoryStorage
+import com.projectcitybuild.pcbridge.features.teleportation.domain.storage.TeleportHistoryStorage
 import kotlinx.coroutines.test.runTest
 import org.bukkit.Location
 import org.bukkit.World

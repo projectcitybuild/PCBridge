@@ -10,7 +10,9 @@ import com.projectcitybuild.pcbridge.runtime.connection.ConnectionAuthorizer
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionLifecycleService
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionPreAuthorizationCheck
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionReauthorizer
+import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
 import com.projectcitybuild.pcbridge.runtime.connection.OnlinePlayersReporter
+import com.projectcitybuild.pcbridge.runtime.connection.SyncPlayer
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.AuthorizeConnectionListener
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.EndConnectionListener
 import com.projectcitybuild.pcbridge.runtime.connection.listeners.PlayerStateListener
@@ -24,6 +26,7 @@ import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
 import com.projectcitybuild.pcbridge.runtime.lifecycle.LateAuthorizationAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.MissedJoinAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
+import com.projectcitybuild.pcbridge.runtime.lifecycle.PlayerDataRefreshAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.permissions.Permissions
 import com.projectcitybuild.pcbridge.runtime.playername.DisplayNameRenderer
@@ -69,6 +72,22 @@ val runtimeModule =
                 reauthorizer = get(),
                 errorTracker = get(),
                 lateAuthorizationActions = { getAll<LateAuthorizationAction>() },
+            )
+        }
+        factory {
+            ConnectionRepository(
+                httpService = get<PCBHttp>().connection,
+            )
+        }
+
+        factory {
+            SyncPlayer(
+                session = get(),
+                time = get(),
+                connectionRepository = get(),
+                server = get(),
+                eventBroadcaster = get(),
+                refreshActions = { getAll<PlayerDataRefreshAction>() },
             )
         }
         singleOf(::StoreAutosave) bind BackgroundService::class

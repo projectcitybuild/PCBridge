@@ -12,8 +12,8 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.TeleportHttpS
 import com.projectcitybuild.pcbridge.features.teleportation.FakeMinecraftDispatcher
 import com.projectcitybuild.pcbridge.features.teleportation.TeleportationPermissions
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportHistoryService
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.PlayerTeleporter
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
-import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking

@@ -3,7 +3,7 @@ package com.projectcitybuild.pcbridge.features.audit.listeners
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ItemContentAuditMetadata
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreItemContentAuditRequest.ContentType
 import com.projectcitybuild.pcbridge.features.audit.domain.services.ItemTextAuditService
-import com.projectcitybuild.pcbridge.features.building.domain.data.ItemRenamedEvent
+import com.projectcitybuild.pcbridge.platform.paper.events.ItemRenamedEvent
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler

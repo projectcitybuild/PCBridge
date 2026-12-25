@@ -26,13 +26,6 @@ include(
     "app:engine-api",
 )
 
-include(
-    "shared:cooldowns",
-    "shared:page-components",
-    "shared:scheduling",
-    "shared:teleporter",
-)
-
 include("runtime")
 
 include("persistence:sqlite")

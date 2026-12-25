@@ -14,10 +14,10 @@ repositories {
  * - A service that many features use, and that is a part of these two.
  *
  * If code has one user, put it in the module of that user. If more than one
- * module uses it, and it is not a part of the list above, put it in `shared:*`.
+ * module uses it, and it wraps or extends the Paper API, put it in
+ * `platform:paper`.
  */
 dependencies {
-    implementation(project(":shared:cooldowns"))
     implementation(project(":core:local-config"))
     api(project(":core:pcbridge-api"))
     implementation(project(":core:observability"))

@@ -3,13 +3,13 @@ package com.projectcitybuild.pcbridge.features.teleportation.hooks.commands
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportHistoryEnd
 import com.projectcitybuild.pcbridge.features.teleportation.domain.services.TeleportHistoryService
+import com.projectcitybuild.pcbridge.features.teleportation.teleportationTracer
 import com.projectcitybuild.pcbridge.platform.paper.commands.BrigadierCommand
 import com.projectcitybuild.pcbridge.platform.paper.commands.arguments.Argument
 import com.projectcitybuild.pcbridge.platform.paper.commands.command
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executesSuspending
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.requirePlayer
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
-import com.projectcitybuild.pcbridge.shared.teleportation.teleportationTracer
 import org.bukkit.plugin.Plugin
 import java.util.UUID
 

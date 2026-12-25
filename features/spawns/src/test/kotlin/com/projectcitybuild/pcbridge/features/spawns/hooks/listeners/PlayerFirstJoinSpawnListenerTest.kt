@@ -1,7 +1,7 @@
 package com.projectcitybuild.pcbridge.features.spawns.hooks.listeners
 
 import com.projectcitybuild.pcbridge.features.spawns.domain.repositories.SpawnRepository
-import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.PlayerTeleporter
 import kotlinx.coroutines.test.runTest
 import org.bukkit.Location
 import org.bukkit.World

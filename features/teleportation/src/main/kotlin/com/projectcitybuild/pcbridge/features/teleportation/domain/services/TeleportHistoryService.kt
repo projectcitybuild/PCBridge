@@ -3,8 +3,8 @@ package com.projectcitybuild.pcbridge.features.teleportation.domain.services
 import com.projectcitybuild.pcbridge.core.l10n.l10n
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.TeleportHttpService
 import com.projectcitybuild.pcbridge.features.teleportation.domain.data.TeleportHistoryEnd
-import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
-import com.projectcitybuild.pcbridge.shared.teleportation.exceptions.TeleportFailedException
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.PlayerTeleporter
+import com.projectcitybuild.pcbridge.platform.paper.teleportation.exceptions.TeleportFailedException
 import org.bukkit.Location
 import org.bukkit.Server
 import org.bukkit.entity.Player

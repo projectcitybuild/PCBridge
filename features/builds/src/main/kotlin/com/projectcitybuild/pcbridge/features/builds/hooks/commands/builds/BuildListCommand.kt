@@ -12,10 +12,9 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.arguments.Argument
 import com.projectcitybuild.pcbridge.platform.paper.commands.command
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executesSuspending
 import com.projectcitybuild.pcbridge.platform.paper.commands.requiresPermission
+import com.projectcitybuild.pcbridge.platform.paper.pagination.PageComponentBuilder
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
-import com.projectcitybuild.pcbridge.shared.pagination.PageComponentBuilder
 import org.bukkit.plugin.Plugin
-import kotlin.math.ceil
 
 class BuildListCommand(
     private val plugin: Plugin,
@@ -34,7 +33,6 @@ class BuildListCommand(
     private suspend fun execute(context: PaperCommandContext) = context.runCommandTracedSafely(buildsTracer) {
         val pageNumber = Argument.integer("page").getOptional(context) ?: 1
         val builds = buildRepository.all(pageNumber)
-        val totalPages = ceil(builds.total.toDouble() / builds.perPage.toDouble()).toInt()
         val sender = context.source.sender
 
         if (builds.data.isEmpty()) {
@@ -52,7 +50,7 @@ class BuildListCommand(
                 title = l10n.builds.buildListTitle,
                 items = builds.data,
                 pageNumber = pageNumber,
-                totalPages = totalPages,
+                totalPages = builds.totalPages,
                 pageCommand = { index -> "/builds list $index" },
                 itemClickCommand = { "/build ${it.name}" },
                 itemHover = { l10n.lists.teleportTo(it.name) },

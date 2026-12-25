@@ -11,9 +11,9 @@ import com.projectcitybuild.pcbridge.platform.paper.commands.arguments.Argument
 import com.projectcitybuild.pcbridge.platform.paper.commands.command
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.executesSuspending
 import com.projectcitybuild.pcbridge.platform.paper.commands.extensions.requirePlayer
+import com.projectcitybuild.pcbridge.platform.paper.pagination.PageComponentBuilder
 import com.projectcitybuild.pcbridge.runtime.commands.runCommandTracedSafely
 import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
-import com.projectcitybuild.pcbridge.shared.pagination.PageComponentBuilder
 import org.bukkit.plugin.Plugin
 
 class HomeListCommand(
@@ -55,7 +55,9 @@ class HomeListCommand(
         val message =
             PageComponentBuilder().buildWithComponents(
                 title = l10n.homes.homesListTitle,
-                paginated = homes,
+                items = homes.data,
+                pageNumber = homes.currentPage,
+                totalPages = homes.totalPages,
                 pageCommand = { index -> "/homes list $index" },
                 itemClickCommand = { "/home ${it.name}" },
                 itemHover = { l10n.lists.teleportTo(it.name) },
