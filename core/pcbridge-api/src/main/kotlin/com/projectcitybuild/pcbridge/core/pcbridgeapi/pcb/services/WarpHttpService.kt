@@ -8,6 +8,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import retrofit2.Retrofit
+import java.util.UUID
 
 class WarpHttpService(
     private val retrofit: Retrofit,
@@ -36,7 +37,7 @@ class WarpHttpService(
 
     suspend fun create(
         name: String,
-        world: String,
+        worldUuid: UUID,
         x: Double,
         y: Double,
         z: Double,
@@ -47,7 +48,7 @@ class WarpHttpService(
             retrofit.pcb().createWarp(
                 MinecraftWarpStoreRequest(
                     name = name,
-                    world = world,
+                    worldUuid = worldUuid,
                     x = x,
                     y = y,
                     z = z,
@@ -61,7 +62,7 @@ class WarpHttpService(
     suspend fun update(
         id: Int,
         name: String,
-        world: String,
+        worldUuid: UUID,
         x: Double,
         y: Double,
         z: Double,
@@ -73,7 +74,7 @@ class WarpHttpService(
                 id,
                 MinecraftWarpUpdateRequest(
                     name = name,
-                    world = world,
+                    worldUuid = worldUuid,
                     x = x,
                     y = y,
                     z = z,

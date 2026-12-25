@@ -13,8 +13,10 @@ import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.io.IOException
+import java.util.UUID
 
 class WarpRepositoryTest {
+    private val worldUUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
     private val service = mock<WarpHttpService>()
     private val repository = WarpRepository(service).also {
         it.setNames(
@@ -27,10 +29,10 @@ class WarpRepositoryTest {
 
     @Test
     fun `a renamed warp keeps its position and is only found by its new name`() = runTest {
-        val market = apiWarp(id = 1, name = "Market", world = "nether")
+        val market = apiWarp(id = 1, name = "Market", worldName = "nether")
         val bazaar = market.copy(name = "Bazaar")
         whenever(service.get(1)).thenReturn(market)
-        whenever(service.update(1, "Bazaar", "nether", 10.0, 70.0, -5.0, 15f, 45f)).thenReturn(bazaar)
+        whenever(service.update(1, "Bazaar", worldUUID, 10.0, 70.0, -5.0, 15f, 45f)).thenReturn(bazaar)
 
         repository.rename(1, "Bazaar")
 
@@ -54,11 +56,21 @@ class WarpRepositoryTest {
     @Test
     fun `a warp has the position from the API`() = runTest {
         whenever(service.get(1)).thenReturn(
-            apiWarp(id = 1, name = "Market", world = "nether", x = 1.5, y = 64.0, z = -2.5, pitch = "-12.5", yaw = "179.25"),
+            apiWarp(id = 1, name = "Market", worldName = "nether", x = 1.5, y = 64.0, z = -2.5, pitch = "-12.5", yaw = "179.25"),
         )
 
         assertEquals(
-            Warp(id = 1, name = "Market", world = "nether", x = 1.5, y = 64.0, z = -2.5, pitch = -12.5f, yaw = 179.25f),
+            Warp(
+                id = 1,
+                name = "Market",
+                worldUuid = worldUUID,
+                worldName = "nether",
+                x = 1.5,
+                y = 64.0,
+                z = -2.5,
+                pitch = -12.5f,
+                yaw = 179.25f,
+            ),
             repository.get("Market"),
         )
     }

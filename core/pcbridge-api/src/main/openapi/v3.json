@@ -2150,8 +2150,9 @@
                                     "name": {
                                         "type": "string"
                                     },
-                                    "world": {
-                                        "type": "string"
+                                    "world_uuid": {
+                                        "type": "string",
+                                        "format": "uuid"
                                     },
                                     "x": {
                                         "type": "number"
@@ -2171,7 +2172,7 @@
                                 },
                                 "required": [
                                     "name",
-                                    "world",
+                                    "world_uuid",
                                     "x",
                                     "y",
                                     "z",
@@ -2280,8 +2281,9 @@
                                     "name": {
                                         "type": "string"
                                     },
-                                    "world": {
-                                        "type": "string"
+                                    "world_uuid": {
+                                        "type": "string",
+                                        "format": "uuid"
                                     },
                                     "x": {
                                         "type": "number"
@@ -2301,7 +2303,7 @@
                                 },
                                 "required": [
                                     "name",
-                                    "world",
+                                    "world_uuid",
                                     "x",
                                     "y",
                                     "z",
@@ -6082,7 +6084,10 @@
                     "name": {
                         "type": "string"
                     },
-                    "world": {
+                    "world_uuid": {
+                        "type": "string"
+                    },
+                    "world_name": {
                         "type": "string"
                     },
                     "x": {
@@ -6104,13 +6109,15 @@
                         "type": [
                             "string",
                             "null"
-                        ]
+                        ],
+                        "format": "date-time"
                     },
                     "updated_at": {
                         "type": [
                             "string",
                             "null"
-                        ]
+                        ],
+                        "format": "date-time"
                     },
                     "player": {
                         "anyOf": [
@@ -6127,7 +6134,8 @@
                     "id",
                     "player_id",
                     "name",
-                    "world",
+                    "world_uuid",
+                    "world_name",
                     "x",
                     "y",
                     "z",
@@ -6697,7 +6705,10 @@
                     "name": {
                         "type": "string"
                     },
-                    "world": {
+                    "world_uuid": {
+                        "type": "string"
+                    },
+                    "world_name": {
                         "type": "string"
                     },
                     "x": {
@@ -6719,19 +6730,22 @@
                         "type": [
                             "string",
                             "null"
-                        ]
+                        ],
+                        "format": "date-time"
                     },
                     "updated_at": {
                         "type": [
                             "string",
                             "null"
-                        ]
+                        ],
+                        "format": "date-time"
                     }
                 },
                 "required": [
                     "id",
                     "name",
-                    "world",
+                    "world_uuid",
+                    "world_name",
                     "x",
                     "y",
                     "z",
@@ -6764,8 +6778,9 @@
                     "name": {
                         "type": "string"
                     },
-                    "world": {
-                        "type": "string"
+                    "world_uuid": {
+                        "type": "string",
+                        "format": "uuid"
                     },
                     "x": {
                         "type": "number"
@@ -6785,7 +6800,7 @@
                 },
                 "required": [
                     "name",
-                    "world",
+                    "world_uuid",
                     "x",
                     "y",
                     "z",
@@ -6800,8 +6815,9 @@
                     "name": {
                         "type": "string"
                     },
-                    "world": {
-                        "type": "string"
+                    "world_uuid": {
+                        "type": "string",
+                        "format": "uuid"
                     },
                     "x": {
                         "type": "number"
@@ -6821,7 +6837,7 @@
                 },
                 "required": [
                     "name",
-                    "world",
+                    "world_uuid",
                     "x",
                     "y",
                     "z",

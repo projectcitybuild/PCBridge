@@ -58,7 +58,9 @@ class WarpListCommand(
                 pageCommand = { index -> "/warps list $index" },
                 itemClickCommand = { "/warp ${it.name}" },
                 itemHover = { l10n.lists.teleportTo(it.name) },
-                itemDecorator = { l10n.warps.warpListItem(it.name, it.world) },
+                itemDecorator = {
+                    l10n.warps.warpListItem(it.name, plugin.server.getWorld(it.worldUuid)?.name ?: it.worldName)
+                },
             )
         sender.sendMessage(message)
     }

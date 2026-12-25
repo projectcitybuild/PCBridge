@@ -50,9 +50,9 @@ class HomeCommand(
             l10n.homes.errorHomeNotFound(name)
         }
 
-        val world = server.getWorld(home.world)
+        val world = server.getWorld(home.worldUuid)
         checkNotNullLocalized(world) {
-            l10n.errors.errorWorldNotFound(home.world)
+            l10n.errors.errorWorldNotFound(home.worldName)
         }
 
         playerTeleporter.move(

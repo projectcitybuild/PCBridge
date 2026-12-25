@@ -45,7 +45,7 @@ class HomeRepositoryTest {
         givenHomes(owner, 1 to "Cabin")
         repository.names(owner.uniqueId)
         val castle = home(2, "Castle")
-        whenever(service.create(eq(owner.uniqueId), eq("Castle"), any(), any(), any(), any(), any(), any())).thenReturn(castle)
+        whenever(service.create(eq(owner.uniqueId), eq("Castle"), eq(worldUUID), any(), any(), any(), any(), any())).thenReturn(castle)
         whenever(service.get(owner.uniqueId, 2)).thenReturn(castle)
 
         repository.create("Castle", location(), owner)
@@ -64,7 +64,7 @@ class HomeRepositoryTest {
                 id = 1,
                 playerUUID = owner.uniqueId,
                 name = "Lodge",
-                world = original.world,
+                worldUuid = UUID.fromString(original.worldUuid),
                 x = original.x,
                 y = original.y,
                 z = original.z,
@@ -103,16 +103,18 @@ class HomeRepositoryTest {
             .thenThrow(IllegalStateException("Expected cached home names"))
     }
 
+    private val worldUUID = UUID.randomUUID()
+
     private fun player() = mock<Player>().also { whenever(it.uniqueId).thenReturn(UUID.randomUUID()) }
 
     private fun location(): Location {
         val world = mock<World>()
-        whenever(world.name).thenReturn("world")
+        whenever(world.uid).thenReturn(worldUUID)
         return Location(world, 1.0, 2.0, 3.0)
     }
 
     private fun home(
         id: Int,
         name: String,
-    ) = apiHome(id = id, name = name, world = "nether")
+    ) = apiHome(id = id, name = name, worldName = "nether")
 }

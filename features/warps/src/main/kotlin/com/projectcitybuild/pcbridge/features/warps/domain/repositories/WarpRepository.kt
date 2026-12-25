@@ -48,7 +48,7 @@ class WarpRepository(
         val warp =
             warpHttpService.create(
                 name = name,
-                world = location.world.name,
+                worldUuid = location.world.uid,
                 x = location.x,
                 y = location.y,
                 z = location.z,
@@ -75,7 +75,7 @@ class WarpRepository(
         return warpHttpService.update(
             id = warp.id,
             name = name,
-            world = location.world.name,
+            worldUuid = location.world.uid,
             x = location.x,
             y = location.y,
             z = location.z,
@@ -95,7 +95,7 @@ class WarpRepository(
             warpHttpService.update(
                 id = id,
                 name = newName,
-                world = warp.world,
+                worldUuid = warp.worldUuid,
                 x = warp.x,
                 y = warp.y,
                 z = warp.z,

@@ -49,9 +49,9 @@ class WarpCommand(
             l10n.warps.errorWarpNotFound(warpName)
         }
 
-        val world = server.getWorld(warp.world)
+        val world = server.getWorld(warp.worldUuid)
         checkNotNullLocalized(world) {
-            l10n.errors.errorWorldNotFound(warp.world)
+            l10n.errors.errorWorldNotFound(warp.worldName)
         }
 
         playerTeleporter.move(

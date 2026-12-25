@@ -62,7 +62,7 @@ class HomeListCommand(
                 itemDecorator = {
                     l10n.homes.homesListItem(
                         it.name,
-                        it.world,
+                        plugin.server.getWorld(it.worldUuid)?.name ?: it.worldName,
                         it.x.toInt(),
                         it.y.toInt(),
                         it.z.toInt(),

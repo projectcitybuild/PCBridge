@@ -88,7 +88,10 @@ class DynmapIntegration(
     suspend fun onWorldBorderUpdated(event: WorldBorderUpdatedEvent) = event.traced(tracer, this::class.java) { updateBorderMarkers() }
 
     @EventHandler
-    suspend fun onWorldLoad(event: WorldLoadEvent) = event.traced(tracer, this::class.java) { updateBorderMarkers() }
+    suspend fun onWorldLoad(event: WorldLoadEvent) = event.traced(tracer, this::class.java) {
+        updateWarpMarkers()
+        updateBorderMarkers()
+    }
 
     @EventHandler
     suspend fun onWorldUnload(event: WorldUnloadEvent) = event.traced(tracer, this::class.java) { removeBorderMarker(event.world.uid) }
@@ -116,10 +119,12 @@ class DynmapIntegration(
 
         try {
             warpRepository.all().forEach { warp ->
+                // Dynmap knows worlds by name, which only a loaded world has
+                val world = plugin.server.getWorld(warp.worldUuid) ?: return@forEach
                 adapter.createMarker(
                     id = "warp_${warp.id}",
                     label = warp.name,
-                    world = warp.world,
+                    world = world.name,
                     x = warp.x,
                     y = warp.y,
                     z = warp.z,

@@ -147,7 +147,7 @@ class HomeCommandHandlersTest {
         val world = mock(World::class.java)
         val teleporter = mock(PlayerTeleporter::class.java)
         whenever(repository.get(playerId, "Cabin")).thenReturn(home(name = "Cabin"))
-        whenever(server.getWorld("world")).thenReturn(world)
+        whenever(server.getWorld(UUID.fromString("00000000-0000-0000-0000-000000000001"))).thenReturn(world)
 
         runCommand(
             this,

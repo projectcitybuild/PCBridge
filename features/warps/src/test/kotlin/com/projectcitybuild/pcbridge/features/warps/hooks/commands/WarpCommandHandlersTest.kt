@@ -41,6 +41,7 @@ import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.whenever
+import java.util.UUID
 
 class WarpCommandHandlersTest {
     private val plugin = mock(Plugin::class.java)
@@ -127,7 +128,7 @@ class WarpCommandHandlersTest {
         val world = mock(World::class.java)
         val teleporter = mock(PlayerTeleporter::class.java)
         whenever(repository.get("Market")).thenReturn(warp(name = "Market"))
-        whenever(server.getWorld("world")).thenReturn(world)
+        whenever(server.getWorld(UUID.fromString("00000000-0000-0000-0000-000000000001"))).thenReturn(world)
 
         runCommand(
             this,

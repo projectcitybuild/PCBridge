@@ -36,7 +36,7 @@ class HomeHttpService(
     suspend fun create(
         playerUUID: UUID,
         name: String,
-        world: String,
+        worldUuid: UUID,
         x: Double,
         y: Double,
         z: Double,
@@ -48,7 +48,7 @@ class HomeHttpService(
                 playerUUID.toString(),
                 MinecraftPlayerHomeStoreRequest(
                     name = name,
-                    world = world,
+                    worldUuid = worldUuid,
                     x = x,
                     y = y,
                     z = z,
@@ -63,7 +63,7 @@ class HomeHttpService(
         id: Int,
         playerUUID: UUID,
         name: String,
-        world: String,
+        worldUuid: UUID,
         x: Double,
         y: Double,
         z: Double,
@@ -76,7 +76,7 @@ class HomeHttpService(
                 id,
                 MinecraftPlayerHomeUpdateRequest(
                     name = name,
-                    world = world,
+                    worldUuid = worldUuid,
                     x = x,
                     y = y,
                     z = z,
