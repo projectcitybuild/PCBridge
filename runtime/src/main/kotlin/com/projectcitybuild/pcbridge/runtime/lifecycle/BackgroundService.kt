@@ -18,7 +18,7 @@ interface BackgroundService {
     val priority: Int
 
     val stage: StartStage
-        get() = StartStage.BEFORE_HTTP_SERVER
+        get() = StartStage.CORE
 
     suspend fun start(reason: StartReason)
 
@@ -38,8 +38,14 @@ interface BackgroundService {
 }
 
 enum class StartStage {
-    BEFORE_HTTP_SERVER,
-    AFTER_HTTP_SERVER,
+    CORE,
+
+    /**
+     * For a service that receives work from outside, for example votes. It
+     * starts when all other services are ready. It stops before the outbox,
+     * which keeps that work.
+     */
+    EXTERNAL_INPUT,
 }
 
 enum class StartReason {

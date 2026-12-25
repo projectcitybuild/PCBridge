@@ -5,7 +5,6 @@ import com.projectcitybuild.pcbridge.core.observability.errors.SentryProvider
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.platform.paper.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
-import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
@@ -53,12 +52,14 @@ class PCBridgeApplicationTest {
     fun `startup failure is reported returned to caller and rolls back completed phases`() = runTest {
         val events = mutableListOf<String>()
         val action = mock<ShutdownAction>()
+        val failure = IllegalStateException("start failed")
         val f = fixtures(
             shutdownActions = { listOf(action) },
-            backgroundServices = listOf(FakeService("service", events)),
+            backgroundServices = listOf(
+                FakeService("service", events),
+                FakeService("failing", mutableListOf(), stage = StartStage.EXTERNAL_INPUT, startFailure = failure),
+            ),
         )
-        val failure = IllegalStateException("HTTP bind failed")
-        doThrow(failure).whenever(f.httpServer).start()
 
         val thrown = try {
             f.application.start()
@@ -84,11 +85,10 @@ class PCBridgeApplicationTest {
         val f = fixtures(
             closePersistenceStore = { events.add("close database") },
             backgroundServices = listOf(
-                FakeService("late", events, stage = StartStage.AFTER_HTTP_SERVER),
+                FakeService("late", events, stage = StartStage.EXTERNAL_INPUT),
                 FakeService("early", events),
             ),
         )
-        doAnswer { events.add("stop http") }.whenever(f.httpServer).stop()
         whenever(f.reliableEventOutbox.stop()).doSuspendableAnswer { events += "stop outbox" }
         doAnswer { events.add("unregister listeners") }.whenever(f.featureRegistrar).unregister()
         whenever(f.store.persist()).doSuspendableAnswer { events += "persist store" }
@@ -103,12 +103,10 @@ class PCBridgeApplicationTest {
             assertTrue(first in events && second in events, "$first, $second: $events")
             assertTrue(events.indexOf(first) < events.indexOf(second), "$first must be before $second: $events")
         }
-        // Votes and webhooks go to the listeners and to the outbox.
+        // Votes and events from PCB go to the listeners and to the outbox.
         assertBefore("stop late", "stop outbox")
         assertBefore("stop late", "unregister listeners")
-        assertBefore("stop http", "stop outbox")
-        assertBefore("stop http", "unregister listeners")
-        assertBefore("stop http", "stop early")
+        assertBefore("stop late", "stop early")
         // Listeners change the statistics and the store.
         assertBefore("unregister listeners", "finish early")
         assertBefore("unregister listeners", "persist store")
@@ -123,9 +121,9 @@ class PCBridgeApplicationTest {
         val f = fixtures(
             openPersistenceStore = { events += "open database" },
             closePersistenceStore = { events += "close database" },
+            backgroundServices = listOf(failingService()),
         )
         whenever(f.reliableEventOutbox.start()).doSuspendableAnswer { events += "start outbox" }
-        doThrow(IllegalStateException("HTTP bind failed")).whenever(f.httpServer).start()
         assertEquals(emptyList<String>(), events)
 
         runCatching { f.application.start() }
@@ -290,25 +288,22 @@ class PCBridgeApplicationTest {
         val events = mutableListOf<String>()
         val f = fixtures(
             backgroundServices = listOf(
-                FakeService("votes", events, priority = 1, stage = StartStage.AFTER_HTTP_SERVER),
+                FakeService("votes", events, priority = 1, stage = StartStage.EXTERNAL_INPUT),
                 FakeService("stats", events, priority = 20),
                 FakeService("discord", events, priority = 10),
             ),
         )
-        doAnswer { events.add("start http") }.whenever(f.httpServer).start()
-        doAnswer { events.add("accept webhooks") }.whenever(f.httpServer).acceptIngress()
-        doAnswer { events.add("stop http") }.whenever(f.httpServer).stop()
 
         f.application.start()
         assertEquals(
-            listOf("start discord", "start stats", "start http", "start votes", "accept webhooks"),
+            listOf("start discord", "start stats", "start votes"),
             events,
         )
 
         events.clear()
         f.application.stop()
         assertEquals(
-            listOf("stop votes", "stop http", "stop stats", "stop discord"),
+            listOf("stop votes", "stop stats", "stop discord"),
             events.filter { it.startsWith("stop") },
         )
     }
@@ -333,11 +328,14 @@ class PCBridgeApplicationTest {
     }
 
     @Test
-    fun `features resolve after hydration and webhooks are accepted last`() = runTest {
+    fun `features resolve after hydration and services start last`() = runTest {
         var configInitialized = false
         var storeHydrated = false
         var featuresResolved = false
+        val service = mock<BackgroundService>()
+        whenever(service.stage).thenReturn(StartStage.EXTERNAL_INPUT)
         val f = fixtures(
+            backgroundServices = listOf(service),
             featureRegistrations = {
                 assertTrue(configInitialized)
                 assertTrue(storeHydrated)
@@ -361,12 +359,12 @@ class PCBridgeApplicationTest {
         f.application.start()
 
         assertTrue(featuresResolved)
-        // A webhook needs the listeners, the integrations and the resumed sessions.
-        val order = inOrder(f.featureRegistrar, f.integrationRegistrar, f.sessionHandover, f.httpServer)
+        // An event from PCB needs the listeners, the integrations and the resumed sessions.
+        val order = inOrder(f.featureRegistrar, f.integrationRegistrar, f.sessionHandover, service)
         order.verify(f.featureRegistrar).register(emptyList())
         order.verify(f.integrationRegistrar).enable(emptyList())
         order.verify(f.sessionHandover).resume()
-        order.verify(f.httpServer).acceptIngress()
+        order.verify(service).start(StartReason.SERVER_START)
     }
 
     @Test
@@ -413,8 +411,7 @@ class PCBridgeApplicationTest {
     @Test
     fun `failed start with handover does not end player sessions`() = runTest {
         val action = mock<ShutdownAction>()
-        val f = fixtures(shutdownActions = { listOf(action) })
-        doThrow(IllegalStateException("HTTP bind failed")).whenever(f.httpServer).start()
+        val f = fixtures(shutdownActions = { listOf(action) }, backgroundServices = listOf(failingService()))
 
         runCatching { f.application.start(ApplicationHandover(sessions = "exported")) }
 
@@ -509,8 +506,7 @@ class PCBridgeApplicationTest {
      */
     @Test
     fun `an engine that fails after it restored the sessions gives its own sessions`() = runTest {
-        val f = fixtures()
-        doThrow(IllegalStateException("HTTP bind failed")).whenever(f.httpServer).start()
+        val f = fixtures(backgroundServices = listOf(failingService()))
         whenever(f.sessionHandover.export()).thenReturn("changed")
         val received = ApplicationHandover(sessions = "exported", states = mapOf("feature.v1" to "saved"))
 
@@ -520,11 +516,17 @@ class PCBridgeApplicationTest {
         assertEquals(received.copy(sessions = "changed"), f.application.handover(received))
     }
 
+    private fun failingService() = FakeService(
+        name = "failing",
+        events = mutableListOf(),
+        startFailure = IllegalStateException("start failed"),
+    )
+
     private class FakeService(
         private val name: String,
         private val events: MutableList<String>,
         override val priority: Int = 0,
-        override val stage: StartStage = StartStage.BEFORE_HTTP_SERVER,
+        override val stage: StartStage = StartStage.CORE,
         private val startFailure: Throwable? = null,
         private val stopFailure: Throwable? = null,
     ) : BackgroundService {
@@ -566,9 +568,9 @@ class PCBridgeApplicationTest {
     }
 
     @Test
-    fun `cleanup continues after server stop fails`() = runTest {
-        val f = fixtures()
-        val failure = IllegalStateException("server stop failed")
+    fun `cleanup continues and the failure is reported when a service cannot stop`() = runTest {
+        val failure = IllegalStateException("stop failed")
+        val f = fixtures(backgroundServices = listOf(FakeService("service", mutableListOf(), stopFailure = failure)))
         val cleanupEvents = mutableListOf<String>()
         doAnswer {
             cleanupEvents.add("reported")
@@ -579,7 +581,6 @@ class PCBridgeApplicationTest {
             null
         }.whenever(f.sentryProvider).close()
         f.application.start()
-        doThrow(failure).whenever(f.httpServer).stop()
 
         val thrown = try {
             f.application.stop()
@@ -647,7 +648,6 @@ class PCBridgeApplicationTest {
         verify(f.featureRegistrar).unregister()
         verify(f.store).persist()
         verify(f.integrationRegistrar, never()).enable(emptyList())
-        verify(f.httpServer, never()).start()
     }
 
     @Test
@@ -673,7 +673,6 @@ class PCBridgeApplicationTest {
         verify(f.integrationRegistrar).disable()
         verify(f.featureRegistrar).unregister()
         verify(f.store).persist()
-        verify(f.httpServer, never()).start()
     }
 
     private fun fixtures(
@@ -694,7 +693,6 @@ class PCBridgeApplicationTest {
         val featureRegistrar = mock<PaperFeatureRegistrar>()
         val integrationRegistrar = mock<PaperIntegrationRegistrar>()
         val reliableEventOutbox = mock<ReliableEventOutbox>()
-        val httpServer = mock<HttpServer>()
         val timer = mock<SpigotTimer>()
         val sessionHandover = mock<SessionHandover>()
         val application = PCBridgeApplication(
@@ -712,7 +710,6 @@ class PCBridgeApplicationTest {
             reliableEventOutbox = reliableEventOutbox,
             openPersistenceStore = openPersistenceStore,
             closePersistenceStore = closePersistenceStore,
-            httpServer = httpServer,
             timer = timer,
             stateHandovers = stateHandovers,
             awaitWorkInProgress = awaitWorkInProgress,
@@ -727,7 +724,6 @@ class PCBridgeApplicationTest {
             featureRegistrar,
             integrationRegistrar,
             reliableEventOutbox,
-            httpServer,
             timer,
             sessionHandover,
         )
@@ -742,7 +738,6 @@ class PCBridgeApplicationTest {
         val featureRegistrar: PaperFeatureRegistrar,
         val integrationRegistrar: PaperIntegrationRegistrar,
         val reliableEventOutbox: ReliableEventOutbox,
-        val httpServer: HttpServer,
         val timer: SpigotTimer,
         val sessionHandover: SessionHandover,
     )

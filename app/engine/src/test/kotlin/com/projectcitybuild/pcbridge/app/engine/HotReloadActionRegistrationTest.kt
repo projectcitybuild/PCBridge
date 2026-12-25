@@ -15,11 +15,10 @@ import kotlin.reflect.KClass
  */
 class HotReloadActionRegistrationTest {
     /**
-     * Without this, a player who PCB banned during a hot reload stays on the
-     * server.
+     * Without this, a player stays on the server after PCB banned them.
      */
     @Test
-    fun `the modules of the engine bind the ban check after a hot reload`() {
+    fun `the modules of the engine bind the ban check of online players`() {
         assertEquals(setOf("BanRefreshAction"), actionsOf(PlayerDataRefreshAction::class))
     }
 

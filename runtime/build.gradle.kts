@@ -29,7 +29,6 @@ dependencies {
     implementation(project(":core:support:java"))
     implementation(project(":core:support:component"))
     implementation(project(":platform:paper"))
-    implementation(project(":platform:web-server"))
 
     testImplementation(project(":core:support:tests"))
 

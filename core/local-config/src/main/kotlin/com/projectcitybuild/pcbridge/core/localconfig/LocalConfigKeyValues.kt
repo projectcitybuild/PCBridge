@@ -12,7 +12,6 @@ import kotlinx.serialization.Serializable
 data class LocalConfigKeyValues(
     val environment: Environment,
     val api: Api,
-    val webServer: WebServer,
     val observability: Observability,
     val discord: Discord,
     val teleportationEnabled: Boolean = false,
@@ -44,13 +43,6 @@ data class LocalConfigKeyValues(
                 get() = this != None
         }
     }
-
-    @Serializable
-    data class WebServer(
-        val host: String,
-        val port: Int,
-        val token: String,
-    )
 
     @Serializable
     data class Observability(
@@ -94,12 +86,6 @@ fun LocalConfigKeyValues.Companion.default() = LocalConfigKeyValues(
         token = "pcbridge_local",
         baseUrl = "http://api.localhost/",
         logLevel = LocalConfigKeyValues.Api.LogLevel.Trace,
-    ),
-    webServer = LocalConfigKeyValues.WebServer(
-        token = "REPLACE_WITH_A_RANDOM_SECRET",
-        // Use 0.0.0.0 to publicly expose.
-        host = "127.0.0.1",
-        port = 8080,
     ),
     observability = LocalConfigKeyValues.Observability(
         sentryDsn = "",

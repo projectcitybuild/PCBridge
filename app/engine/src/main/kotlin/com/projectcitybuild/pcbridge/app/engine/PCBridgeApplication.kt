@@ -6,7 +6,6 @@ import com.projectcitybuild.pcbridge.core.observability.logging.logSync
 import com.projectcitybuild.pcbridge.core.outbox.services.ReliableEventOutbox
 import com.projectcitybuild.pcbridge.platform.paper.lifecycle.EngineStateHandover
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
-import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistrar
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
@@ -68,7 +67,6 @@ class PCBridgeApplication(
     private val reliableEventOutbox: ReliableEventOutbox,
     private val openPersistenceStore: suspend () -> Unit,
     private val closePersistenceStore: () -> Unit,
-    private val httpServer: HttpServer,
     private val timer: SpigotTimer,
     private val stateHandovers: () -> List<EngineStateHandover> = { emptyList() },
     private val awaitWorkInProgress: suspend (timeout: Duration) -> Unit = {},
@@ -91,7 +89,6 @@ class PCBridgeApplication(
     private var storeHydrated = false
     private var featureRegistrationAttempted = false
     private var integrationsEnabled = false
-    private var httpServerStartAttempted = false
     private var sentryInitialized = false
     private var resolvedStateHandovers: List<EngineStateHandover> = emptyList()
 
@@ -193,12 +190,9 @@ class PCBridgeApplication(
         sessionHandover.resume()
 
         val startReason = if (handover == null) StartReason.SERVER_START else StartReason.ENGINE_SWAP
-        startServices(StartStage.BEFORE_HTTP_SERVER, startReason)
-        httpServerStartAttempted = true // The server can be active if the start is cancelled.
-        httpServer.start()
-        startServices(StartStage.AFTER_HTTP_SERVER, startReason)
+        startServices(StartStage.CORE, startReason)
+        startServices(StartStage.EXTERNAL_INPUT, startReason)
         state = ApplicationState.RUNNING
-        httpServer.acceptIngress()
     }
 
     private suspend fun startServices(
@@ -283,10 +277,9 @@ class PCBridgeApplication(
         val budget = StopBudget(timeSource.markNow() + stopBudget)
 
         runShutdownActions(failures, budget, reason)
-        stopServices(StartStage.AFTER_HTTP_SERVER, failures, budget, reason)
-        stopHttpServer(failures, budget)
+        stopServices(StartStage.EXTERNAL_INPUT, failures, budget, reason)
         stopOutbox(failures, budget)
-        stopServices(StartStage.BEFORE_HTTP_SERVER, failures, budget, reason)
+        stopServices(StartStage.CORE, failures, budget, reason)
         stopSharedServices(failures, budget)
 
         disableIntegrations(failures)
@@ -306,18 +299,6 @@ class PCBridgeApplication(
          * a short time, because it must at least start to stop its service.
          */
         fun nextTimeout(): Duration = (-end.elapsedNow()).coerceIn(minimumStopStepTimeout, cleanupStepTimeout)
-    }
-
-    private suspend fun stopHttpServer(
-        failures: MutableList<Throwable>,
-        budget: StopBudget,
-    ) {
-        if (!httpServerStartAttempted) return
-
-        attemptCleanupStep(failures, budget.nextTimeout()) {
-            httpServer.stop()
-            httpServerStartAttempted = false
-        }
     }
 
     private suspend fun runShutdownActions(

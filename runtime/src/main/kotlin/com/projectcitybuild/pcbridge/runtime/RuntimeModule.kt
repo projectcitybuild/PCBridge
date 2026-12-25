@@ -2,6 +2,7 @@ package com.projectcitybuild.pcbridge.runtime
 
 import com.github.shynixn.mccoroutine.bukkit.launch
 import com.github.shynixn.mccoroutine.bukkit.minecraftDispatcher
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.PCBHttp
 import com.projectcitybuild.pcbridge.runtime.chat.ChatForwarder
 import com.projectcitybuild.pcbridge.runtime.chat.decorators.ChatDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.chat.listeners.AsyncChatListener
@@ -23,11 +24,12 @@ import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
 import com.projectcitybuild.pcbridge.runtime.lifecycle.LateAuthorizationAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.MissedJoinAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.OnlinePlayerResumeAction
-import com.projectcitybuild.pcbridge.runtime.lifecycle.PlayerDataRefreshAction
 import com.projectcitybuild.pcbridge.runtime.lifecycle.ShutdownAction
 import com.projectcitybuild.pcbridge.runtime.permissions.Permissions
 import com.projectcitybuild.pcbridge.runtime.playername.DisplayNameRenderer
 import com.projectcitybuild.pcbridge.runtime.playername.PlayerNameStyler
+import com.projectcitybuild.pcbridge.runtime.serverevents.ServerEventHandler
+import com.projectcitybuild.pcbridge.runtime.serverevents.ServerEventPoller
 import com.projectcitybuild.pcbridge.runtime.serverlist.decorators.ServerListingDecoratorChain
 import com.projectcitybuild.pcbridge.runtime.serverlist.listeners.ServerListPingListener
 import com.projectcitybuild.pcbridge.runtime.state.handover.SessionHandover
@@ -42,7 +44,6 @@ import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.OnlinePlayerCo
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.PlayerNamePlaceholder
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.PlayerPingPlaceholder
 import com.projectcitybuild.pcbridge.runtime.tablist.placeholders.PlayerWorldPlaceholder
-import com.projectcitybuild.pcbridge.runtime.webhooks.MissedWebhookRecovery
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
@@ -124,13 +125,10 @@ val runtimeModule =
             )
         } bind BackgroundService::class
         single {
-            MissedWebhookRecovery(
-                server = get(),
-                session = get(),
-                connectionRepository = get(),
-                remoteConfig = get(),
-                eventBroadcaster = get(),
-                refreshActions = { getAll<PlayerDataRefreshAction>() },
+            ServerEventPoller(
+                httpService = get<PCBHttp>().serverEvents,
+                handlers = { getAll<ServerEventHandler>() },
+                errorTracker = get(),
                 minecraftDispatcher = { get<JavaPlugin>().minecraftDispatcher },
             )
         } bind BackgroundService::class

@@ -18,10 +18,7 @@ include(
     "core:validation",
 )
 
-include(
-    "platform:paper",
-    "platform:web-server",
-)
+include("platform:paper")
 
 include(
     "app:paper-plugin",

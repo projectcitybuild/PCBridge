@@ -6,6 +6,8 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
 import com.projectcitybuild.pcbridge.core.testsupport.apiPlayerData
 import com.projectcitybuild.pcbridge.platform.paper.events.SpigotEventBroadcaster
 import com.projectcitybuild.pcbridge.runtime.connection.ConnectionRepository
+import com.projectcitybuild.pcbridge.runtime.lifecycle.PlayerDataRefreshAction
+import com.projectcitybuild.pcbridge.runtime.state.data.Loadout
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSession
 import com.projectcitybuild.pcbridge.runtime.state.data.PlayerSyncedState
 import com.projectcitybuild.pcbridge.runtime.state.data.toDomain
@@ -22,9 +24,11 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.IOException
@@ -38,24 +42,27 @@ class SyncPlayerTest {
     private val player = mock<Player>().also {
         whenever(it.uniqueId).thenReturn(playerId)
         whenever(it.entityId).thenReturn(7)
+        whenever(it.isOnline).thenReturn(true)
     }
     private val server = mock<Server>()
     private val session = SessionStore()
     private val connectionRepository = mock<ConnectionRepository>()
     private val broadcaster = mock<SpigotEventBroadcaster>()
+    private val refreshed = mutableListOf<Pair<Player, MinecraftConnectionAuthData>>()
     private val syncPlayer = SyncPlayer(
         session = session,
         time = LocalizedTime(Clock.systemUTC()),
         connectionRepository = connectionRepository,
         server = server,
         eventBroadcaster = broadcaster,
+        refreshActions = { listOf(PlayerDataRefreshAction { player, data -> refreshed += player to data }) },
     )
 
     @Test
     fun `replaces the roles of the session and tells listeners what changed`() = runTest {
         online(player)
         val previous = existingSession()
-        whenever(connectionRepository.auth(eq(playerId), anyOrNull())).thenReturn(
+        whenever(connectionRepository.state(eq(playerId), anyOrNull())).thenReturn(
             MinecraftConnectionAuthData(bans = null, player = apiPlayerData(roles = listOf(role("staff")))),
         )
 
@@ -76,7 +83,7 @@ class SyncPlayerTest {
     fun `keeps the current session when the player data cannot be fetched`() = runTest {
         online(player)
         val previous = existingSession()
-        whenever(connectionRepository.auth(eq(playerId), anyOrNull())).thenAnswer { throw IOException("offline") }
+        whenever(connectionRepository.state(eq(playerId), anyOrNull())).thenAnswer { throw IOException("offline") }
 
         assertTrue(runCatching { syncPlayer.execute(playerId) }.isFailure)
 
@@ -92,6 +99,56 @@ class SyncPlayerTest {
 
         assertNull(session.state.players[playerId])
         verify(broadcaster, never()).broadcast(any<Event>())
+    }
+
+    @Test
+    fun `gives a ban to the refresh actions and keeps the session`() = runTest {
+        online(player)
+        val previous = existingSession()
+        val banned = MinecraftConnectionAuthData(bans = null, player = null)
+        whenever(connectionRepository.state(eq(playerId), anyOrNull())).thenReturn(banned)
+
+        syncPlayer.execute(playerId)
+
+        assertEquals(listOf(player to banned), refreshed)
+        // The features need the session until the player disconnects
+        assertEquals(previous, session.state.players[playerId])
+        verify(broadcaster, never()).broadcast(any<Event>())
+    }
+
+    @Test
+    fun `does not create a session for a player who leaves during the request`() = runTest {
+        online(player)
+        connectionRepository.stub {
+            onBlocking { state(any(), anyOrNull()) } doSuspendableAnswer {
+                whenever(player.isOnline).thenReturn(false)
+                MinecraftConnectionAuthData(bans = null, player = apiPlayerData())
+            }
+        }
+
+        syncPlayer.execute(playerId)
+
+        assertNull(session.state.players[playerId])
+    }
+
+    @Test
+    fun `keeps a loadout that PCB does not have yet`() = runTest {
+        online(player)
+        val loadout = Loadout(listOf("trail.flame"), changedAt = Instant.parse("2026-11-28T00:00:00Z"))
+        session.mutate {
+            it.copy(
+                players = mapOf(
+                    playerId to PlayerSession(PlayerSyncedState.Valid(loadout = loadout), LocalDateTime.parse("2024-01-01T00:00:00")),
+                ),
+            )
+        }
+        whenever(connectionRepository.state(eq(playerId), anyOrNull())).thenReturn(
+            MinecraftConnectionAuthData(bans = null, player = apiPlayerData()),
+        )
+
+        syncPlayer.execute(playerId)
+
+        assertEquals(loadout, session.state.players.getValue(playerId).syncedValue?.loadout)
     }
 
     private fun online(vararg players: Player) {
@@ -124,7 +181,7 @@ class SyncPlayerTest {
         online(player)
         val previous = existingSession().copy(afkStartedAt = Instant.parse("2024-01-01T01:00:00Z"))
         session.mutate { it.copy(players = mapOf(playerId to previous)) }
-        whenever(connectionRepository.auth(eq(playerId), anyOrNull())).thenReturn(
+        whenever(connectionRepository.state(eq(playerId), anyOrNull())).thenReturn(
             MinecraftConnectionAuthData(bans = null, player = apiPlayerData()),
         )
 

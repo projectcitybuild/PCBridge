@@ -125,10 +125,6 @@ class WarpRepository(
                 .filter { it.id != match.id }
                 .toMutableList()
     }
-
-    fun setNames(names: List<WarpName>) {
-        cachedNames = names.toMutableList()
-    }
 }
 
 private fun namedResourceFromWarp(warp: Warp) = WarpName(id = warp.id, name = warp.name)

@@ -17,6 +17,17 @@ class ConnectionRepository(
         ip = ip?.hostAddress,
     )
 
+    /**
+     * Gets the current data of a player who is online already.
+     */
+    suspend fun state(
+        uuid: UUID,
+        ip: InetAddress?,
+    ): MinecraftConnectionAuthData = httpService.state(
+        playerUUID = uuid,
+        ip = ip?.hostAddress,
+    )
+
     suspend fun start(uuid: UUID) = httpService.start(playerUUID = uuid)
 
     suspend fun reportOnline(uuids: List<UUID>) = httpService.reportOnlinePlayers(playerUUIDs = uuids)

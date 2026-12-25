@@ -26,6 +26,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftPlayerUpdateRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftRegisterStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftRegisterUpdateRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftServerEventsData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftVoteStoreRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpIndex200Response
@@ -40,6 +41,8 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerM
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerMinecraftConnectionEndRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerMinecraftConnectionStartRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerMinecraftOnlinePlayersRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerMinecraftPlayerStateRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerMinecraftServerEventRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreItemContentAuditRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftPlayerWorldTimesRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.StoreMinecraftStatsRequest
@@ -76,6 +79,16 @@ internal interface PCBRequest {
     suspend fun reportOnlinePlayers(
         @Body request: ServerMinecraftOnlinePlayersRequest,
     )
+
+    @POST("v3/server/players/state")
+    suspend fun playerState(
+        @Body request: ServerMinecraftPlayerStateRequest,
+    ): MinecraftConnectionAuthData
+
+    @POST("v3/server/events/poll")
+    suspend fun pollEvents(
+        @Body request: ServerMinecraftServerEventRequest,
+    ): MinecraftServerEventsData
 
     @POST("v3/server/connection/end")
     suspend fun connectionEnd(

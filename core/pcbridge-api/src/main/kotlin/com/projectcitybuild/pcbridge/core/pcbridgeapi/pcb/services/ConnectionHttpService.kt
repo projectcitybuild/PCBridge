@@ -6,6 +6,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerM
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerMinecraftConnectionEndRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerMinecraftConnectionStartRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerMinecraftOnlinePlayersRequest
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.ServerMinecraftPlayerStateRequest
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.requests.pcb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,6 +24,23 @@ class ConnectionHttpService(
         responseParser.parse {
             retrofit.pcb().connectionAuth(
                 ServerMinecraftConnectionAuthRequest(
+                    uuid = playerUUID.toString(),
+                    ip = ip,
+                ),
+            )
+        }
+    }
+
+    /**
+     * Gets the same data as [auth], but PCB does not count it as a connection.
+     */
+    suspend fun state(
+        playerUUID: UUID,
+        ip: String?,
+    ): MinecraftConnectionAuthData = withContext(Dispatchers.IO) {
+        responseParser.parse {
+            retrofit.pcb().playerState(
+                ServerMinecraftPlayerStateRequest(
                     uuid = playerUUID.toString(),
                     ip = ip,
                 ),

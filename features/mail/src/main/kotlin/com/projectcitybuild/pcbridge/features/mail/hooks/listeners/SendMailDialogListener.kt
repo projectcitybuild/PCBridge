@@ -83,7 +83,7 @@ class SendMailDialogListener(
             return@traced
         }
 
-        // PCB tells the recipient with a webhook, on whichever server they are online
+        // PCB sends an event to the server that the recipient is on
         sender.sendMessage(l10n.mail.mailSent(recipientName))
     }
 }

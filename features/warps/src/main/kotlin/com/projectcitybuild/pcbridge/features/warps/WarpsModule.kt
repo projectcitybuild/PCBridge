@@ -11,14 +11,9 @@ import com.projectcitybuild.pcbridge.features.warps.hooks.commands.warps.WarpLis
 import com.projectcitybuild.pcbridge.features.warps.hooks.commands.warps.WarpMoveCommand
 import com.projectcitybuild.pcbridge.features.warps.hooks.commands.warps.WarpRenameCommand
 import com.projectcitybuild.pcbridge.features.warps.hooks.listeners.WarpRenameDialogListener
-import com.projectcitybuild.pcbridge.features.warps.hooks.listeners.WarpWebhookListener
-import com.projectcitybuild.pcbridge.features.warps.hooks.webhooks.WarpsWebhookRoute
-import com.projectcitybuild.pcbridge.platform.webserver.WebhookRoute
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.dsl.factoryOf
-import org.koin.core.module.dsl.singleOf
-import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val warpsModule =
@@ -30,7 +25,6 @@ val warpsModule =
             )
             listeners(
                 get<WarpRenameDialogListener>(),
-                get<WarpWebhookListener>(),
             )
         }
 
@@ -79,8 +73,5 @@ val warpsModule =
             )
         }
 
-        factoryOf(::WarpWebhookListener)
         factoryOf(::WarpRenameDialogListener)
-
-        singleOf(::WarpsWebhookRoute) bind WebhookRoute::class
     }

@@ -13,7 +13,7 @@ class VoteBackgroundService(
 
     // Votes come from outside, thus accept them only when the rest is ready.
     // They also stop first, before the outbox that keeps them.
-    override val stage = StartStage.AFTER_HTTP_SERVER
+    override val stage = StartStage.EXTERNAL_INPUT
 
     override suspend fun start(reason: StartReason) = voteServer.start()
 

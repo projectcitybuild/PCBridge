@@ -66,6 +66,7 @@ class StructuredLoggingInterceptor(
             "/v3/server/votes",
             "/v3/server/register",
             "/v3/server/connection/authorize",
+            "/v3/server/players/state",
         )
     }
 }

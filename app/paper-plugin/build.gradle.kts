@@ -164,11 +164,6 @@ plugwright {
                         "base_url": "http://127.0.0.1:18080/",
                         "log_level": "trace"
                       },
-                      "web_server": {
-                        "token": "pcbridge_e2e_local_only",
-                        "host": "127.0.0.1",
-                        "port": 8080
-                      },
                       "observability": {
                         "sentry_dsn": "",
                         "trace_sample_rate": 1.0

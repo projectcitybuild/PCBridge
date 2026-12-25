@@ -46,7 +46,6 @@ dependencies {
     testImplementation(project(":app:engine-api"))
 
     implementation(project(":core:pcbridge-api"))
-    implementation(project(":platform:web-server"))
 
     // Core
     implementation(project(":core:observability"))

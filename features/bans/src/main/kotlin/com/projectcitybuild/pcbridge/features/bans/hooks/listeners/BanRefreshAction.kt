@@ -11,8 +11,7 @@ import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerKickEvent
 
 /**
- * Kicks a player who PCB banned during a hot reload, as [BanWebhookListener]
- * does at all other times.
+ * Kicks an online player who PCB banned.
  */
 class BanRefreshAction(
     private val checkBan: CheckBan,
@@ -23,7 +22,7 @@ class BanRefreshAction(
         authorization: MinecraftConnectionAuthData,
     ) {
         val ban = checkBan.check(authorization) ?: return
-        log.info { "Kicking ${player.uniqueId}, who was banned during a hot reload" }
+        log.info { "Kicking ${player.uniqueId}, who PCB banned" }
 
         val cause = when (ban) {
             is CheckBan.Ban.UUID -> PlayerKickEvent.Cause.BANNED

@@ -12,8 +12,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.Minecra
 import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.CosmeticCatalogue
 import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.CosmeticCatalogueLoader
 import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.CosmeticDefinition
-import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.hooks.listeners.CosmeticsWebhookListener
-import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.hooks.webhooks.CosmeticsWebhookRoute
+import com.projectcitybuild.pcbridge.features.cosmetics.catalogue.hooks.events.CosmeticsChangedHandler
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.domain.ParticleEmitter
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.domain.ParticleSlots
 import com.projectcitybuild.pcbridge.features.cosmetics.effects.particles.hooks.MovementParticles
@@ -53,11 +52,11 @@ import com.projectcitybuild.pcbridge.features.cosmetics.settings.CosmeticSetting
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticTickHandler
 import com.projectcitybuild.pcbridge.features.cosmetics.ticking.CosmeticTicker
 import com.projectcitybuild.pcbridge.features.cosmetics.visibility.CosmeticAudience
-import com.projectcitybuild.pcbridge.platform.webserver.WebhookRoute
 import com.projectcitybuild.pcbridge.runtime.chat.ChatIconStyler
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
 import com.projectcitybuild.pcbridge.runtime.playername.PlayerNameStyler
+import com.projectcitybuild.pcbridge.runtime.serverevents.ServerEventHandler
 import com.projectcitybuild.pcbridge.shared.teleportation.TeleportObserver
 import org.bukkit.plugin.java.JavaPlugin
 import org.koin.core.module.Module
@@ -81,7 +80,6 @@ val cosmeticsModule =
                 get<MomentCommand>(),
             )
             listeners(
-                get<CosmeticsWebhookListener>(),
                 get<CosmeticEntityListener>(),
                 get<LoadoutDialogListener>(),
                 get<LoadoutLeaveListener>(),
@@ -113,8 +111,7 @@ private fun Module.catalogue() {
             timer = get(),
         )
     } bind BackgroundService::class
-    singleOf(::CosmeticsWebhookRoute) bind WebhookRoute::class
-    factoryOf(::CosmeticsWebhookListener)
+    factoryOf(::CosmeticsChangedHandler) bind ServerEventHandler::class
 }
 
 private fun MinecraftCosmeticData.toDefinition() = CosmeticDefinition(

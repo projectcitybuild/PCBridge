@@ -1,16 +1,18 @@
 package com.projectcitybuild.pcbridge.features.warps.domain.repositories
 
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.PaginatedList
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.models.openapi.MinecraftWarpNameData
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.WarpHttpService
 import com.projectcitybuild.pcbridge.core.testsupport.apiWarp
 import com.projectcitybuild.pcbridge.features.warps.domain.data.Warp
-import com.projectcitybuild.pcbridge.features.warps.domain.data.WarpName
 import com.projectcitybuild.pcbridge.features.warps.domain.data.toDomain
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.whenever
 import java.io.IOException
 import java.util.UUID
@@ -18,13 +20,15 @@ import java.util.UUID
 class WarpRepositoryTest {
     private val worldUUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
     private val service = mock<WarpHttpService>()
-    private val repository = WarpRepository(service).also {
-        it.setNames(
-            listOf(
-                WarpName(1, "Market"),
-                WarpName(2, "Spawn"),
-            ),
-        )
+    private val repository = WarpRepository(service)
+
+    init {
+        service.stub {
+            onBlocking { names() } doReturn listOf(
+                MinecraftWarpNameData(1, "Market"),
+                MinecraftWarpNameData(2, "Spawn"),
+            )
+        }
     }
 
     @Test

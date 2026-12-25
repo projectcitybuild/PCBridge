@@ -100,11 +100,14 @@ class StructuredLoggingInterceptorTest {
     }
 
     @Test
-    fun `intercept redacts both bodies of a connection authorization`() {
+    fun `intercept redacts both bodies of requests for the data of a player`() = listOf(
+        "/v3/server/connection/authorize",
+        "/v3/server/players/state",
+    ).forEach { path ->
         val body = """{"account":{"email":"player@example.test"}}"""
 
         val (logged, response) = intercept(
-            path = "/v3/server/connection/authorize",
+            path = path,
             requestBody = """{"uuid":"example","ip":"203.0.113.10"}""",
             responseBody = body,
         )

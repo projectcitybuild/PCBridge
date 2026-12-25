@@ -146,10 +146,8 @@ During a hot reload, players stay connected:
 - The new engine starts again, for each online player, the work that usually
   starts when a player joins: the end of an OP elevation, and the count of the
   time in each world.
-- The web server does not run during the swap, thus it cannot receive webhooks
-  from PCB. After the swap, the new engine gets the remote configuration and the
-  data of the online players again. A player who PCB banned in that time is
-  kicked.
+- PCB keeps the events for this server during the swap. The new engine gets them
+  when it starts. Thus a player who PCB banned in that time is kicked.
 - The Votifier port stays open during the swap. A vote that arrives in that time
   waits until the new engine accepts it.
 - The new engine connects to Discord in the background. Text for Discord is sent
@@ -315,7 +313,7 @@ on a cosmetic, but a cosmetic that they wear already stays visible.
 | `pcbridge.moment.manage` | `/moment`, for staff |
 
 The server gets the cosmetics when it starts, when PCB sends the
-`events/cosmetics/sync` webhook, and every 15 minutes. It saves them in
+`cosmetics_changed` event, and every 15 minutes. It saves them in
 `cache/cosmetics.json` for when PCB is not available, and tries again each minute
 until PCB answers. If this version cannot show
 a cosmetic, it writes a warning and ignores only that cosmetic.
@@ -339,17 +337,41 @@ To add a slot, or a setting to a slot:
 
 Players can also buy permissions. `features/perks` gives them to the player.
 
-#### Webhooks from PCB
+#### Events from PCB
 
-If a feature receives a webhook, implement `WebhookRoute` (in
-`platform/web-server`) and bind it in the Koin module of the feature. The web
-server does the authentication. To receive the event, listen to
-`WebhookReceivedEvent`. Also add the path to `WebhookRegistrationTest`.
+PCB does not connect to the server. `ServerEventPoller` (in `runtime`) asks PCB
+every 5 seconds for new events. PCB keeps an event until the server acknowledges
+it, thus events are not lost in a hot reload, a restart or an outage. During an
+outage of PCB, the time between requests increases to 60 seconds.
 
-The server does not receive webhooks during a hot reload. If a webhook changes
-data of an online player that must not be lost, also implement
-`PlayerDataRefreshAction` (in `runtime`) and bind it. The new engine runs it for
-each online player after a hot reload.
+Most events tell only that something changed. The handler then gets the current
+data from PCB. If the same thing changed more than once, the handler runs once.
+
+| Event | Handler |
+| --- | --- |
+| `player_changed` | Gets the data of the player again, and kicks them if they are banned |
+| `config_changed` | Gets the remote configuration |
+| `cosmetics_changed` | Gets the cosmetics |
+| `mail_received` | Tells the recipients who are online |
+
+To handle a new type of event:
+
+- Add the type to `ServerEventType` in pcb-web, and update the PCB specification
+  in this repository.
+- Implement `ServerEventHandler` and bind it in the Koin module of the feature.
+  The handler can run twice for one event, thus it must be safe to repeat.
+- Add the handler to `ServerEventHandlerRegistrationTest`.
+
+If the handler throws an exception, the engine tries again every 5 seconds. After
+20 attempts, it reports the error and removes the event. An older version of
+PCBridge ignores a type that it does not know.
+
+If a feature must act when the data of an online player changes, implement
+`PlayerDataRefreshAction` and bind it.
+
+PCB identifies the server by its API token. Each server must have its own token
+for its own server record. If two servers share a token, each gets only a part
+of the events.
 
 #### Database changes
 

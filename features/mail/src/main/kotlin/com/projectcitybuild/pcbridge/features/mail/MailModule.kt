@@ -7,15 +7,14 @@ import com.projectcitybuild.pcbridge.features.mail.hooks.commands.MailCommand
 import com.projectcitybuild.pcbridge.features.mail.hooks.commands.mail.MailListCommand
 import com.projectcitybuild.pcbridge.features.mail.hooks.commands.mail.MailReadCommand
 import com.projectcitybuild.pcbridge.features.mail.hooks.commands.mail.MailSendCommand
-import com.projectcitybuild.pcbridge.features.mail.hooks.listeners.MailReceivedWebhookListener
+import com.projectcitybuild.pcbridge.features.mail.hooks.events.MailReceivedHandler
 import com.projectcitybuild.pcbridge.features.mail.hooks.listeners.SendMailDialogListener
 import com.projectcitybuild.pcbridge.features.mail.hooks.listeners.UnreadMailJoinListener
-import com.projectcitybuild.pcbridge.features.mail.hooks.webhooks.MailReceivedWebhookRoute
 import com.projectcitybuild.pcbridge.platform.paper.commands.CommandTaskExecutor
-import com.projectcitybuild.pcbridge.platform.webserver.WebhookRoute
 import com.projectcitybuild.pcbridge.runtime.features.paperFeature
 import com.projectcitybuild.pcbridge.runtime.lifecycle.MissedJoinAction
-import org.koin.core.module.dsl.singleOf
+import com.projectcitybuild.pcbridge.runtime.serverevents.ServerEventHandler
+import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
@@ -26,7 +25,6 @@ val mailModule =
             listeners(
                 get<SendMailDialogListener>(),
                 get<UnreadMailJoinListener>(),
-                get<MailReceivedWebhookListener>(),
             )
         }
 
@@ -74,8 +72,7 @@ val mailModule =
         } bind MissedJoinAction::class
 
         factory {
-            MailReceivedWebhookListener(server = get())
         }
 
-        singleOf(::MailReceivedWebhookRoute) bind WebhookRoute::class
+        factoryOf(::MailReceivedHandler) bind ServerEventHandler::class
     }

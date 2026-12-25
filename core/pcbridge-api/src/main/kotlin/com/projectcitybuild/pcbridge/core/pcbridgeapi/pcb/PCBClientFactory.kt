@@ -4,6 +4,7 @@ import com.google.gson.GsonBuilder
 import com.projectcitybuild.pcbridge.core.http.logging.StructuredLoggingInterceptor
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.instrumentation.okhttp.v3_0.OkHttpTelemetry
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -13,7 +14,8 @@ internal class PCBClientFactory(
     private val authToken: String,
     private val baseUrl: String,
     private val logger: StructuredLoggingInterceptor?,
-    private val openTelemetry: OpenTelemetry,
+    // Null if there must be no trace of the requests.
+    private val openTelemetry: OpenTelemetry?,
     // The client that this factory makes shares the threads and connections of
     // this client.
     private val baseClient: OkHttpClient = OkHttpClient(),
@@ -28,13 +30,18 @@ internal class PCBClientFactory(
     fun build(): Retrofit = Retrofit.Builder()
         .baseUrl(baseUrl)
         .addConverterFactory(GsonConverterFactory.create(gson))
-        .callFactory(makeTracedClient())
+        .callFactory(makeCallFactory())
         .build()
 
-    private fun makeTracedClient() = OkHttpTelemetry
-        .builder(openTelemetry)
-        .build()
-        .newCallFactory(makeAuthenticatedClient())
+    private fun makeCallFactory(): Call.Factory {
+        val client = makeAuthenticatedClient()
+        if (openTelemetry == null) return client
+
+        return OkHttpTelemetry
+            .builder(openTelemetry)
+            .build()
+            .newCallFactory(client)
+    }
 
     private fun makeAuthenticatedClient(): OkHttpClient {
         val clientFactory = baseClient

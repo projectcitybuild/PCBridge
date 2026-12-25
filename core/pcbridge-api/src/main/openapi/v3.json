@@ -3037,6 +3037,57 @@
                 }
             }
         },
+        "\/v3\/server\/players\/state": {
+            "post": {
+                "operationId": "server.minecraftPlayerState",
+                "summary": "Returns the current data of a player who is online already. Unlike `connection\/authorize`, this does not count\nas a connection",
+                "tags": [
+                    "MinecraftPlayerState"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application\/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "uuid": {
+                                        "type": "string"
+                                    },
+                                    "ip": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "uuid"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`MinecraftConnectionAuthData`",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "$ref": "#\/components\/schemas\/MinecraftConnectionAuthData"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#\/components\/responses\/ModelNotFoundException"
+                    }
+                }
+            }
+        },
         "\/v3\/players\/{minecraftUUID}\/teleports": {
             "get": {
                 "operationId": "minecraftPlayerTeleport.index",
@@ -3599,6 +3650,52 @@
                             "application\/json": {
                                 "schema": {
                                     "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#\/components\/responses\/ValidationException"
+                    }
+                }
+            }
+        },
+        "\/v3\/server\/events\/poll": {
+            "post": {
+                "operationId": "server.minecraftServerEvent",
+                "summary": "Removes the events that the server handled, then returns the events that wait for it, oldest first.\nAn event is returned again until the server acknowledges it, so the server must be able to handle it twice",
+                "tags": [
+                    "MinecraftServerEvent"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application\/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "acknowledged_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "integer"
+                                        },
+                                        "maxItems": 1000
+                                    }
+                                },
+                                "required": [
+                                    "acknowledged_ids"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`MinecraftServerEventsData`",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "$ref": "#\/components\/schemas\/MinecraftServerEventsData"
                                 }
                             }
                         }
@@ -6796,6 +6893,78 @@
                 ],
                 "title": "MinecraftPlayerTeleportData"
             },
+            "MinecraftServerEventData": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "type": {
+                        "$ref": "#\/components\/schemas\/ServerEventType"
+                    },
+                    "key": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "mail": {
+                        "anyOf": [
+                            {
+                                "$ref": "#\/components\/schemas\/MinecraftServerMailEventData"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "type",
+                    "key",
+                    "mail"
+                ],
+                "title": "MinecraftServerEventData"
+            },
+            "MinecraftServerEventsData": {
+                "type": "object",
+                "properties": {
+                    "events": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#\/components\/schemas\/MinecraftServerEventData"
+                        }
+                    }
+                },
+                "required": [
+                    "events"
+                ],
+                "title": "MinecraftServerEventsData"
+            },
+            "MinecraftServerMailEventData": {
+                "type": "object",
+                "properties": {
+                    "player_uuids": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "category": {
+                        "$ref": "#\/components\/schemas\/MailCategory"
+                    },
+                    "sender": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "player_uuids",
+                    "category",
+                    "sender"
+                ],
+                "title": "MinecraftServerMailEventData"
+            },
             "MinecraftTeleportLocationData": {
                 "type": "object",
                 "properties": {
@@ -7282,6 +7451,17 @@
                     "critical"
                 ],
                 "title": "SecurityAlertSeverity"
+            },
+            "ServerEventType": {
+                "type": "string",
+                "description": "Something that a Minecraft server must act on. PCBridge generates its types from this enum, so the values are a contract: do not rename them.\n",
+                "enum": [
+                    "player_changed",
+                    "config_changed",
+                    "cosmetics_changed",
+                    "mail_received"
+                ],
+                "title": "ServerEventType"
             },
             "SocialAccountData": {
                 "type": "object",

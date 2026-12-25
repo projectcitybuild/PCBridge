@@ -16,6 +16,7 @@ import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.OpElevateHttp
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.PlayerHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.RegisterHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ServerAlertHttpService
+import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.ServerEventHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.StatsHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.TeleportHttpService
 import com.projectcitybuild.pcbridge.core.pcbridgeapi.pcb.services.UuidBanHttpService
@@ -39,6 +40,20 @@ class PCBHttp(
             baseUrl = baseURL,
             logger = logger,
             openTelemetry = openTelemetry,
+            baseClient = baseClient,
+        ).build()
+    }
+
+    /**
+     * The server asks for events every few seconds. Without this, these
+     * requests fill the log and the traces.
+     */
+    private val silentClient by lazy {
+        PCBClientFactory(
+            authToken = authToken,
+            baseUrl = baseURL,
+            logger = null,
+            openTelemetry = null,
             baseClient = baseClient,
         ).build()
     }
@@ -84,6 +99,9 @@ class PCBHttp(
 
     val alerts
         get() = ServerAlertHttpService(client)
+
+    val serverEvents
+        get() = ServerEventHttpService(silentClient, responseParser)
 
     val cosmetics
         get() = CosmeticHttpService(client, responseParser)

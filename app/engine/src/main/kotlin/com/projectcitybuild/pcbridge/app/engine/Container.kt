@@ -76,9 +76,6 @@ import com.projectcitybuild.pcbridge.platform.paper.lifecycle.EngineStateHandove
 import com.projectcitybuild.pcbridge.platform.paper.listeners.SpigotListenerRegistry
 import com.projectcitybuild.pcbridge.platform.paper.namespace.SpigotNamespace
 import com.projectcitybuild.pcbridge.platform.paper.scheduling.SpigotTimer
-import com.projectcitybuild.pcbridge.platform.webserver.HttpServer
-import com.projectcitybuild.pcbridge.platform.webserver.WebhookRoute
-import com.projectcitybuild.pcbridge.platform.webserver.data.HttpServerConfig
 import com.projectcitybuild.pcbridge.runtime.features.PaperFeatureRegistration
 import com.projectcitybuild.pcbridge.runtime.integrations.PaperIntegration
 import com.projectcitybuild.pcbridge.runtime.lifecycle.BackgroundService
@@ -88,7 +85,6 @@ import com.projectcitybuild.pcbridge.runtime.remoteconfig.RemoteConfig
 import com.projectcitybuild.pcbridge.runtime.runtimeModule
 import com.projectcitybuild.pcbridge.runtime.state.store.SessionStore
 import com.projectcitybuild.pcbridge.runtime.state.store.Store
-import com.projectcitybuild.pcbridge.runtime.webhooks.WebServerDelegate
 import com.projectcitybuild.pcbridge.shared.cooldowns.Cooldown
 import com.projectcitybuild.pcbridge.shared.teleportation.PlayerTeleporter
 import com.projectcitybuild.pcbridge.shared.teleportation.SafeYLocationFinder
@@ -141,7 +137,6 @@ private class ApplicationCompositionRoot(
         reliableEventOutbox = get(),
         openPersistenceStore = { get<SqliteDatabaseSchema>().open() },
         closePersistenceStore = { get<SqlitePersistenceStore>().close() },
-        httpServer = get(),
         timer = get(),
         stateHandovers = { koin.getAll<EngineStateHandover>() },
         awaitWorkInProgress = { timeout ->
@@ -177,7 +172,6 @@ private fun mainModule(
         )
     }
     http()
-    webServer()
     single<RandomTeleportConstraintProvider> {
         WorldBorderRandomTeleportConstraintProvider(
             server = get(),
@@ -367,25 +361,6 @@ private fun Module.core(openTelemetryProvider: OpenTelemetryProvider) {
     factoryOf(::TeleportHistoryStorage)
     factoryOf(::SafeYLocationFinder)
     singleOf(::Cooldown) bind EngineStateHandover::class
-}
-
-private fun Module.webServer() {
-    single {
-        val localConfig = get<LocalConfig>().get()
-
-        HttpServer(
-            config =
-                HttpServerConfig(
-                    authToken = localConfig.webServer.token,
-                    host = localConfig.webServer.host,
-                    port = localConfig.webServer.port,
-                ),
-            webhookRoutes = getAll<WebhookRoute>(),
-            webhookDelegate = WebServerDelegate(
-                eventBroadcaster = get(),
-            ),
-        )
-    }
 }
 
 /**

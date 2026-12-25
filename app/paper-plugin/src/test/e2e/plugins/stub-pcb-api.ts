@@ -28,6 +28,7 @@ const responses: Record<string, unknown> = {
     deleted_at: null,
   },
   'GET /v3/server/cosmetics': { cosmetics: [] },
+  'POST /v3/server/events/poll': { events: [] },
   'POST /v3/server/stats': {},
   'POST /v3/server/stats/kills': {},
   'POST /v3/server/stats/world-times': {},
@@ -73,7 +74,7 @@ function authorize(uuid: string) {
 }
 
 function responseTo(route: string, requestBody: string): unknown {
-  if (route === 'POST /v3/server/connection/authorize') {
+  if (route === 'POST /v3/server/connection/authorize' || route === 'POST /v3/server/players/state') {
     return authorize(JSON.parse(requestBody).uuid);
   }
   const updatedPlayer = route.match(/^PATCH \/v3\/players\/([^/]+)$/)?.[1];

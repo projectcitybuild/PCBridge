@@ -5,6 +5,5 @@ plugins {
 dependencies {
     implementation(project(":core:permissions"))
     implementation(project(":platform:paper"))
-    implementation(project(":platform:web-server"))
     implementation(project(":runtime"))
 }
